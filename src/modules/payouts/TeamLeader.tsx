@@ -5,6 +5,7 @@
 // (TL, auto reporting MF, franchise sites only with search / "add sites mapped to this TL" / clear, type, value — may
 // stay blank until Finance decides —, validity, remarks, overlap check, drafts in mock mode, Create / Edit right).
 // API mode: success is shown only after the server accepted the rule.
+import { ownEntryOk } from '@/lib/access'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from '@/lib/toast'
@@ -390,7 +391,7 @@ function TlRuleView({ rule, meta }: { rule: TlRule; meta: TlMeta }) {
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const self = meta.maker === currentUserName()
+  const self = !ownEntryOk() && meta.maker === currentUserName()
   const versions = rules.filter((r) => r.tlId === rule.tlId && r.id !== rule.id)
   const pendingRevision = rules.find((r) => metaOf(allMeta, r.id).replaces === rule.id && r.status === 'Pending')
   const open = () => {

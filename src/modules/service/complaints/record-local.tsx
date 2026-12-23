@@ -2,6 +2,7 @@
 // even in API mode (field visits, follow-up tasks, logged emails, AI review / accepted task, last action status,
 // redressal / outcome dates, manual escalation, the Operations workflow link). These helpers read and write the
 // SAME stores through the same data-layer functions, so both apps see the same thing.
+import { ownEntryOk } from '@/lib/access'
 import { useSyncExternalStore } from 'react'
 import { complaintStore, putApiComplaint, type ApiComplaint as V1ApiComplaint, type Complaint } from '@/data/complaints'
 import { getSession } from '@/lib/auth'
@@ -39,7 +40,9 @@ export function resolveBlock(c: ApiComplaint): string | null {
 }
 export function closeBlock(c: ApiComplaint): string | null {
   const by = c.resolution?.by
-  return by && by === me().name ? 'Maker-checker: the employee who resolved the complaint cannot close it.' : null
+  return by && by === me().name && !ownEntryOk('ops.complaints.crm-check')
+    ? 'Maker-checker: the employee who resolved the complaint cannot close it.'
+    : null
 }
 
 /** Signed file download with an error toast. */

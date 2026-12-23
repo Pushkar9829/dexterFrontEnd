@@ -2,6 +2,7 @@
 // CRM Executive / authorized users create, import and edit transaction data; Finance / Operations view & analyze;
 // Franchise is READ-ONLY for its own mapped sites (mobile app, UAT 14). Every record keeps Site ID, ATM ID, date,
 // count, amount, source file / reference, import batch, verification status and audit history.
+import { ownEntryOk } from '@/lib/access'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
 import { siteStore, siteByAtm, type Site } from './network'
@@ -400,7 +401,7 @@ export function verifyTxn(ids: string[]): { done: number; blocked: string[] } {
     const r = st.records.find((x) => x.id === id)
     if (!r || r.verification === 'Verified') return
     const lastEditor = r.trail.modifications[r.trail.modifications.length - 1]?.by
-    if (isOwnRecord(r.trail) || lastEditor === actorName()) blocked.push(id)
+    if (isOwnRecord(r.trail) || (lastEditor === actorName() && !ownEntryOk())) blocked.push(id)
     else ok.add(id)
   })
   if (ok.size)

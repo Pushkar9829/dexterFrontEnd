@@ -68,6 +68,7 @@ export function ChainsTab({ isSA, roles, catalog, engine }: Props) {
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-body transition-colors ${sel === c.key ? 'bg-brand-50 font-medium text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'text-ink hover:bg-[#f8fafd]'}`}
                     >
                       <span>{c.label}</span>
+                      {c.approvalOff ? <Badge tone="danger">one person</Badge> : null}
                       {changed ? (
                         <Badge tone="warning">custom</Badge>
                       ) : c.followsStore ? (
@@ -121,6 +122,7 @@ function ChainEditor({
   const [preview, setPreview] = useState<A.ChainPreview | null>(null)
   const [saving, setSaving] = useState(false)
   const [ask, setAsk] = useState(false)
+  const [askApproval, setAskApproval] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [drag, setDrag] = useState<number | null>(null)
   const dirty = JSON.stringify(steps) !== JSON.stringify(chain.steps)
@@ -196,7 +198,14 @@ function ChainEditor({
           </div>
         </div>
         {isSA ? (
-          <span className="flex flex-wrap gap-2">
+          <span className="flex flex-wrap items-center gap-2">
+            <span
+              className="flex items-center gap-2 pr-1 text-body"
+              title="Off: whoever may do a step may also do it on an entry of their own"
+            >
+              <Switch checked={!chain.approvalOff} label="Second person approves" onChange={() => setAskApproval(true)} />
+              Second person approves
+            </span>
             <Button size="sm" variant="edit-outline" icon="refresh" onClick={() => setSteps(structuredClone(chain.defaults))}>
               Defaults
             </Button>
@@ -395,6 +404,27 @@ function ChainEditor({
           </Button>
         </div>
       ) : null}
+      <ReasonDialog
+        open={askApproval}
+        title={chain.approvalOff ? 'A second person approves again?' : 'Switch the second person off?'}
+        description={
+          chain.approvalOff
+            ? `${chain.label}: the person who made an entry can no longer approve it.`
+            : `${chain.label}: whoever may approve can then also approve an entry of their own. The history shows it as self-approved.`
+        }
+        confirmLabel={chain.approvalOff ? 'Switch on' : 'Switch off'}
+        tone={chain.approvalOff ? 'primary' : 'danger'}
+        label="Reason"
+        minLength={3}
+        closeOnSuccess
+        onClose={() => setAskApproval(false)}
+        onConfirm={async (why) => {
+          await A.setApprovalOn(chain.key, !!chain.approvalOff, why)
+          toast.success('Saved')
+          void A.loadAccessMe(true)
+          onSaved()
+        }}
+      />
       <ReasonDialog
         open={ask}
         title={`Save ${chain.label}?`}

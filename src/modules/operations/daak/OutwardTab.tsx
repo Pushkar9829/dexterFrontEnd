@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addHrmsExpense } from '@/data/hrmsExpenses'
 import { apiEnabled } from '@/data/opsApi'
-import { useAccess } from '@/lib/access'
+import { useAccess, ownEntryOk } from '@/lib/access'
 import { ChainSignoffs, useChainApproveState } from '@/shell/ChainSignoffs'
 import { addressSnapshot, useAddresses, useHierarchy } from '@/data/workflow'
 import { useSites } from '@/data/network'
@@ -648,7 +648,7 @@ function OutwardDetail({
   const signoff = useChainApproveState('ops.postal.outward', rec.approval === 'Pending' ? rec.id : null, 'Approve', signKey)
   const chainApp = canChain('ops.postal.outward', 'Approve', canApp) && !signoff.hide
   const exp = expenses.find((e) => e.ref === rec.expenseRef)
-  const own = [rec.trail.createdBy, rec.trail.submittedBy].includes(me)
+  const own = !ownEntryOk('ops.postal.outward') && [rec.trail.createdBy, rec.trail.submittedBy].includes(me)
 
   const applyStatus = async () => {
     if (!status) return

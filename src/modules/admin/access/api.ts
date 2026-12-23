@@ -64,7 +64,13 @@ export type Effective = {
   keys: Record<string, string[]>
   pages: string[]
 }
-export type AccessMe = Effective & { canManagePermissions: boolean; isSuperAdmin: boolean; organisation?: AccessOrganisation }
+export type AccessMe = Effective & {
+  canManagePermissions: boolean
+  isSuperAdmin: boolean
+  organisation?: AccessOrganisation
+  selfApprove?: boolean
+  approvalOff?: string[]
+}
 export type VersionChange = { type: 'grant' | 'role' | 'user' | 'settings' | 'chain'; ref: string; before?: unknown; after?: unknown }
 export type Version = {
   version: number
@@ -107,6 +113,7 @@ export type UserAccess = {
     employeeId?: string
     franchiseId?: string
     superAdminConflict?: boolean
+    selfApprove?: boolean
   }
   access: { roles: string[]; replaceLoginRole: string[]; overrides: Override[]; stored: boolean }
   effective: Effective
@@ -215,6 +222,8 @@ export type Chain = {
    */
   legacyRoles?: { store: 'finance.approval-chain'; register: string } | { store: 'legal.pvc-policy' }
   followsStore?: boolean
+  /** A second person is not needed in this workflow. */
+  approvalOff?: boolean
   updatedBy?: string
   updatedAt?: string
 }
@@ -226,6 +235,10 @@ export type ChainPreview = {
 export const fetchChains = () => get<{ items: Chain[] }>('/access/chains')
 export const previewChain = (key: string, steps: ChainStep[]) =>
   post<ChainPreview>(`/access/chains/${encodeURIComponent(key)}/preview`, { steps })
+export const setApprovalOn = (key: string, on: boolean, reason: string) =>
+  put<{ approvalOff: boolean }>(`/access/chains/${encodeURIComponent(key)}/approval`, { on, reason })
+export const setSelfApprove = (userId: string, on: boolean, reason: string) =>
+  put<{ selfApprove: boolean }>(`/access/users/${encodeURIComponent(userId)}/self-approve`, { on, reason })
 export const saveChain = (key: string, steps: ChainStep[], reason: string) =>
   put<{ key: string; steps: ChainStep[]; version: number | null; changes: number }>(`/access/chains/${encodeURIComponent(key)}`, {
     steps,

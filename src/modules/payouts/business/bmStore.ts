@@ -1,6 +1,7 @@
 // Business Model vertical — page-local metadata that the shared payout model (src/data/payout.ts)
 // does not carry: maker/checker, mapping history, expense submissions, form drafts.
 // Mock only (localStorage). Business data itself always lives in businessStore.
+import { ownEntryOk } from '@/lib/access'
 import { createStore } from '@/lib/store'
 import { apiEnabled } from '@/lib/api'
 import { currentUserName } from '@/lib/auth'
@@ -70,7 +71,8 @@ export function touchMeta(key: MetaKey, id: string, action: string, detail?: str
 /** Maker-checker: the checker must be authorised and must not be the maker. Returns a reason when blocked. */
 export function checkerBlock(maker: string): string | null {
   if (!can('Approve')) return `Your role (${currentRole()}) cannot approve.`
-  if (maker === currentUserName()) return 'Maker-checker: you created this record, so another authorised user must approve it.'
+  if (maker === currentUserName() && !ownEntryOk())
+    return 'Maker-checker: you created this record, so another authorised user must approve it.'
   return null
 }
 

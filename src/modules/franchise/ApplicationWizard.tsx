@@ -1,3 +1,6 @@
+import { getSession } from '@/lib/auth'
+import { getShowing } from '@/lib/panel'
+import { useAccessMe } from '@/modules/admin/access/api'
 // Franchise application form (v2). Opened over Applications (/onboarding/applications/new), the application record
 // ("View full form" / "Resume draft") and the franchise list ("Add SMF / Add MF", with `initialTier`).
 //
@@ -89,6 +92,10 @@ function initialForm(app: Application | null | undefined, initialTier?: Tier): A
 export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded }: ApplicationWizardProps) {
   const toast = useToast()
   const can = useRights('Onboarding')
+  const org = useAccessMe()?.organisation
+  const picked = getShowing(getSession()?.userId ?? '')
+  const savedParent = String((app?.form as { parentFranchiseId?: string } | undefined)?.parentFranchiseId ?? '')
+  const placedUnder = savedParent || picked?.name || org?.name
   const readOnly = !!app && app.status !== 'Draft'
   const status: AppStatus = app?.status ?? 'Draft'
 
@@ -465,6 +472,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
               </div>
               <p className="mt-0.5 text-body leading-5 text-muted">
                 Step {current} of {total} — {currentTitle} · Fields marked <span className="text-danger-600">*</span> are required
+                {org && !readOnly ? ` · Placed under ${placedUnder}` : ''}
               </p>
             </div>
           </div>
@@ -482,8 +490,9 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
                   }}
                 >
                   <option value="Franchise">Unit Franchise (ATM Site)</option>
-                  <option value="Master Franchise">Master Franchise</option>
-                  <option value="Super Master Franchise">Super Master Franchise</option>
+                  {/* an SMF registers master franchises and franchises, an MF franchises */}
+                  {!org || org.tier === 'Super Master' ? <option value="Master Franchise">Master Franchise</option> : null}
+                  {!org ? <option value="Super Master Franchise">Super Master Franchise</option> : null}
                 </Select>
               </label>
             ) : null}

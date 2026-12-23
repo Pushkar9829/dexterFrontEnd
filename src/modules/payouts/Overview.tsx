@@ -3,6 +3,7 @@
 // BM sites), each row opening the record where the decision is made, plus the main figures.
 // The full analytics page (filters, 12 KPIs, reconciliation, P&L, rule-based insights, MIS) is at
 // /finance/payouts/analytics (Analytics.tsx).
+import { ownEntryOk } from '@/lib/access'
 import { PayoutMis } from './PayoutMis'
 import { isReportView } from '@/lib/reportView'
 import { useMemo } from 'react'
@@ -62,7 +63,7 @@ function PayoutsDesk() {
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const s = getSession()
   const me = s?.name ?? ''
-  const isMe = (by?: string, byId?: string) => (byId ? byId === s?.userId : !!by && by === me)
+  const isMe = (by?: string, byId?: string) => !ownEntryOk() && (byId ? byId === s?.userId : !!by && by === me)
 
   const items = useMemo(() => {
     const out: Item[] = []

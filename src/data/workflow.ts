@@ -1,6 +1,7 @@
 // Centralized Workflow & Communication Engine (Operations spec §14, Project spec §8).
 // One engine for every ERP module: an event → (task create/update) + (email template → resolved recipients
 // from hierarchy) + in-app notification + logs. Mock only (localStorage); no real email is sent.
+import { ownEntryOk } from '@/lib/access'
 import { useEffect, useState } from 'react'
 import { createStore } from '@/lib/store'
 import { apiEnabled, get as apiGet, patch as apiPatch, post as apiPost } from '@/lib/api'
@@ -603,7 +604,7 @@ export type AuditTrail = {
 }
 export const newTrail = (): AuditTrail => ({ createdBy: actorName(), createdAt: nowIso(), modifications: [], documents: [], taskRefs: [] })
 /** Maker-checker (Operations §1.2 / §19): the submitter can never verify / approve their own record. */
-export const isOwnRecord = (t: AuditTrail) => [t.createdBy, t.submittedBy].includes(actorName())
+export const isOwnRecord = (t: AuditTrail, chain?: string) => !ownEntryOk(chain) && [t.createdBy, t.submittedBy].includes(actorName())
 
 /** Bilingual acknowledgement (Operations §2.2) — versioned text stored with each submission. */
 export const ACK_VERSION = 'ACK-v1.0'

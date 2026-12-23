@@ -1,6 +1,7 @@
 // Finance registers: shared types and helpers. Every register is the same backend engine
 // (/finance/<key>: list with counts, record, create, patch, submit, approve, reject, correct, delete, versions),
 // so one list page and one record page serve them all from a config (registers.tsx).
+import { ownEntryOk } from '@/lib/access'
 import { api, get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { fmtDay, fmtMonth, fromPaise } from '@/lib/format'
@@ -150,7 +151,7 @@ export async function openFile(fileId: string) {
 /** Maker-checker: the creator / submitter / corrector of a record cannot approve or reject it (the server refuses too). */
 export function isMaker(r: FinRec) {
   const me = getSession()?.userId
-  return !!me && [r.createdBy, r.submittedBy, r.correctedBy].includes(me)
+  return !!me && !ownEntryOk() && [r.createdBy, r.submittedBy, r.correctedBy].includes(me)
 }
 
 export const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')

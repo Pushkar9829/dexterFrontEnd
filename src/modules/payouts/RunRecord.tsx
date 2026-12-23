@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { can, useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/lib/api'
-import { useAccess } from '@/lib/access'
+import { useAccess, ownEntryOk } from '@/lib/access'
 import { ChainSignoffs, useChainApproveState } from '@/shell/ChainSignoffs'
 import { DEDUCTION_LABELS, ZERO_DED, toPaise, usePayout, type PayoutLine } from '@/data/payout'
 import {
@@ -385,7 +385,10 @@ function RunRecordView({ batchId }: { batchId: string }) {
                       variant="danger-outline"
                       size="sm"
                       icon="x"
-                      disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === currentUserName()}
+                      disabled={
+                        !canChain(PB, 'Approve', () => can('Approve') || can('Reject')) ||
+                        (batch.maker === currentUserName() && !ownEntryOk('finance.payouts.batch'))
+                      }
                       onClick={() => setDialog('reject')}
                     >
                       Reject

@@ -182,6 +182,14 @@ function AllUsers() {
         { value: 'mfa', label: 'MFA enrolled', match: (a) => a.mfaEnrolled },
       ]}
       filters={[
+        // 24.12.2026: Dexter's own staff, or the logins of SMF, MF and franchises
+        {
+          key: 'org',
+          label: 'People',
+          options: ['Dexter staff', 'Network'],
+          get: (a) => (a.role === 'Franchisee' ? 'Network' : 'Dexter staff'),
+          width: 'w-40',
+        },
         { key: 'role', label: 'Role', options: ROLE_OPTIONS, get: (a) => String(a.role), width: 'w-48' },
         { key: 'status', label: 'Status', options: ['Active', 'Locked', 'Blocked', 'Disabled'], get: (a) => a.status, width: 'w-36' },
       ]}

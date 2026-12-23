@@ -112,7 +112,7 @@ export const useAccountsList = () =>
     slice: 'accounts',
     map: toAccount,
     views: ['all', 'locked', 'blocked', 'nomfa', 'mfa'],
-    filters: { role: 'role', status: 'status' },
+    filters: { role: 'role', status: 'status', org: 'org' },
   })
 export const useDevicesList = () =>
   useList<Device>({

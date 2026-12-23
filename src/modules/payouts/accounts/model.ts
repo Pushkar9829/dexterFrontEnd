@@ -1,6 +1,7 @@
 // Account Mapping (§8) + Team Leader profit sharing (§5.4–5.6) helpers.
 // The shared payout model (src/data/payout.ts) is read-only for this module; extra
 // maker/checker metadata for TL rules / shares lives in this folder's own stores.
+import { ownEntryOk } from '@/lib/access'
 import { createStore } from '@/lib/store'
 import { apiEnabled } from '@/lib/api'
 import * as papi from '@/data/payoutApi'
@@ -163,7 +164,7 @@ export function approveAccount(id: string, kycVerified: boolean, note: string): 
   const acc = accountStore.get().find((a) => a.id === id)
   if (!acc) return 'Account not found.'
   if (acc.status !== 'Pending') return 'Only pending accounts can be approved.'
-  if (acc.maker === user) return 'Maker-checker: you created this change, so another user must approve it.'
+  if (acc.maker === user && !ownEntryOk()) return 'Maker-checker: you created this change, so another user must approve it.'
   const dup = duplicateOf(acc.accountNo, acc.ifsc, acc.beneficiaryId, acc.id)
   if (dup) return `Duplicate: this account no. + IFSC is already mapped to ${dup.name} (${dup.id}).`
   const at = nowIso()
@@ -215,7 +216,7 @@ export function rejectAccount(id: string, reason: string): string | null {
   const acc = accountStore.get().find((a) => a.id === id)
   if (!acc) return 'Account not found.'
   if (acc.status !== 'Pending') return 'Only pending accounts can be rejected.'
-  if (acc.maker === user) return 'Maker-checker: you created this change, so another user must review it.'
+  if (acc.maker === user && !ownEntryOk()) return 'Maker-checker: you created this change, so another user must review it.'
   if (!reason.trim()) return 'Enter a rejection reason.'
   accountStore.set((list) =>
     list.map((a) =>
@@ -334,7 +335,7 @@ export function approveRule(id: string, note: string): string | null {
   const m = metaOf(tlMetaStore.get(), id)
   if (!r) return 'Rule not found.'
   if (r.status !== 'Pending' || m.draft) return 'Only submitted pending rules can be approved.'
-  if (m.maker === user) return 'Maker-checker: you created this rule, so another user must approve it.'
+  if (m.maker === user && !ownEntryOk()) return 'Maker-checker: you created this rule, so another user must approve it.'
   if (r.siteAtmIds.some(isBmSite)) return 'Rule contains Business Model sites — TL sharing applies to Franchise sites only.'
   const clash = tlConflicts(r, m.replaces ? [m.replaces] : [])
   if (clash.length)
@@ -384,7 +385,7 @@ export function rejectRule(id: string, reason: string): string | null {
   const m = metaOf(tlMetaStore.get(), id)
   if (!r) return 'Rule not found.'
   if (r.status !== 'Pending' || m.draft) return 'Only submitted pending rules can be rejected.'
-  if (m.maker === user) return 'Maker-checker: you created this rule, so another user must review it.'
+  if (m.maker === user && !ownEntryOk()) return 'Maker-checker: you created this rule, so another user must review it.'
   if (!reason.trim()) return 'Enter a rejection reason.'
   tlStore.set((s) => ({ ...s, rules: s.rules.map((x) => (x.id === id ? { ...x, status: 'Rejected' } : x)) }))
   tlMetaStore.set((all) => ({
@@ -421,7 +422,7 @@ export function decideShare(id: string, approve: boolean, reason: string): strin
   const m = tlShareMetaStore.get()[id]
   if (!s) return 'Share not found.'
   if (s.approval !== 'Pending') return 'This share is already decided.'
-  if (m?.maker === user) return 'Maker-checker: you calculated this share, so another user must approve it.'
+  if (m?.maker === user && !ownEntryOk()) return 'Maker-checker: you calculated this share, so another user must approve it.'
   if (!approve && !reason.trim()) return 'Enter a rejection reason.'
   const approval: TlShare['approval'] = approve ? 'Approved' : 'Rejected'
   tlStore.set((st) => ({ ...st, shares: st.shares.map((x) => (x.id === id ? { ...x, approval } : x)) }))

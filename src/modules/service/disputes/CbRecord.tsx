@@ -4,7 +4,7 @@ import { isReportView } from '@/lib/reportView'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
-import { useAccess } from '@/lib/access'
+import { useAccess, ownEntryOk } from '@/lib/access'
 import { ChainSignoffs, useChainApproveState } from '@/shell/ChainSignoffs'
 import { useSchedules, useWorkflow, type FundingModel } from '@/data/workflow'
 import {
@@ -441,7 +441,9 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                   {apiEnabled && st === 'Pending Approval' ? (
                     cbApprove ? (
                       <div className="space-y-2">
-                        {r.report.preparedBy === u.name ? <Alert tone="error">Maker-checker: you reviewed this chargeback.</Alert> : null}
+                        {r.report.preparedBy === u.name && !ownEntryOk('ops.chargeback.case') ? (
+                          <Alert tone="error">Maker-checker: you reviewed this chargeback.</Alert>
+                        ) : null}
                         <Field label="Approval note (optional)" htmlFor="cb-appr-note">
                           <Input id="cb-appr-note" value={apprNote} onChange={(e: InputEv) => setApprNote(e.target.value)} />
                         </Field>
@@ -506,7 +508,9 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                   {!apiEnabled && !r.report.submittedAt ? (
                     cbApprove ? (
                       <>
-                        {r.report.preparedBy === u.name ? <Alert tone="error">Maker-checker: you prepared this report.</Alert> : null}
+                        {r.report.preparedBy === u.name && !ownEntryOk('ops.chargeback.case') ? (
+                          <Alert tone="error">Maker-checker: you prepared this report.</Alert>
+                        ) : null}
                         <Button
                           variant="success-outline"
                           size="sm"

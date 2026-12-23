@@ -575,7 +575,7 @@ function AlfRecordPage({ id }: { id: string }) {
   const chainVerify = canChain('ops.alf.request', 'Verify', checker)
   const chainApprove = canChain('ops.alf.request', 'Approve', approver) && !signoff.hide
   const chainReject = canChain('ops.alf.request', ['Verify', 'Approve'], checker || approver)
-  const own = isOwnRecord(rec.trail)
+  const own = isOwnRecord(rec.trail, 'ops.alf.request')
   const tasks = wf.tasks.filter((t) => t.refId === rec.id)
   const emails = wf.emails.filter((e) => e.refId === rec.id)
   const od = overdueDays(rec)

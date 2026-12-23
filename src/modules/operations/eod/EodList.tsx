@@ -1,5 +1,6 @@
 // EOD (Routine and Cash Audit, CRM machines): one list with the daily queues as tabs. Replaces the EOD hub,
 // the EOD master (/operations/eod/crm) and the exception review queue (/operations/eod/exceptions).
+import { ownEntryOk } from '@/lib/access'
 import { isReportView } from '@/lib/reportView'
 import { EodDocketMis } from './EodDocketMis'
 import { useMemo, useState } from 'react'
@@ -502,7 +503,7 @@ function EodDesk({ defaultTab }: { defaultTab: string }) {
                       </span>
                     )
                     if (r.stage !== 'Exception Review' || !rights.verify) return view
-                    const own = [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
+                    const own = !ownEntryOk() && [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
                     return (
                       <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         {view}

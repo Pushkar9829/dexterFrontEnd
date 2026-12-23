@@ -768,6 +768,7 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
   const [extra, setExtra] = useState<string[]>([])
   const [rolesConfirm, setRolesConfirm] = useState(false)
   const [ovr, setOvr] = useState({ key: '', action: '', effect: 'Grant' as 'Grant' | 'Revoke', reason: '', expiresAt: '' })
+  const [askSelf, setAskSelf] = useState(false)
   const [removeId, setRemoveId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -900,6 +901,18 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
                 {!ua.access.stored ? <Badge tone="neutral">Derived from legacy mappings</Badge> : null}
               </div>
             </div>
+            {/* records of Dexter's own staff; members of the network are changed on their Team screen */}
+            {ua.user.role !== 'Franchisee' ? (
+              <span className="flex items-center gap-2 text-body">
+                <Switch
+                  checked={!!ua.user.selfApprove}
+                  disabled={!canEdit || (!isSA && (ua.user.userId === myId || ua.user.role === 'Super Admin'))}
+                  label="Approves own entries"
+                  onChange={() => setAskSelf(true)}
+                />
+                Approves own entries
+              </span>
+            ) : null}
             <Tabs
               chips
               param="view"
@@ -1134,6 +1147,23 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
         busy={busy}
         onClose={() => setRolesConfirm(false)}
         onConfirm={saveRoles}
+      />
+      <ReasonDialog
+        open={askSelf && !!ua}
+        title={ua?.user.selfApprove ? 'Stop approving own entries?' : 'Allow approving own entries?'}
+        description={`${ua?.user.name ?? ''}. Only for steps this person may approve anyway. The history shows such an approval as self-approved.`}
+        confirmLabel={ua?.user.selfApprove ? 'Stop' : 'Allow'}
+        label="Reason"
+        minLength={3}
+        closeOnSuccess
+        onClose={() => setAskSelf(false)}
+        onConfirm={async (why) => {
+          if (!ua) return
+          await A.setSelfApprove(ua.user.userId, !ua.user.selfApprove, why)
+          toast.success('Saved')
+          load(ua.user.userId)
+          if (ua.user.userId === myId) void A.loadAccessMe(true)
+        }}
       />
       <ReasonDialog
         open={!!removeId}

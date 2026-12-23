@@ -1,3 +1,4 @@
+import { ownEntryOk } from '@/lib/access'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { del, get, patch, post } from '@/lib/api'
@@ -777,7 +778,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
           {sr.stage === 'verify' ? 'Verify' : 'Approve'}
         </Button>
       ) : null}
-      {isSd && r.data.refundRequest && allow('Approve') && r.data.refundRequest.by !== me ? (
+      {isSd && r.data.refundRequest && allow('Approve') && (ownEntryOk() || r.data.refundRequest.by !== me) ? (
         <>
           <Button icon="x" variant="danger-outline" size="sm" onClick={() => (setText(''), setDialog('refund-reject'))}>
             Reject refund

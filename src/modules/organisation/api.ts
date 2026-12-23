@@ -21,11 +21,19 @@ export type OrgPerson = {
   position: 'Super admin' | 'Backup super admin' | 'Team'
   orgTeam: boolean
   selfApprove: boolean
+  /** Limited to these members; empty = the whole network. */
+  worksOn: { id: string; name: string }[]
   roles: string[]
   lastLoginAt?: string
 }
-export type OrgTeamData = { org: { orgId: string; name: string; tier: string; status: string }; limit: number; items: OrgPerson[] }
-export type PersonInput = { name: string; email: string; mobile: string; designation?: string; roles: string[]; selfApprove?: boolean }
+export type Contact = { name: string; email: string; mobile: string }
+export type OrgTeamData = {
+  org: { orgId: string; name: string; tier: string; status: string }
+  contact: Contact
+  limit: number
+  items: OrgPerson[]
+}
+export type PersonInput = Contact & { designation?: string; roles: string[]; selfApprove?: boolean; worksOn?: string[] }
 export type RoleInput = { name?: string; description?: string; active?: boolean; grants?: Record<string, string[]> }
 
 const at = (path: string, org?: string) => `/organisation${path}${org ? `?org=${encodeURIComponent(org)}` : ''}`
@@ -46,10 +54,17 @@ export const orgApi = (org?: string) => ({
   resetPassword: (userId: string, reason: string) =>
     post<{ temporaryPassword: string }>(at(`/team/${id(userId)}/reset-password`, org), { reason }),
   setSuperAdmin: (userId: string, on: boolean, reason: string) => post(at(`/team/${id(userId)}/super-admin`, org), { on, reason }),
+  members: (q: string) => get<{ items: { frId: string; name: string; tier: string }[] }>('/organisation/members', { q, org }),
+  createLogin: (b: Contact) => post<{ userId: string; temporaryPassword: string }>(at('/super-admin-login', org), b),
+  readyRoles: () => post(at('/roles/ready', org)),
   addRole: (b: RoleInput) => post(at('/roles', org), b),
   editRole: (key: string, b: RoleInput) => patch(at(`/roles/${id(key)}`, org), b),
 })
 export type OrgData = Awaited<ReturnType<ReturnType<typeof orgApi>['load']>>
+
+export type Member = { frId: string; name: string; tier: string; status: string }
+export const loadMembers = (q: string, tier?: string) =>
+  get<{ items: Member[]; counts: Record<string, number> }>('/organisation/members', { q, tier })
 
 export type NetworkTier = 'Super Master' | 'Master' | 'Franchise'
 export type NetworkPermissionsData = {

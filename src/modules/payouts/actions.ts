@@ -3,7 +3,7 @@
 // server accepted it and the server's own message is shown when it refused; the current app's store is then reloaded
 // through its loaders so every other screen shows the server state. Without an API (local demo) the current app's
 // local functions run unchanged.
-import { accessCanChain } from '@/lib/access'
+import { accessCanChain, ownEntryOk } from '@/lib/access'
 import { apiEnabled, del, get, isPendingApproval, patch, post } from '@/lib/api'
 import { getSession, currentUserName, currentUserName as currentUser } from '@/lib/auth'
 import { accountsLoader, auditLoader, monthlyLoader, planToApi, plansLoader, tlLoader } from '@/data/payoutApi'
@@ -223,7 +223,7 @@ export function decideAccountOn(acc: BeneficiaryAccount, approve: boolean, kycVe
   if (!apiEnabled) return Promise.resolve(local(approve ? approveAccount(acc.id, kycVerified, note) : rejectAccount(acc.id, note)))
   const cur = accountStore.get().find((a) => a.id === acc.id) ?? acc
   if (cur.status !== 'Pending') return Promise.resolve(local(`Only pending accounts can be ${approve ? 'approved' : 'rejected'}.`))
-  if (cur.maker === currentUserName())
+  if (cur.maker === currentUserName() && !ownEntryOk())
     return Promise.resolve(local(`Maker-checker: you created this change, so another user must ${approve ? 'approve' : 'review'} it.`))
   if (approve) {
     const dup = duplicateOf(cur.accountNo, cur.ifsc, cur.beneficiaryId, cur.id)
@@ -246,7 +246,7 @@ export function decideTlRuleOn(rule: TlRule, approve: boolean, note: string): Pr
   const m = metaOf(tlMetaStore.get(), r.id)
   if (r.status !== 'Pending' || m.draft)
     return Promise.resolve(local(`Only submitted pending rules can be ${approve ? 'approved' : 'rejected'}.`))
-  if (m.maker === currentUserName())
+  if (m.maker === currentUserName() && !ownEntryOk())
     return Promise.resolve(local(`Maker-checker: you created this rule, so another user must ${approve ? 'approve' : 'review'} it.`))
   if (approve) {
     if (r.siteAtmIds.some(isBmSite))
@@ -273,7 +273,7 @@ export function decideTlShareOn(share: TlShare, approve: boolean, note: string):
   const s = tlStore.get().shares.find((x) => x.id === share.id) ?? share
   const m = tlShareMetaStore.get()[s.id]
   if (s.approval !== 'Pending') return Promise.resolve(local('This share is already decided.'))
-  if (m?.maker === currentUserName())
+  if (m?.maker === currentUserName() && !ownEntryOk())
     return Promise.resolve(local('Maker-checker: you calculated this share, so another user must approve it.'))
   if (!approve && !note.trim()) return Promise.resolve(local('Enter a rejection reason.'))
   return callThen(
@@ -491,7 +491,7 @@ export function reactivationBlock(rx: ServerReactivation): string | null {
   if (!accessCanChain('finance.payouts.plan-reactivation', 'Approve', () => can('Approve')))
     return 'Your role does not have the Approve permission.'
   const s = getSession()
-  if (s?.userId ? s.userId === rx.requestedBy : s?.name === rx.requestedByName)
+  if (!ownEntryOk('finance.payouts.plan-reactivation') && (s?.userId ? s.userId === rx.requestedBy : s?.name === rx.requestedByName))
     return `Maker-checker: ${rx.requestedByName} requested this re-activation and cannot decide it. Sign in as another approver.`
   return null
 }

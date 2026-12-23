@@ -55,7 +55,13 @@ export type AccessMeData = AccessEffective & {
   canManagePermissions: boolean
   isSuperAdmin: boolean
   organisation?: AccessOrganisation
+  /** May approve entries this person made. */
+  selfApprove?: boolean
+  /** Approval chains where a second person is not needed. */
+  approvalOff?: string[]
 }
+/** "The maker cannot approve" does not apply to the signed-in user (or to this workflow). The server decides the same. */
+export const ownEntryOk = (chain?: string) => !!me?.selfApprove || (!!chain && !!me?.approvalOff?.includes(chain))
 /** Catalogue module as far as menu gating needs it (GET /access/catalog). */
 export type AccessCatalogModule = { key: string; label: string; actions: string[]; paths: string[]; panels?: string[] }
 

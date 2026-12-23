@@ -1,5 +1,6 @@
 // Plan Mapping (spec §10) — helpers shared by the plan list, wizard, plan view and site-wise mapping.
 // Money is integer paise; per-transaction rates are decimal rupees as in the PayoutPlan model.
+import { ownEntryOk } from '@/lib/access'
 import { currentUserName } from '@/lib/auth'
 import { can } from '@/lib/rbac'
 import { apiEnabled } from '@/lib/api'
@@ -299,7 +300,7 @@ export function stepIssues(p: PlanX, plans: PayoutPlan[]) {
 export const makerOf = (p: PlanX) => p.submittedBy ?? p.createdBy
 export function approvalBlock(p: PlanX): string | null {
   if (!can('Approve')) return 'Your role does not have the Approve permission.'
-  if (makerOf(p) === currentUserName())
+  if (makerOf(p) === currentUserName() && !ownEntryOk())
     return `Maker-checker: ${makerOf(p)} submitted this version and cannot approve it. Sign in as another approver.`
   return null
 }
@@ -487,7 +488,7 @@ export function overlapMessage(m: PlanMapping, list: PlanMapping[], ignoreId?: s
 }
 export function mappingApprovalBlock(m: MappingX): string | null {
   if (!can('Approve')) return 'Your role does not have the Approve permission.'
-  if (m.maker === currentUserName()) return 'Maker-checker: you submitted this mapping and cannot approve it.'
+  if (m.maker === currentUserName() && !ownEntryOk()) return 'Maker-checker: you submitted this mapping and cannot approve it.'
   return null
 }
 /** Display status — an approved mapping past its end date reads as Expired. */

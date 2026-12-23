@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { useRole, type Action } from '@/lib/rbac'
-import { useAccess } from '@/lib/access'
+import { useAccess, ownEntryOk } from '@/lib/access'
 import { isTwoStage, type FinRec } from './lib'
 
 export type Chain = { verify: string[]; approve: string[] }
@@ -49,7 +49,7 @@ export function useStageRights(key: string, allow: (a: Action) => boolean) {
   return (r: FinRec) => {
     const stage = stageOf(r, key)
     if (!stage) return { stage, can: false, reason: '' }
-    if ([r.createdBy, r.submittedBy, r.correctedBy].includes(me) || (stage === 'approve' && r.verifiedBy === me))
+    if (!ownEntryOk() && ([r.createdBy, r.submittedBy, r.correctedBy].includes(me) || (stage === 'approve' && r.verifiedBy === me)))
       return { stage, can: false, reason: r.verifiedBy === me ? 'You verified it' : 'Your record' }
     const rights = stage === 'verify' ? allow('Approve') || allow('Reject') : allow('Approve')
     const inChain =

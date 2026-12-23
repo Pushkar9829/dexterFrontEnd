@@ -5,11 +5,26 @@ import { getSession } from '@/lib/auth'
 import { useApi } from '@/lib/useApi'
 import { fmtDateTime } from '@/lib/dates'
 import { errMsg } from '@/lib/helpers'
-import { Alert, Badge, Button, Card, CardHeader, Choice, DataTable, EmptyState, ErrorState, Field, Input, Loading, Modal } from '@/ds/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  Choice,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Loading,
+  Modal,
+  SearchInput,
+} from '@/ds/ui'
 import { ReasonDialog } from '@/ds/ReasonDialog'
 import { StatusBadge } from '@/ds/StatusBadge'
 import { useToast } from '@/ds/useToast'
-import { orgApi, type OrgData, type OrgPerson, type OrgRole } from './api'
+import { orgApi, type Contact, type OrgData, type OrgPerson, type OrgRole } from './api'
 import { Grants } from './Grants'
 
 type Ask = { person: OrgPerson; what: 'disable' | 'enable' | 'password' | 'promote' | 'demote' }
@@ -42,12 +57,16 @@ export function OrgTeam({ org, canChange = true }: { org?: string; canChange?: b
   const [person, setPerson] = useState<OrgPerson | 'new' | null>(null)
   const [role, setRole] = useState<OrgRole | 'new' | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
+  const [first, setFirst] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [password, setPassword] = useState<{ name: string; value: string } | null>(null)
   const d = load.data
   if (load.error && !d) return <ErrorState message={load.error} onRetry={load.reload} />
   if (!d) return <Loading />
   const dexter = !!org
   const me = getSession()?.userId
+  const noAdmin = !d.items.some((x) => !x.orgTeam && x.status !== 'Disabled')
+  const network = d.org.tier !== 'Franchise'
   const used = d.items.filter((x) => x.status !== 'Disabled').length
   const roleName = (key: string) => d.roles.find((r) => r.key === key)?.name ?? key
   const mayChange = (p: OrgPerson) => canChange && p.userId !== me && (p.orgTeam || dexter)
@@ -64,7 +83,11 @@ export function OrgTeam({ org, canChange = true }: { org?: string; canChange?: b
           description={`${used} of ${d.limit} logins used`}
           icon="users"
           action={
-            canChange ? (
+            canChange && dexter && noAdmin ? (
+              <Button size="sm" icon="userPlus" onClick={() => setFirst(true)}>
+                Create super admin login
+              </Button>
+            ) : canChange ? (
               <Button
                 size="sm"
                 icon="userPlus"
@@ -111,6 +134,15 @@ export function OrgTeam({ org, canChange = true }: { org?: string; canChange?: b
                   <Badge tone="indigo">{p.position}</Badge>
                 ),
             },
+            ...(network
+              ? [
+                  {
+                    key: 'works',
+                    header: 'Works on',
+                    cell: (p: OrgPerson) => (p.worksOn.length ? p.worksOn.map((x) => x.name).join(', ') : 'Whole network'),
+                  },
+                ]
+              : []),
             { key: 'self', header: 'Approves own entries', cell: (p: OrgPerson) => (p.selfApprove ? 'Yes' : 'No') },
             { key: 'status', header: 'Status', cell: (p: OrgPerson) => <StatusBadge value={p.status} /> },
             {
@@ -167,9 +199,29 @@ export function OrgTeam({ org, canChange = true }: { org?: string; canChange?: b
           icon="shield"
           action={
             canChange ? (
-              <Button size="sm" icon="plus" onClick={() => setRole('new')}>
-                Add role
-              </Button>
+              <span className="flex gap-1.5">
+                {!d.roles.length ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="layers"
+                    loading={adding}
+                    onClick={() => {
+                      setAdding(true)
+                      api
+                        .readyRoles()
+                        .then(() => done('Ready roles added'))
+                        .catch((e: unknown) => toast.error('Could not add the roles', errMsg(e)))
+                        .finally(() => setAdding(false))
+                    }}
+                  >
+                    Add ready roles
+                  </Button>
+                ) : null}
+                <Button size="sm" icon="plus" onClick={() => setRole('new')}>
+                  Add role
+                </Button>
+              </span>
             ) : null
           }
         />
@@ -265,6 +317,18 @@ export function OrgTeam({ org, canChange = true }: { org?: string; canChange?: b
           }}
         />
       ) : null}
+      {first ? (
+        <FirstLogin
+          data={d}
+          api={api}
+          onClose={() => setFirst(false)}
+          onSaved={(pw) => {
+            setFirst(false)
+            setPassword(pw)
+            done('Login created')
+          }}
+        />
+      ) : null}
       {password ? <PasswordOnce {...password} onClose={() => setPassword(null)} /> : null}
     </>
   )
@@ -329,6 +393,7 @@ function PersonDialog({
     designation: person?.designation ?? '',
     roles: person?.roles ?? [],
     selfApprove: person?.selfApprove ?? false,
+    worksOn: person?.worksOn ?? [],
   })
   const [err, setErr] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -350,7 +415,7 @@ function PersonDialog({
       name: f.name.trim(),
       designation: f.designation.trim(),
       selfApprove: f.selfApprove,
-      ...(team ? { roles: f.roles } : {}),
+      ...(team ? { roles: f.roles, worksOn: f.worksOn.map((x) => x.id) } : {}),
     }
     try {
       if (person) {
@@ -422,6 +487,9 @@ function PersonDialog({
             </div>
           </Field>
         ) : null}
+        {team && data.org.tier !== 'Franchise' ? (
+          <WorksOn api={api} value={f.worksOn} onChange={(worksOn) => setF((c) => ({ ...c, worksOn }))} />
+        ) : null}
         <Field
           label="Approving"
           hint="Only for steps this person's role may approve. Without it, someone else must approve what this person entered."
@@ -430,6 +498,106 @@ function PersonDialog({
             Can approve own entries
           </Choice>
         </Field>
+      </div>
+    </Modal>
+  )
+}
+
+/** Members this person works on. Nothing picked = the whole network of the organisation. */
+function WorksOn({ api, value, onChange }: { api: Api; value: OrgPerson['worksOn']; onChange: (v: OrgPerson['worksOn']) => void }) {
+  const [q, setQ] = useState('')
+  const list = useApi(() => (q ? api.members(q) : Promise.resolve({ items: [] })), [q])
+  const free = (list.data?.items ?? []).filter((m) => !value.some((v) => v.id === m.frId)).slice(0, 8)
+  return (
+    <Field label="Works on" hint="Leave empty for the whole network. Picking an SMF or MF includes everyone below it.">
+      <div className="space-y-2">
+        {value.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {value.map((v) => (
+              <Choice key={v.id} checked onChange={() => onChange(value.filter((x) => x.id !== v.id))}>
+                {v.name}
+              </Choice>
+            ))}
+          </div>
+        ) : null}
+        <SearchInput value={q} onChange={setQ} placeholder="Search a member to add" />
+        {free.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {free.map((m) => (
+              <Choice key={m.frId} checked={false} onChange={() => (onChange([...value, { id: m.frId, name: m.name }]), setQ(''))}>
+                {m.name} · {m.frId}
+              </Choice>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </Field>
+  )
+}
+
+/** Dexter: the first login of an organisation that has none, filled with the contact of its record. */
+function FirstLogin({
+  data,
+  api,
+  onClose,
+  onSaved,
+}: {
+  data: OrgData
+  api: Api
+  onClose: () => void
+  onSaved: (password: { name: string; value: string }) => void
+}) {
+  const [f, setF] = useState(data.contact)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const field = (k: keyof Contact, label: string, max: number) => (
+    <Field label={label} required htmlFor={`fl-${k}`}>
+      <Input
+        id={`fl-${k}`}
+        value={f[k]}
+        maxLength={max}
+        onChange={(e: { target: { value: string } }) => setF((c) => ({ ...c, [k]: e.target.value }))}
+      />
+    </Field>
+  )
+  const save = async () => {
+    const b = { name: f.name.trim(), email: f.email.trim(), mobile: f.mobile.trim() }
+    if (b.name.length < 2 || !/^\S+@\S+\.\S+$/.test(b.email) || !/^[6-9]\d{9}$/.test(b.mobile))
+      return setError('Enter the name, a valid e-mail and a 10-digit mobile number.')
+    setBusy(true)
+    try {
+      const r = await api.createLogin(b)
+      onSaved({ name: b.name, value: r.temporaryPassword })
+    } catch (x) {
+      setError(errMsg(x))
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      title="Create super admin login"
+      description={data.org.name}
+      icon="userPlus"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button icon="check" onClick={save} loading={busy} disabled={busy}>
+            Create login
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        <p className="text-body text-ink-soft">
+          This person manages the team and roles of the organisation. The sign-in steps are sent by e-mail.
+        </p>
+        {field('name', 'Full name', 100)}
+        {field('email', 'E-mail', 120)}
+        {field('mobile', 'Mobile', 10)}
       </div>
     </Modal>
   )

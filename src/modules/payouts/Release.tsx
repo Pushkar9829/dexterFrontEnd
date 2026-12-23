@@ -3,7 +3,7 @@
 // mark failed with a reason and the second-user failure confirmation; segregation-of-duties warnings.
 import { useState } from 'react'
 import { can } from '@/lib/rbac'
-import { useAccess } from '@/lib/access'
+import { useAccess, ownEntryOk } from '@/lib/access'
 import { isReportView } from '@/lib/reportView'
 import { apiEnabled } from '@/lib/api'
 import { getSession, currentUserName } from '@/lib/auth'
@@ -66,9 +66,11 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
   // adjustment on one of its lines cannot release it.
   const meta = ext.meta[batch.id]
   const batchAdjs = ext.adjustments.filter((a) => a.batchId === batch.id)
-  const isMaker = apiEnabled
-    ? !!getSession()?.userId && (meta?.makerId === getSession()?.userId || meta?.submittedBy === getSession()?.userId)
-    : batch.maker === currentUserName()
+  const isMaker = ownEntryOk('finance.payouts.batch')
+    ? false
+    : apiEnabled
+      ? !!getSession()?.userId && (meta?.makerId === getSession()?.userId || meta?.submittedBy === getSession()?.userId)
+      : batch.maker === currentUserName()
   const isAdjuster = batchAdjs.some((a) => a.status !== 'Rejected' && isOwnAdjustment(a))
   const pendingAdjLines = new Set(batchAdjs.filter((a) => a.status === 'Pending').map((a) => a.lineId)).size
 
@@ -464,7 +466,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                         {r.failSource === 'Manual' ? (
                           <span className="flex flex-wrap items-center gap-1">
                             <Badge tone="warning">Needs a second user to confirm</Badge>
-                            {r.failMarkedBy === me ? (
+                            {r.failMarkedBy === me && !ownEntryOk('finance.payouts.batch') ? (
                               <span className="text-muted">another user must confirm</span>
                             ) : can('Approve') ? (
                               <Button
@@ -490,7 +492,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                         {r.holdReason}
                       </span>
                     ) : null}
-                    {r.pay === 'On Hold' && r.manualHold && r.holdBy === me ? (
+                    {r.pay === 'On Hold' && r.manualHold && r.holdBy === me && !ownEntryOk('finance.payouts.batch') ? (
                       <span className="mt-0.5 block text-caption text-muted">You held it. Another user must release it.</span>
                     ) : null}
                   </span>

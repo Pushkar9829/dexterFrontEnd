@@ -1,6 +1,7 @@
 // Monthly Payout workspace (spec §9, §14.1, §16.1, §17) — shared, non-visual logic.
 // Money is INTEGER PAISE throughout. Approved batches are never overwritten: corrections are
 // adjustment entries kept beside the batch (§16.1). Mock only — persisted in localStorage.
+import { ownEntryOk } from '@/lib/access'
 import { createStore } from '@/lib/store'
 import { apiEnabled } from '@/lib/api'
 import * as papi from '@/data/payoutApi'
@@ -650,7 +651,8 @@ export function approvalBlock(batch: PayoutBatch, canApprove: boolean, unresolve
   if (!canApprove) return 'Your role does not have the Approve right.'
   if (!PRE_APPROVAL.includes(batch.status))
     return batch.status === 'On Hold' ? 'Batch is on hold — release the hold first.' : `Batch is already ${batch.status}.`
-  if (batch.maker === currentUserName()) return 'Maker-checker: the user who created this batch cannot approve it.'
+  if (batch.maker === currentUserName() && !ownEntryOk('finance.payouts.batch'))
+    return 'Maker-checker: the user who created this batch cannot approve it.'
   if (batch.records === 0) return 'No payout lines yet (extraction pending or empty batch).'
   if (unresolved > 0) return `${unresolved} critical mismatch(es) unresolved — resolve or hold before approval.`
   return null
@@ -711,7 +713,7 @@ export function addAdjustment(
 /** Is this adjustment the current user's own request? (They cannot decide it — maker-checker.) */
 export const isOwnAdjustment = (a: Adjustment) => {
   const s = getSession()
-  return a.byId ? a.byId === s?.userId : a.by === s?.name
+  return !ownEntryOk('finance.payouts.adjustment') && (a.byId ? a.byId === s?.userId : a.by === s?.name)
 }
 /** Checker decision on a Pending adjustment (API: …/adjustments/:adjId/decision; a remark is required to reject). */
 export async function decideAdjustment(
@@ -810,7 +812,7 @@ export async function unholdLines(batch: PayoutBatch, lines: PayoutLine[], note?
     )
   const me = getSession()?.userId ?? currentUserName()
   const ext = extStore.get()
-  const own = lines.filter((l) => ext.release[l.id]?.manualHold && ext.release[l.id]?.holdBy === me)
+  const own = lines.filter((l) => !ownEntryOk('finance.payouts.batch') && ext.release[l.id]?.manualHold && ext.release[l.id]?.holdBy === me)
   const ok = lines.filter((l) => !own.includes(l))
   if (own.length) toast(`Maker-checker: you held ${own.length} of these line(s) — another user must release the hold.`, 'error')
   if (ok.length)

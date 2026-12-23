@@ -5,6 +5,7 @@
 // share records table (search share / TL / UTR, period / approval / payment filters, CSV, Review — Approve right,
 // maker-checker, remarks to reject — and Payment / UTR — Edit right, UTR required when Paid, remarks for Hold).
 // API mode: the calculation is confirmed only after the server accepted it.
+import { ownEntryOk } from '@/lib/access'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from '@/lib/toast'
@@ -695,7 +696,7 @@ function ShareDialog({ share, kind, meta, onClose }: { share: TlShare; kind: 'de
   const [utr, setUtr] = useState(share.utr ?? '')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const self = kind === 'decide' && meta?.maker === currentUserName()
+  const self = !ownEntryOk() && kind === 'decide' && meta?.maker === currentUserName()
   const decide = async (approve: boolean) => {
     setBusy(true)
     setErr('')

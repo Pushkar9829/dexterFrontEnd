@@ -1,5 +1,6 @@
 // Release & UTR (§9.7, §17): Payment Ready / Released / Failed / On Hold; UTR Pending / Paid / Reconciled.
 // UTRs are payment records kept beside the approved batch — the approved lines are never rewritten.
+import { ownEntryOk } from '@/lib/access'
 import { useCallback, useState } from 'react'
 import { Banknote, CheckCheck, ListChecks, PauseCircle, RotateCcw, Send, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
@@ -64,9 +65,11 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
   // adjustment on a line of this batch cannot release it.
   const meta = ext.meta[batch.id]
   const batchAdjs = ext.adjustments.filter((a) => a.batchId === batch.id)
-  const isMaker = apiEnabled
-    ? !!getSession()?.userId && (meta?.makerId === getSession()?.userId || meta?.submittedBy === getSession()?.userId)
-    : batch.maker === currentUserName()
+  const isMaker = ownEntryOk('finance.payouts.batch')
+    ? false
+    : apiEnabled
+      ? !!getSession()?.userId && (meta?.makerId === getSession()?.userId || meta?.submittedBy === getSession()?.userId)
+      : batch.maker === currentUserName()
   const isAdjuster = batchAdjs.some((a) => a.status !== 'Rejected' && isOwnAdjustment(a))
   const pendingAdjLines = new Set(batchAdjs.filter((a) => a.status === 'Pending').map((a) => a.lineId)).size
   const failFilter = (l: PayoutLine) => rel(l).pay === 'Released' && rel(l).utrStatus !== 'Reconciled'
@@ -368,7 +371,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
                           {r.failSource === 'Manual' ? (
                             <div className="flex flex-wrap items-center gap-1">
                               <Badge tone="amber">Awaiting 2nd-user confirmation</Badge>
-                              {r.failMarkedBy === me ? (
+                              {r.failMarkedBy === me && !ownEntryOk('finance.payouts.batch') ? (
                                 <span className="text-muted">another user must confirm</span>
                               ) : (
                                 can('Approve') && (
@@ -395,7 +398,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
                           {r.holdReason}
                         </div>
                       )}
-                      {r.pay === 'On Hold' && r.manualHold && r.holdBy === me && (
+                      {r.pay === 'On Hold' && r.manualHold && r.holdBy === me && !ownEntryOk('finance.payouts.batch') && (
                         <div className="mt-0.5 text-caption text-muted">you held it — another user must release</div>
                       )}
                     </td>

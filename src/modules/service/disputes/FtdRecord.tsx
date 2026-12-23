@@ -4,7 +4,7 @@ import { isReportView } from '@/lib/reportView'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
-import { useAccess } from '@/lib/access'
+import { useAccess, ownEntryOk } from '@/lib/access'
 import { ChainSignoffs, useChainApproveState } from '@/shell/ChainSignoffs'
 import { useHierarchy, useWorkflow } from '@/data/workflow'
 import {
@@ -139,7 +139,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
   const [resNote, setResNote] = useState('')
   const sources = useMemo(() => sourceRecordsFor(r.fundingModel, r.atmId, r.txnDate), [r])
 
-  const own = isOwnFtd(r, u.name)
+  const own = !ownEntryOk('ops.field-dispute.case') && isOwnFtd(r, u.name)
   const crm = canCrmAct(u)
   const admin = canApprove(u)
   // RBAC phase 6: chain-aware step buttons; the legacy argument is today's rule for that stage (unchanged)
@@ -361,7 +361,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
         <p className="text-xs text-muted">Approved, awaiting dispatch to the bank.</p>
       )
     if (r.status === 'Pending Approval') {
-      const blocked = own || r.trail.verifiedBy === u.name
+      const blocked = own || (r.trail.verifiedBy === u.name && !ownEntryOk('ops.field-dispute.case'))
       return cApprove || cReturn || cReject ? (
         <div>
           {blocked ? makerBlock('Maker-checker: you raised or verified this dispute and cannot approve it.') : null}

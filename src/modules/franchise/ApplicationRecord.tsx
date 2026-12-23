@@ -1,9 +1,9 @@
 import { textOrNone as str } from '@/lib/helpers'
-import { accessCanChain } from '@/lib/access'
+import { accessCanChain, ownEntryOk } from '@/lib/access'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, del, get, post } from '@/lib/api'
-import { getSession } from '@/lib/auth'
+import { getSession, isNetworkCrm } from '@/lib/auth'
 import {
   applicationLoader,
   deleteApplication,
@@ -66,6 +66,11 @@ type ApiApplication = {
   gst?: AppGst
   history?: { at: string; by: string; from?: AppStatus; to: AppStatus; note?: string }[]
   createdBy?: string
+  /** Registered by this SMF / MF; not set = entered by Dexter. */
+  orgId?: string
+  orgName?: string
+  createdByName?: string
+  checked?: { by: string; orgName: string; at: string; note?: string }
   submittedAt?: string
   createdAt?: string
   updatedAt?: string
@@ -77,6 +82,7 @@ export default function ApplicationRecord() {
   const navigate = useNavigate()
   const toast = useToast()
   const [params] = useSearchParams()
+  const net = isNetworkCrm() // an SMF / MF registers and checks; Dexter decides
   const allow = useRights('Onboarding')
   const store = useApplications() // keeps the shared store (used by the form) in step
   // Without a backend (mock mode) the record reads the current app's application store and acts through its
@@ -107,7 +113,7 @@ export default function ApplicationRecord() {
   )
   const [wizard, setWizard] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
-  const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | 'return' | null>(null)
+  const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | 'return' | 'checkReturn' | null>(null)
   const [confirm, setConfirm] = useState<null | { key: string; title: string; text: string; label: string; run: () => Promise<unknown> }>(
     null,
   )
@@ -148,6 +154,7 @@ export default function ApplicationRecord() {
   }
   const setStatusTo = (status: 'Under review' | 'KYC pending' | 'Draft', note?: string) =>
     apiEnabled ? post(`/onboarding/applications/${enc}/status`, { status, note }) : Promise.resolve(setStatusLocal([a.appId], status, note))
+  const check = (ok: boolean, note?: string) => post(`/onboarding/applications/${enc}/check`, { ok, note })
   const decision = (d: 'Approved' | 'Rejected', reason?: string) =>
     apiEnabled
       ? post(`/onboarding/applications/${enc}/decision`, { decision: d, reason })
@@ -180,7 +187,7 @@ export default function ApplicationRecord() {
   const docsGiven = Array.isArray(f.documents) ? (f.documents as { status?: string }[]).filter((d) => d?.status === 'Yes').length : 0
   const isMaster = a.type !== 'Franchise'
   /** Maker-checker (server: assertNotOwnRecord): the user who created the application cannot approve, return or reject it. */
-  const isMaker = !!a.createdBy && a.createdBy === getSession()?.userId
+  const isMaker = !ownEntryOk('franchise.registrations.application') && !!a.createdBy && a.createdBy === getSession()?.userId
   const decide = (r: Parameters<typeof allow>[0]) => allow(r) && !isMaker
   // steps of the approval chain of a registration (Access control › Approval chains)
   const adminStep = accessCanChain('franchise.registrations.application', 'Admin', () => allow('Approve')) && !isMaker
@@ -221,6 +228,31 @@ export default function ApplicationRecord() {
                 View full form
               </Button>
             )}
+            {a.status === 'Under review' && net && allow('Edit') && !isMaker ? (
+              <>
+                <Button variant="edit-outline" size="sm" icon="arrowLeft" onClick={() => setReasonFor('checkReturn')}>
+                  Return for correction
+                </Button>
+                {!a.checked ? (
+                  <Button
+                    variant="success-outline"
+                    size="sm"
+                    icon="check"
+                    onClick={() =>
+                      setConfirm({
+                        key: 'check',
+                        title: 'Mark as checked',
+                        text: 'You confirm the entries and documents are correct. Dexter then approves the application.',
+                        label: 'Mark as checked',
+                        run: () => check(true),
+                      })
+                    }
+                  >
+                    Mark as checked
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
             {a.status === 'Rejected' && allow('Edit') ? (
               <Button
                 variant="edit-outline"
@@ -240,7 +272,7 @@ export default function ApplicationRecord() {
                 Reopen for review
               </Button>
             ) : null}
-            {a.status === 'KYC pending' && allow('Edit') ? (
+            {a.status === 'KYC pending' && allow('Edit') && !net ? (
               <Button
                 variant="edit-outline"
                 size="sm"
@@ -280,6 +312,7 @@ export default function ApplicationRecord() {
             (a.status === 'KYC pending' || a.status === 'Approved') &&
             a.type === 'Franchise' &&
             !a.network?.siteIds?.length &&
+            !net &&
             allow('Edit') ? (
               // client 09.12.2026: site installation is started in Projects › Site installation
               <Button
@@ -411,7 +444,13 @@ export default function ApplicationRecord() {
                   value: [f.corrAddress, f.corrDistrict, f.corrState, f.corrPin].filter(Boolean).join(', ') || undefined,
                 },
                 { label: 'Source', value: a.source ?? str(f.applicationSource) },
-                { label: 'Created by', value: a.createdBy },
+                { label: 'Created by', value: a.orgName ? `${a.createdByName ?? a.createdBy} · ${a.orgName}` : a.createdBy },
+                a.orgName
+                  ? {
+                      label: 'Checked by',
+                      value: a.checked ? `${a.checked.by} · ${a.checked.orgName}, ${fmtDateTime(a.checked.at)}` : 'Not checked yet',
+                    }
+                  : null,
               ]}
             />
           </Card>
@@ -421,7 +460,7 @@ export default function ApplicationRecord() {
               items={
                 isMaster
                   ? [
-                      { label: 'Parent franchise ID', value: str(f.masterFranchiseId) },
+                      { label: 'Parent franchise ID', value: str(f.parentFranchiseId) ?? str(f.masterFranchiseId) },
                       { label: 'Territory type', value: str(f.territoryType) },
                       { label: 'State', value: str(f.state) ?? a.state },
                       { label: 'Region / zone', value: str(f.regionZone) },
@@ -475,13 +514,16 @@ export default function ApplicationRecord() {
                 { label: 'Sourcing code', value: str(f.sourcingCode) },
                 {
                   label: 'KYC case',
-                  value: a.kycCaseId ? (
-                    <Link className="text-brand-700 hover:underline" to={`/franchise/kyc/${encodeURIComponent(a.kycCaseId)}`}>
-                      {a.kycCaseId}
-                    </Link>
-                  ) : (
-                    'Opens when the application is submitted'
-                  ),
+                  value:
+                    a.kycCaseId && net ? (
+                      a.kycCaseId
+                    ) : a.kycCaseId ? (
+                      <Link className="text-brand-700 hover:underline" to={`/franchise/kyc/${encodeURIComponent(a.kycCaseId)}`}>
+                        {a.kycCaseId}
+                      </Link>
+                    ) : (
+                      'Opens when the application is submitted'
+                    ),
                 },
               ]}
             />
@@ -529,9 +571,13 @@ export default function ApplicationRecord() {
             <p className="mb-3 flex items-center gap-2 text-xs text-muted">
               <StatusBadge value={kycCase.status} label={KYC_LABEL[kycCase.status]} />
               Case{' '}
-              <Link className="text-brand-700 hover:underline" to={`/franchise/kyc/${encodeURIComponent(kycCase.caseId)}`}>
-                {kycCase.caseId}
-              </Link>
+              {net ? (
+                kycCase.caseId
+              ) : (
+                <Link className="text-brand-700 hover:underline" to={`/franchise/kyc/${encodeURIComponent(kycCase.caseId)}`}>
+                  {kycCase.caseId}
+                </Link>
+              )}
             </p>
             <KycReview key={kycCase.caseId} k={kycCase} onChange={kyc.setData} onDecided={() => app.reload()} />
           </>
@@ -600,7 +646,7 @@ export default function ApplicationRecord() {
           hint="Recorded in the history and the audit trail"
         />
       ) : null}
-      {reasonFor === 'return' ? (
+      {reasonFor === 'return' || reasonFor === 'checkReturn' ? (
         <ReasonDialog
           title={`Return ${a.appId} for correction`}
           description="The application goes back to the maker as a draft with your note. Say what is wrong or missing."
@@ -608,7 +654,13 @@ export default function ApplicationRecord() {
           label="What needs correction"
           busy={busy === 'return'}
           onClose={() => setReasonFor(null)}
-          onConfirm={(r) => act('return', () => setStatusTo('Draft', r), `${a.appId} returned for correction`)}
+          onConfirm={(r) =>
+            act(
+              'return',
+              () => (reasonFor === 'checkReturn' ? check(false, r) : setStatusTo('Draft', r)),
+              `${a.appId} returned for correction`,
+            )
+          }
           tone="danger"
           minLength={3}
           maxLength={300}

@@ -2,6 +2,7 @@
 // Exactly three EOD types: Routine, Cash Audit and Monthly (Monthly lives in modules/operations/eod/monthly.ts).
 // NCR & Perto (dispenser) sites have no docket / CRM request: the franchise only marks "EOD done", which lands on the
 // CBR History (Full Funding) or Cash Loading History (Self Funding). The two funding ledgers never mix (§19.1).
+import { ownEntryOk } from '@/lib/access'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
 import { siteStore, type Site } from './network'
@@ -1096,7 +1097,8 @@ export function acknowledgeCash(
 export function approveEod(id: string, remark: string) {
   const r = eodById(id)
   if (!r || r.stage !== 'Cash Acknowledged') return 'Only acknowledged records can be approved'
-  if (isOwnRecord(r.trail) || r.trail.verifiedBy === actorName()) return 'Maker-checker: the submitter / verifier cannot approve'
+  if (isOwnRecord(r.trail) || (r.trail.verifiedBy === actorName() && !ownEntryOk()))
+    return 'Maker-checker: the submitter / verifier cannot approve'
   patch(id, (x) => ({
     ...x,
     stage: 'Approved',

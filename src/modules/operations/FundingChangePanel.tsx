@@ -2,6 +2,7 @@
 // a change request with an effective date and reason goes through maker-checker approval and is applied on its
 // date (GET / POST /site-funding-changes, POST /:id/decision, POST /:id/cancel). Drop this panel into the site
 // record (Master Data › Sites); the server enforces Master Data project Edit (request) / Approve (decide).
+import { ownEntryOk } from '@/lib/access'
 import { useState } from 'react'
 import { apiEnabled, get, post } from '@/lib/api'
 import { errMsg } from '@/data/opsApi'
@@ -117,8 +118,12 @@ export function FundingChangePanel({ siteId, siteType, onApplied }: { siteId: st
                     icon="check"
                     variant="success-outline"
                     size="sm"
-                    disabled={busy || c.requestedBy === me}
-                    title={c.requestedBy === me ? 'Maker-checker: another person approves' : undefined}
+                    disabled={busy || (c.requestedBy === me && !ownEntryOk('projects.site.funding-change'))}
+                    title={
+                      c.requestedBy === me && !ownEntryOk('projects.site.funding-change')
+                        ? 'Maker-checker: another person approves'
+                        : undefined
+                    }
                     onClick={() =>
                       void act(
                         () =>
@@ -136,7 +141,7 @@ export function FundingChangePanel({ siteId, siteType, onApplied }: { siteId: st
                     icon="x"
                     size="sm"
                     variant="danger-outline"
-                    disabled={busy || c.requestedBy === me || !note.trim()}
+                    disabled={busy || (c.requestedBy === me && !ownEntryOk('projects.site.funding-change')) || !note.trim()}
                     onClick={() =>
                       void act(
                         () => post<Change>(`/site-funding-changes/${c.changeId}/decision`, { decision: 'Rejected', note: note.trim() }),

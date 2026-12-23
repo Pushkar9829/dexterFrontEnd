@@ -4,7 +4,7 @@ import { isReportView } from '@/lib/reportView'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { actorName, useWorkflow } from '@/data/workflow'
-import { useAccess } from '@/lib/access'
+import { useAccess, ownEntryOk } from '@/lib/access'
 import {
   AUDIT_REASONS,
   EOD_CATEGORIES,
@@ -105,7 +105,7 @@ export default function EodRecordPage() {
   const emails = wf.emails.filter((e) => e.refId === r.id)
   const tasks = wf.tasks.filter((t) => t.refId === r.id)
   const otcUrl = r.otcLinkToken ? `/operations/eod/otc/${r.otcLinkToken}` : ''
-  const own = [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
+  const own = !ownEntryOk() && [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
   const canEvent =
     (r.stage === 'OTC Generated' || (r.stage === 'Vault Opened' && r.type === 'Cash Audit')) && (rights.create || rights.edit)
   const docketMail = emails.find((e) => e.templateCode === 'EOD_DOCKET')

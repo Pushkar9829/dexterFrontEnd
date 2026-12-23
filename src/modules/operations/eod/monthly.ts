@@ -4,6 +4,7 @@
 // source + the franchise's monthly EOD declaration; only reviews / corrections / sign-offs are persisted.
 // NOTE: the exact cash matching formula, closing logic and exception handling are pending Finance / Operations
 // sign-off (§5.5 dev req. 5) — today a day "matches" when EOD closing, loaded and dispensed equal the source to the rupee.
+import { ownEntryOk } from '@/lib/access'
 import { isFranchiseSession } from '@/lib/auth'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
@@ -328,7 +329,7 @@ export function verifyMonthly(row: MonthlyRow) {
   if (row.status === 'Month open') return 'The month is still running'
   if (row.mismatchDays) return `${row.mismatchDays} mismatch day(s) still open — correct or accept them first`
   if (row.meta.verifiedBy) return 'Already verified'
-  if ([...row.meta.corrections, ...row.meta.accepted].some((c) => c.by === actorName()))
+  if (!ownEntryOk('ops.monthly-eod.month') && [...row.meta.corrections, ...row.meta.accepted].some((c) => c.by === actorName()))
     return 'Maker-checker: you corrected this month, another user must verify'
   setMeta(row.id, (m) => ({ ...m, verifiedBy: actorName(), verifiedAt: nowIso() }))
   emitWorkflow({
@@ -343,7 +344,7 @@ export function verifyMonthly(row: MonthlyRow) {
 export function approveMonthly(row: MonthlyRow) {
   if (!row.meta.verifiedBy) return 'Verify first'
   if (row.meta.approvedBy) return 'Already approved'
-  if (row.meta.verifiedBy === actorName()) return 'Maker-checker: the verifier cannot approve'
+  if (row.meta.verifiedBy === actorName() && !ownEntryOk('ops.monthly-eod.month')) return 'Maker-checker: the verifier cannot approve'
   setMeta(row.id, (m) => ({ ...m, approvedBy: actorName(), approvedAt: nowIso() }))
   emitWorkflow({
     module: 'EOD',

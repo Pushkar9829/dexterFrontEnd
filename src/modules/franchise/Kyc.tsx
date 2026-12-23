@@ -1,4 +1,5 @@
 import { accessCanChain } from '@/lib/access'
+import { isNetworkCrm } from '@/lib/auth'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { get, patch, post, uploadFile } from '@/lib/api'
@@ -412,7 +413,7 @@ export function KycCasePage() {
 export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k: KycCase) => void; onDecided?: (k: KycCase) => void }) {
   const toast = useToast()
   const allow = useRights('Onboarding')
-  const canReview = accessCanChain('franchise.kyc.case', 'Review', () => allow('Edit') || allow('Approve'))
+  const canReview = !isNetworkCrm() && accessCanChain('franchise.kyc.case', 'Review', () => allow('Edit') || allow('Approve'))
   const awaitingAdmin = k.status === 'Awaiting admin approval'
   const canDecide = accessCanChain('franchise.kyc.case', 'Approve', () => allow('Approve')) && !awaitingAdmin
   const canUpload = allow('Edit')

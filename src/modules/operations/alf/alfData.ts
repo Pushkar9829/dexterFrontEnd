@@ -278,7 +278,8 @@ function verifyAlfLocal(id: string, remark?: string): AlfResult {
   const rec = get(id)
   if (!rec) return { ok: false, error: 'Request not found.' }
   if (rec.status !== 'Submitted') return { ok: false, error: `Only Submitted requests can be verified (now ${rec.status}).` }
-  if (isOwnRecord(rec.trail)) return { ok: false, error: 'Maker-checker rule: you raised this ALF request, so you cannot verify it.' }
+  if (isOwnRecord(rec.trail, 'ops.alf.request'))
+    return { ok: false, error: 'Maker-checker rule: you raised this ALF request, so you cannot verify it.' }
   put(log({ ...rec, status: 'Verified', trail: { ...rec.trail, verifiedBy: actorName(), verifiedAt: nowIso() } }, 'Verified', remark))
   return { ok: true, id }
 }
@@ -320,7 +321,7 @@ function approveDisburseAlfLocal(
   if (!rec) return { ok: false, error: 'Request not found.' }
   if (rec.status !== 'Verified' || !rec.emailSubmittedAt)
     return { ok: false, error: 'Only verified requests that were submitted for email can be approved.' }
-  if (isOwnRecord(rec.trail)) return { ok: false, error: 'Maker-checker rule: you cannot approve your own ALF request.' }
+  if (isOwnRecord(rec.trail, 'ops.alf.request')) return { ok: false, error: 'Maker-checker rule: you cannot approve your own ALF request.' }
   if (!(d.approvedAmount > 0)) return { ok: false, error: 'Approved amount must be greater than 0.' }
   if (d.approvedAmount > rec.requestedAmount) return { ok: false, error: 'Approved amount cannot exceed the requested amount.' }
   if (!d.disbursementDate || !d.expectedRecoveryDate)
@@ -350,7 +351,7 @@ function rejectAlfLocal(id: string, reason: string): AlfResult {
   if (!rec) return { ok: false, error: 'Request not found.' }
   if (rec.status !== 'Submitted' && rec.status !== 'Verified') return { ok: false, error: `Cannot reject a ${rec.status} request.` }
   if (!reason.trim()) return { ok: false, error: 'A rejection reason is required.' }
-  if (isOwnRecord(rec.trail)) return { ok: false, error: 'Maker-checker rule: you cannot reject your own request.' }
+  if (isOwnRecord(rec.trail, 'ops.alf.request')) return { ok: false, error: 'Maker-checker rule: you cannot reject your own request.' }
   put(
     log(
       {
@@ -389,7 +390,8 @@ function addRecoveryLocal(
   const rec = get(id)
   if (!rec) return { ok: false, error: 'Request not found.' }
   if (rec.status !== 'Approved') return { ok: false, error: 'Recovery can only be recorded on an approved (disbursed) ALF.' }
-  if (isOwnRecord(rec.trail)) return { ok: false, error: 'Maker-checker rule: the requester cannot record recovery on their own ALF.' }
+  if (isOwnRecord(rec.trail, 'ops.alf.request'))
+    return { ok: false, error: 'Maker-checker rule: the requester cannot record recovery on their own ALF.' }
   const outstanding = outstandingOf(rec)
   if (!(x.amount > 0)) return { ok: false, error: 'Amount must be greater than 0.' }
   if (x.amount > outstanding) return { ok: false, error: `Amount exceeds the outstanding ₹${outstanding.toLocaleString('en-IN')}.` }

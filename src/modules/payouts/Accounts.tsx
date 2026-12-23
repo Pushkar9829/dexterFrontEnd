@@ -2,7 +2,7 @@
 // as one page with two tabs. Same data and rules as the current Account Mapping screens: search, type / status /
 // bank / eligibility filters, CSV downloads, "account in force on a date", review dialog with KYC check,
 // approve (supersedes the old account) / reject with remarks. Payout data and the account form stay on the current screens.
-import { accessCanChain } from '@/lib/access'
+import { accessCanChain, ownEntryOk } from '@/lib/access'
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { can, useRole } from '@/lib/rbac'
@@ -464,7 +464,7 @@ export function ReviewDialog({ acc, onClose }: { acc: BeneficiaryAccount; onClos
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const current = accounts.find((a) => a.id !== acc.id && a.status === 'Active' && accountKey(a) === accountKey(acc))
-  const self = acc.maker === currentUserName()
+  const self = !ownEntryOk() && acc.maker === currentUserName()
   const act = async (approve: boolean) => {
     setBusy(true)
     setErr('')
