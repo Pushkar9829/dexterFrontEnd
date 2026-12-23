@@ -3,12 +3,13 @@
 import { useMemo, useState } from 'react'
 import { Percent, PlusCircle } from 'lucide-react'
 import { MActionBar, MButton, MCard, MEmpty, MList, MPill, MRow, MScreen, MSearch, MSection, MSegment, MStat } from '@/mobile/ui'
-import { rs, type AccountsData, type AccountsNav, type GstStatus } from './shared'
+import { finTone, gstNeedsMe, rs, showDate, type AccountsData, type AccountsNav, type GstStatus } from './shared'
 import GstReadyPopup from './GstReadyPopup'
 
 type F = 'all' | GstStatus
-const RANK: Record<GstStatus, number> = { 'Action Required': 0, Submitted: 1, 'Verified & Approved': 2 }
-export const gstTone = (s: GstStatus) => (s === 'Action Required' ? 'rose' : s === 'Submitted' ? 'amber' : 'emerald')
+const RANK: Record<GstStatus, number> = { Rejected: 0, 'Pending at Franchise': 1, 'Pending at Team': 2, Approved: 3, Reconciled: 4 }
+const FILTERS: GstStatus[] = ['Pending at Franchise', 'Pending at Team', 'Approved', 'Reconciled', 'Rejected']
+export const gstTone = (s: GstStatus) => (gstNeedsMe(s) ? 'rose' : finTone(s))
 
 export default function Gst({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
   const recs = d.gstRecords
@@ -26,29 +27,29 @@ export default function Gst({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
     <MScreen>
       <GstReadyPopup d={d} nav={nav} />
       <div className="flex items-center justify-between px-0.5">
-        <h2 className="text-[15px] font-bold text-slate-900">GST invoices & filing</h2>
+        <h2 className="text-[15px] font-bold text-slate-900">GST invoices</h2>
         <MPill tone="brand" dot={false}>
           FY {recs[0]?.fYear ?? '2026-27'}
         </MPill>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <MStat
-          label="To do"
-          value={<span className="text-rose-600">{n('Action Required')}</span>}
+          label="Pending at Franchise"
+          value={<span className="text-rose-600">{n('Pending at Franchise')}</span>}
           tone="rose"
-          onClick={() => setF('Action Required')}
+          onClick={() => setF('Pending at Franchise')}
         />
         <MStat
-          label="In review"
-          value={<span className="text-amber-600">{n('Submitted')}</span>}
+          label="Pending at Team"
+          value={<span className="text-amber-600">{n('Pending at Team')}</span>}
           tone="amber"
-          onClick={() => setF('Submitted')}
+          onClick={() => setF('Pending at Team')}
         />
         <MStat
-          label="Filed"
-          value={<span className="text-emerald-600">{n('Verified & Approved')}</span>}
+          label="Approved"
+          value={<span className="text-emerald-600">{n('Approved')}</span>}
           tone="emerald"
-          onClick={() => setF('Verified & Approved')}
+          onClick={() => setF('Approved')}
         />
       </div>
 
@@ -57,12 +58,7 @@ export default function Gst({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
           <MSegment<F>
             value={f}
             onChange={setF}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'Action Required', label: 'To do' },
-              { value: 'Submitted', label: 'Review' },
-              { value: 'Verified & Approved', label: 'Done' },
-            ]}
+            options={[{ value: 'all', label: 'All' }, ...FILTERS.map((s) => ({ value: s, label: s, count: n(s) }))]}
           />
           {recs.length > 10 ? <MSearch value={q} onChange={setQ} placeholder="Search month, ATM or invoice no." /> : null}
         </div>
@@ -83,18 +79,18 @@ export default function Gst({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
                 tone={gstTone(m.status)}
                 title={m.month}
                 subtitle={
-                  m.status === 'Action Required'
-                    ? `Upload signed copy & GSTR-2B · due ${m.dueDate}`
-                    : m.status === 'Submitted'
-                      ? `Under verification${m.submissionDate ? ` · ${m.submissionDate}` : ''}`
-                      : `Inv ${m.invoiceNo} · verified & ITC mapped`
+                  m.status === 'Rejected'
+                    ? `Rejected: ${m.rejectReason || 'open the invoice'}`
+                    : m.status === 'Pending at Franchise'
+                      ? d.live
+                        ? `Inv ${m.invoiceNo} · upload the signed copy`
+                        : `Upload signed copy & GSTR-2B · due ${m.dueDate}`
+                      : `Inv ${m.invoiceNo} · ${showDate(m.invoiceDate)}`
                 }
                 right={
                   <span className="flex flex-col items-end gap-1">
                     <span className="text-[13px] font-bold text-slate-900 tabular-nums">{rs(m.totalAmount)}</span>
-                    <MPill tone={gstTone(m.status)}>
-                      {m.status === 'Action Required' ? 'To do' : m.status === 'Submitted' ? 'In review' : 'Approved'}
-                    </MPill>
+                    <MPill tone={gstTone(m.status)}>{m.status}</MPill>
                   </span>
                 }
                 onClick={() => nav.open('gst-month', m.id)}

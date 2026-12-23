@@ -1,9 +1,28 @@
-// Security cheques: dispatch / POD, each cheque (record sheet), scanned copies, add cheque, upload a copy.
+// Security cheques: one dispatch / acknowledgement card per collection record (site), each cheque (record sheet),
+// scanned copies, add cheque, upload a copy (demo preview only). Names as on the admin cheque record.
 import { useState } from 'react'
-import { Download, FileText, Landmark, Plus, Truck, UploadCloud } from 'lucide-react'
-import { updateChequeRecord } from '@/data/legalCheques'
+import { Eye, FileText, Landmark, Plus, Truck, UploadCloud } from 'lucide-react'
+import { updateChequeRecord, type ChequeRecord } from '@/data/legalCheques'
+import { apiEnabled } from '@/lib/api'
+import { fmtDate } from '@/mobile/data/mobileSession'
 import { useToast } from '@/ds/useToast'
-import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MFilePick, MList, MPill, MRow, MScreen, MSection, MSheet } from '@/mobile/ui'
+import {
+  MBanner,
+  MButton,
+  MCard,
+  MConfirm,
+  MEmpty,
+  MFacts,
+  MFilePick,
+  MList,
+  MPill,
+  MRow,
+  MScreen,
+  MSection,
+  MSheet,
+  type Tone,
+} from '@/mobile/ui'
+import { ACCEPT, FILE_HINT, fileProblem, useViewFile } from './files'
 import { maskNo, type ChequeCopy, type ChequeItem, type LegalData } from './useLegalData'
 
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`)
@@ -16,41 +35,80 @@ const payee = (a?: string) =>
         ? 'Sponsor bank'
         : 'Dexter India'
 
-function ChequeSheet({ c, idx, copy, onClose }: { c: ChequeItem; idx: number; copy?: ChequeCopy; onClose: () => void }) {
-  const toast = useToast()
-  const name = c.copyDocName || copy?.name
+const ACK_TONE: Record<ChequeRecord['acknowledgement'], Tone> = {
+  Acknowledged: 'emerald',
+  Received: 'sky',
+  Pending: 'amber',
+  Rejected: 'rose',
+}
+const Ack = ({ r }: { r: ChequeRecord }) => <MPill tone={ACK_TONE[r.acknowledgement] ?? 'slate'}>{r.acknowledgement}</MPill>
+const pod = (no?: string, date?: string, by?: string) => [no, date, by].filter(Boolean).join(' · ')
+
+function DispatchCard({ r }: { r: ChequeRecord }) {
+  const viewFile = useViewFile()
   return (
-    <MSheet
-      open
-      title={`Cheque ${pad(idx + 1)} · #${c.chequeNumber}`}
-      subtitle={c.bankName}
-      onClose={onClose}
-      footer={
-        name ? (
-          <MButton block variant="secondary" icon={Download} onClick={() => toast.info(`Downloading ${name}…`)}>
-            Download copy
-          </MButton>
-        ) : undefined
-      }
-    >
-      <MPill>{c.status}</MPill>
+    <MCard className="space-y-3 p-4">
+      <div className="flex items-start gap-2">
+        <Truck size={17} className="mt-0.5 shrink-0 text-[#1453ca]" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-bold text-slate-900">Dispatch and acknowledgement</span>
+          <span className="block text-[12px] text-slate-500">
+            {r.atmId} · {r.siteId} · {r.id}
+          </span>
+        </span>
+        <Ack r={r} />
+      </div>
       <MFacts
         items={[
-          { label: 'Bank', value: c.bankName },
-          { label: 'Account number', value: maskNo(c.accountNumber) },
-          { label: 'Allotted to', value: c.allottedTo },
-          { label: 'Pay', value: payee(c.allottedTo) },
-          { label: 'Purpose', value: c.purpose },
-          c.courier ? { label: 'Sent by', value: `${c.courier}${c.docket ? ` · ${c.docket}` : ''}` } : null,
-          c.receivedBy ? { label: 'Received by', value: c.receivedBy } : null,
-          c.custody ? { label: 'Kept with', value: c.custody } : null,
-          {
-            label: 'Scanned copy',
-            value: name ? `${name}${c.copyDocSize ? ` · ${c.copyDocSize}` : copy ? ` · ${copy.sizeKb} KB` : ''}` : 'No copy yet',
-          },
-          copy ? { label: 'Copy uploaded', value: copy.uploadedAt } : null,
+          { label: 'POD Date', value: r.frPodDate },
+          { label: 'POD Number', value: r.frPod },
+          { label: 'Postal Service Name', value: r.courierName },
+          { label: 'Received by', value: r.receivedBy },
+          { label: 'Dispatched by', value: r.dispatchedBy },
+          { label: 'Handover staff', value: r.handoverStaff },
+          { label: 'Collection type', value: r.type },
+          { label: 'Cheques', value: String(r.chequeEntries.length) },
+          r.podToBank ? { label: 'Dispatch POD', value: pod(r.podToBank, r.bankPodDate, r.dispatchCourier) } : null,
+          r.dispatchedTo ? { label: 'Dispatched to', value: r.dispatchedTo } : null,
+          r.remark ? { label: 'Remark', value: r.remark } : null,
         ]}
       />
+      {r.courierReceipt ? (
+        <MButton block variant="secondary" icon={Eye} onClick={() => viewFile(r.courierReceipt)}>
+          View courier receipt
+        </MButton>
+      ) : null}
+    </MCard>
+  )
+}
+
+function ChequeSheet({ c, idx, copies, onClose }: { c: ChequeItem; idx: number; copies: ChequeCopy[]; onClose: () => void }) {
+  const viewFile = useViewFile()
+  const { entry, rec } = c
+  return (
+    <MSheet open title={`Cheque ${pad(idx + 1)} · #${entry.chequeNumber}`} subtitle={`${rec.atmId} · ${rec.siteId}`} onClose={onClose}>
+      <Ack r={rec} />
+      <MFacts
+        items={[
+          { label: 'FR Bank Name', value: entry.bankName },
+          { label: 'Account Number', value: maskNo(entry.accountNumber) },
+          { label: 'Cheque Number', value: entry.chequeNumber },
+          { label: 'Allotted to', value: entry.allottedTo },
+          { label: 'Pay', value: payee(entry.allottedTo) },
+          { label: 'Purpose', value: entry.purpose },
+        ]}
+      />
+      {copies.length ? (
+        <MSection title="Scanned copies on this record">
+          <MList>
+            {copies.map((d) => (
+              <MRow key={d.id} icon={Eye} tone="sky" title={d.name} subtitle={`${d.sizeKb} KB`} onClick={() => viewFile(d)} />
+            ))}
+          </MList>
+        </MSection>
+      ) : (
+        <p className="text-[13px] text-slate-500">No scanned copy on this record yet.</p>
+      )}
     </MSheet>
   )
 }
@@ -60,6 +118,11 @@ function UploadCopySheet({ open, onClose, data }: { open: boolean; onClose: () =
   const [file, setFile] = useState<File | null>(null)
   const [ask, setAsk] = useState(false)
   const rec = data.chequeRecords[0]
+  const pick = (f: File) => {
+    const bad = fileProblem(f)
+    if (bad) toast.error(bad)
+    else setFile(f)
+  }
   const send = () => {
     setAsk(false)
     if (!file || !rec) return
@@ -87,7 +150,7 @@ function UploadCopySheet({ open, onClose, data }: { open: boolean; onClose: () =
         }
       >
         {rec ? (
-          <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="application/pdf,image/*" hint="PDF or photo" />
+          <MFilePick file={file} onPick={pick} onClear={() => setFile(null)} accept={ACCEPT} hint={FILE_HINT} />
         ) : (
           <MBanner tone="warning">Add a cheque first — the copy is attached to a cheque record.</MBanner>
         )}
@@ -105,33 +168,19 @@ function UploadCopySheet({ open, onClose, data }: { open: boolean; onClose: () =
 }
 
 export default function ChequesView({ data, onAdd }: { data: LegalData; onAdd: () => void }) {
-  const toast = useToast()
+  const viewFile = useViewFile()
   const [open, setOpen] = useState<number | null>(null)
   const [copyOpen, setCopyOpen] = useState(false)
   const [preview, setPreview] = useState<ChequeCopy | null>(null)
-  const { cheques, chequeCopies: copies, dispatch } = data
-  const linked = (c: ChequeItem) => copies.find((d) => d.chequeNumber === c.chequeNumber)
-  const rw = !data.isFranchisee
+  const { cheques, chequeCopies: copies, chequeRecords } = data
+  // the copy upload only writes to the demo register, so it is not offered when the app runs on the server
+  const canUploadCopy = !data.isFranchisee && !apiEnabled
 
   return (
     <MScreen>
-      <MCard className="space-y-3 p-4">
-        <div className="flex items-center gap-2">
-          <Truck size={17} className="text-[#1e3f95]" />
-          <span className="flex-1 text-[14px] font-bold text-slate-900">Dispatch and custody</span>
-          <MPill>{dispatch.podStatus}</MPill>
-        </div>
-        <MFacts
-          items={[
-            { label: 'Sent by', value: dispatch.postalMethod },
-            { label: 'Docket number', value: dispatch.docketNo },
-            { label: 'POD date', value: dispatch.podDate },
-            { label: 'Cheques', value: String(cheques.length) },
-            { label: 'Received by', value: dispatch.receivedBy },
-            { label: 'Kept with', value: dispatch.custody },
-          ]}
-        />
-      </MCard>
+      {chequeRecords.map((r) => (
+        <DispatchCard key={r.id} r={r} />
+      ))}
 
       <MSection
         title={`Cheques (${cheques.length})`}
@@ -148,9 +197,9 @@ export default function ChequesView({ data, onAdd }: { data: LegalData; onAdd: (
                 key={c.id}
                 icon={Landmark}
                 tone="brand"
-                title={`Cheque ${pad(i + 1)} · #${c.chequeNumber}`}
-                subtitle={`${c.siteId ? `Site ${data.sites.findIndex((x) => x.siteId === c.siteId) + 1} · ${c.atmId} · ` : ''}${c.bankName || '—'} · for ${c.allottedTo}`}
-                right={<MPill>{c.status}</MPill>}
+                title={`Cheque ${pad(i + 1)} · #${c.entry.chequeNumber}`}
+                subtitle={`Site ${data.sites.findIndex((x) => x.siteId === c.rec.siteId) + 1} · ${c.rec.atmId} · ${c.entry.bankName || '—'} · for ${c.entry.allottedTo}`}
+                right={<Ack r={c.rec} />}
                 onClick={() => setOpen(i)}
               />
             ))}
@@ -160,7 +209,7 @@ export default function ChequesView({ data, onAdd }: { data: LegalData; onAdd: (
             <MEmpty
               icon={Landmark}
               title="No cheques on record"
-              text="Add each security cheque with the courier / Speed Post docket you sent it with."
+              text="Add each security cheque with the POD number of the courier / Speed Post you sent it with."
             />
           </MCard>
         )}
@@ -169,7 +218,7 @@ export default function ChequesView({ data, onAdd }: { data: LegalData; onAdd: (
       <MSection
         title={`Scanned copies (${copies.length})`}
         action={
-          rw ? (
+          canUploadCopy ? (
             <MButton size="md" variant="soft" icon={UploadCloud} onClick={() => setCopyOpen(true)}>
               Upload copy
             </MButton>
@@ -184,7 +233,7 @@ export default function ChequesView({ data, onAdd }: { data: LegalData; onAdd: (
                 icon={FileText}
                 tone="sky"
                 title={d.name}
-                subtitle={`Cheque #${d.chequeNumber} · ${d.sizeKb} KB · ${d.uploadedAt}`}
+                subtitle={`${d.rec.atmId} · ${d.rec.siteId} · ${d.sizeKb} KB`}
                 onClick={() => setPreview(d)}
               />
             ))}
@@ -195,31 +244,37 @@ export default function ChequesView({ data, onAdd }: { data: LegalData; onAdd: (
       </MSection>
 
       {open != null && cheques[open] ? (
-        <ChequeSheet c={cheques[open]} idx={open} copy={linked(cheques[open])} onClose={() => setOpen(null)} />
+        <ChequeSheet
+          c={cheques[open]}
+          idx={open}
+          copies={copies.filter((d) => d.rec.id === cheques[open]!.rec.id)}
+          onClose={() => setOpen(null)}
+        />
       ) : null}
       {preview ? (
         <MSheet
           open
           title={preview.name}
-          subtitle={`Cheque #${preview.chequeNumber}`}
+          subtitle={`${preview.rec.atmId} · ${preview.rec.siteId}`}
           onClose={() => setPreview(null)}
           footer={
-            <MButton block variant="secondary" icon={Download} onClick={() => toast.info(`Downloading ${preview.name}…`)}>
-              Download
+            <MButton block variant="secondary" icon={Eye} onClick={() => viewFile(preview)}>
+              View copy
             </MButton>
           }
         >
           <MFacts
             items={[
-              { label: 'Linked cheque', value: `#${preview.chequeNumber}` },
+              { label: 'Cheque record', value: preview.rec.id },
+              { label: 'Cheques on this record', value: preview.rec.chequeEntries.map((e) => `#${e.chequeNumber}`).join(', ') },
               { label: 'Size', value: `${preview.sizeKb} KB` },
-              { label: 'Uploaded', value: preview.uploadedAt },
               { label: 'Type', value: preview.type },
+              { label: 'Record updated', value: fmtDate(preview.rec.updatedAt) },
             ]}
           />
         </MSheet>
       ) : null}
-      <UploadCopySheet open={copyOpen} onClose={() => setCopyOpen(false)} data={data} />
+      {canUploadCopy ? <UploadCopySheet open={copyOpen} onClose={() => setCopyOpen(false)} data={data} /> : null}
     </MScreen>
   )
 }

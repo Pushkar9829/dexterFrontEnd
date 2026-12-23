@@ -1,19 +1,19 @@
 // Legal documents: where the franchise stands in LOI → Affidavit → Agreement → KYC → PVC, what to do next, each
-// document's record (download, upload the signed copy), and the PVC / cheque / other-document registers.
+// document's record (view, upload the signed copy), and the PVC / cheque / other-document registers.
 // Same data and actions as v1.
 import { Bell, CreditCard, FileCheck, FileSignature, FileText, FolderOpen, Landmark, Scale } from 'lucide-react'
 import { LEGAL_SEQUENCE, type LegalDocKey } from '@/data/network'
 import { useView } from '../nav'
 import { MBanner, MButton, MList, MPill, MRow, MScreen, MSection, MSkeleton, type Tone } from '../ui'
 import { LegalProgress, NextCard, nextStep } from './legal/Progress'
-import DocView from './legal/DocView'
+import DocView, { docStatusLabel, docTone, rankDoc } from './legal/DocView'
 import KycView from './legal/KycView'
 import PvcView from './legal/PvcView'
 import ChequesView from './legal/ChequesView'
 import NewCheque from './legal/NewCheque'
 import { NoticesView, OtherDocsView } from './legal/OtherViews'
-import { STEP_VIEW, useLegalData, type Step, type StepState } from './legal/useLegalData'
-import type { DocKind } from '@/data/legal'
+import { STEP_KIND, STEP_VIEW, useLegalData, type Step, type StepState } from './legal/useLegalData'
+import { DOC_META, type DocKind } from '@/data/legal'
 
 type View = 'list' | 'doc' | 'kyc' | 'pvc' | 'cheques' | 'cheque-new' | 'other' | 'notices'
 
@@ -57,7 +57,13 @@ export default function Legal() {
   const steps = [...data.steps].sort(
     (a, b) => ORDER[a.state] - ORDER[b.state] || LEGAL_SEQUENCE.indexOf(a.key) - LEGAL_SEQUENCE.indexOf(b.key),
   )
-  const otherAttention = data.otherDocs.filter((d) => d.status === 'Action Required' || d.status === 'Expired').length
+  // agreements / mandates outside the five steps (MF agreement, SMF agreement, bank mandate): a row only when one exists
+  const stepKinds = Object.values(STEP_KIND)
+  const extraKinds = [...new Set(data.legalDocs.map((d) => d.kind))]
+    .filter((k) => !stepKinds.includes(k))
+    .map((kind) => ({ kind, worst: data.legalDocs.filter((d) => d.kind === kind).sort((a, b) => rankDoc(a) - rankDoc(b))[0]! }))
+  const others = data.otherDocs.filter((d) => d.category !== 'Legal Notice') // notices have their own row
+  const otherAttention = others.filter((d) => d.status === 'Action Required' || d.status === 'Expired').length
   const firstLoad = data.load.loading && !data.load.loaded
 
   return (
@@ -96,6 +102,16 @@ export default function Legal() {
                   onClick={() => openStep(s)}
                 />
               ))}
+              {extraKinds.map(({ kind, worst }) => (
+                <MRow
+                  key={kind}
+                  icon={FileSignature}
+                  tone={docTone(worst.status)}
+                  title={DOC_META[kind].title}
+                  right={<MPill tone={docTone(worst.status)}>{docStatusLabel(worst.status)}</MPill>}
+                  onClick={() => open('doc', kind)}
+                />
+              ))}
             </MList>
           </MSection>
 
@@ -107,7 +123,7 @@ export default function Legal() {
                 title="Security cheques"
                 subtitle={
                   data.cheques.length
-                    ? `${data.cheques.length} cheque${data.cheques.length === 1 ? '' : 's'} · ${data.dispatch.podStatus}`
+                    ? `${data.cheques.length} cheque${data.cheques.length === 1 ? '' : 's'} · ${data.chequeAck}`
                     : 'No cheques submitted'
                 }
                 onClick={() => open('cheques')}
@@ -116,7 +132,7 @@ export default function Legal() {
                 icon={FolderOpen}
                 tone="violet"
                 title="Other documents"
-                subtitle={data.otherDocs.length ? `${data.otherDocs.length} on record` : 'Bank mandate, NOC, rent agreement…'}
+                subtitle={others.length ? `${others.length} on record` : 'Bank mandate, NOC, rent agreement…'}
                 right={otherAttention ? <MPill tone="rose">{otherAttention} need action</MPill> : undefined}
                 onClick={() => open('other')}
               />
@@ -124,7 +140,7 @@ export default function Legal() {
                 icon={Bell}
                 tone="amber"
                 title="Legal notices"
-                subtitle={data.notices[0]?.title ?? 'Official notices from the Legal team'}
+                subtitle={data.notices[0]?.docTitle || 'Official notices from the Legal team'}
                 right={
                   data.notices.length ? (
                     <MPill tone="slate" dot={false}>

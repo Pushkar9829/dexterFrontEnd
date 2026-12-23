@@ -526,6 +526,7 @@ export type Complaint = {
   subcategory: string
   priority: Priority
   title: string
+  flm?: 'Done' | 'Not Done'
   details: string
   attachments: string[]
   forwardedOn: string
@@ -1761,6 +1762,7 @@ export type ApiComplaint = {
   responseDueAt: string
   respondedAt?: string
   title: string
+  flm?: 'Done' | 'Not Done'
   details: string
   attachments: string[]
   department: Department
@@ -1810,6 +1812,7 @@ export function complaintFromApi(r: ApiComplaint, prev?: Complaint): Complaint {
     subcategory: r.subcategory,
     priority: r.priority,
     title: r.title,
+    flm: r.flm,
     details: r.details,
     attachments: r.attachments ?? [],
     forwardedOn: day(r.assignedAt ?? r.receivedAt) ?? '',

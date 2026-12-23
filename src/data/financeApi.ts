@@ -43,6 +43,8 @@ export type BRec = {
   version: number
   createdByName?: string
   approvedByName?: string
+  approvedAt?: string
+  rejectReason?: string
   createdAt?: string
   updatedAt?: string
   ext?: Record<string, unknown>

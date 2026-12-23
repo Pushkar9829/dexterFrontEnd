@@ -1,45 +1,35 @@
 // Cash loading fund: totals, deposit records (Finance › CLF register of the franchise's ATMs) and one record.
 import { useMemo, useState } from 'react'
 import { Banknote, PlusCircle, SearchX } from 'lucide-react'
-import {
-  MActionBar,
-  MButton,
-  MCard,
-  MEmpty,
-  MFacts,
-  MList,
-  MPill,
-  MRow,
-  MScreen,
-  MSearch,
-  MSection,
-  MStat,
-  toneOfStatus,
-} from '@/mobile/ui'
-import { rs, showDate, type AccountsData, type AccountsNav } from './shared'
+import { MActionBar, MBanner, MButton, MCard, MEmpty, MFacts, MList, MPill, MRow, MScreen, MSearch, MSection, MStat } from '@/mobile/ui'
+import { finTone, maskNo, rs, showDate, type AccountsData, type AccountsNav, type ClfItem } from './shared'
+
+const isPending = (r: ClfItem) => /pending/i.test(r.status)
 
 export default function Clf({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
   const [q, setQ] = useState('')
   const recs = d.clfRecords
-  const totalDeposited = recs.reduce((a, r) => a + r.depositAmount, 0)
-  const totalRefunded = recs.reduce((a, r) => a + r.refundAmount, 0)
-  const totalOutstanding = recs.reduce((a, r) => a + r.outstandingAmount, 0)
+  const sum = (f: (r: ClfItem) => boolean) => recs.filter(f).reduce((a, r) => a + r.depositAmount, 0)
   const list = useMemo(() => {
     const w = q.trim().toLowerCase()
-    const hit = w ? recs.filter((r) => `${r.clfReference} ${r.siteId} ${r.txnId}`.toLowerCase().includes(w)) : recs
-    // Waiting for verification first
-    return [...hit].sort((a, b) => Number(b.status === 'Pending Verification') - Number(a.status === 'Pending Verification'))
+    const hit = w ? recs.filter((r) => `${r.clfReference} ${r.atmId} ${r.txnId}`.toLowerCase().includes(w)) : recs
+    // Waiting with Dexter first
+    return [...hit].sort((a, b) => Number(isPending(b)) - Number(isPending(a)))
   }, [recs, q])
 
   return (
     <MScreen>
       <div className="grid grid-cols-3 gap-2">
-        <MStat label="Deposited" value={<span className="text-[15px]">{rs(totalDeposited)}</span>} tone="brand" />
-        <MStat label="Refunded" value={<span className="text-[15px] text-emerald-600">{rs(totalRefunded)}</span>} tone="emerald" />
-        <MStat label="Outstanding" value={<span className="text-[15px] text-amber-600">{rs(totalOutstanding)}</span>} tone="amber" />
+        <MStat label="Deposited" value={<span className="text-[15px]">{rs(d.clfTotal)}</span>} tone="brand" />
+        <MStat
+          label="Approved"
+          value={<span className="text-[15px] text-emerald-600">{rs(sum((r) => r.status === 'Approved'))}</span>}
+          tone="emerald"
+        />
+        <MStat label="Pending" value={<span className="text-[15px] text-amber-600">{rs(sum(isPending))}</span>} tone="amber" />
       </div>
 
-      <MSection title={`CLF refund records · ${recs.length}`}>
+      <MSection title={`CLF records · ${recs.length}`}>
         {recs.length > 10 ? (
           <div className="mb-2">
             <MSearch value={q} onChange={setQ} placeholder="Search CLF no., ATM or UTR" />
@@ -62,9 +52,9 @@ export default function Clf({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
                 key={r.clfReference}
                 icon={Banknote}
                 tone="teal"
-                title={`${r.siteId} · ${rs(r.depositAmount)}`}
+                title={`${r.atmId} · ${rs(r.depositAmount)}`}
                 subtitle={`${r.clfReference} · UTR ${r.txnId} · ${showDate(r.depositDate)}`}
-                right={<MPill>{r.status === 'Pending Verification' ? 'Pending' : 'Recorded'}</MPill>}
+                right={<MPill tone={finTone(r.status)}>{r.status}</MPill>}
                 onClick={() => nav.open('clf-item', r.clfReference)}
               />
             ))}
@@ -100,22 +90,36 @@ export function ClfItemView({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
     )
   return (
     <MScreen>
+      {r.status === 'Rejected' ? (
+        <MBanner tone="error" title="Rejected">
+          {r.rejectReason || 'No reason was given.'}
+        </MBanner>
+      ) : null}
       <MCard className="space-y-4 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-[17px] font-bold text-slate-900">{r.clfReference}</h2>
-            <p className="font-mono text-[12px] text-slate-500">UTR / docket {r.txnId}</p>
+            <p className="font-mono text-[12px] text-slate-500">UTR {r.txnId}</p>
           </div>
-          <MPill tone={toneOfStatus(r.status)}>{r.status}</MPill>
+          <MPill tone={finTone(r.status)}>{r.status}</MPill>
         </div>
         <MFacts
           items={[
-            { label: 'ATM ID', value: r.siteId },
-            { label: 'Deposit amount', value: rs(r.depositAmount) },
-            { label: 'Refund amount', value: <span className="text-emerald-600">{rs(r.refundAmount)}</span> },
-            { label: 'Outstanding', value: <span className="text-amber-600">{rs(r.outstandingAmount)}</span> },
-            { label: 'Deposit date', value: r.depositDate },
-            { label: 'Expected refund', value: r.expectedRefundDate || '—' },
+            { label: 'ATM ID', value: r.atmId },
+            { label: 'Transaction date', value: showDate(r.depositDate) },
+            { label: 'CLF count', value: r.clfCount },
+            { label: 'CLF amount', value: rs(r.depositAmount) },
+            { label: 'Payment type', value: r.paymentType },
+            { label: 'Transfer time', value: r.transferTime },
+            { label: 'Settlement bank', value: r.settlementBank },
+            { label: 'HPY code', value: r.hpyCode },
+            { label: 'HPY account number', value: r.hpyAccount },
+            { label: 'Sender name', value: r.senderName },
+            { label: 'Sender contact', value: r.senderContact },
+            { label: 'Sender account number', value: <span className="font-mono">{maskNo(r.senderAccountNumber)}</span> },
+            { label: 'Sender IFSC', value: r.senderIfsc },
+            !!r.returnDate && { label: 'Return date', value: showDate(r.returnDate) },
+            !!r.returnUtr && { label: 'Return UTR', value: <span className="font-mono">{r.returnUtr}</span> },
           ]}
         />
       </MCard>

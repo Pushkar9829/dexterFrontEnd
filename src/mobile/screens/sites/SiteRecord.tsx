@@ -1,9 +1,10 @@
 // One site: status, progress, the 7 stages (tap to open), CRM executive, submit to CRM. (v1 MobileSitesScreen › sel)
-import { Calendar, ChevronRight, Mail, MapPin, Phone, UserRound } from 'lucide-react'
+import { Calendar, ChevronRight, Mail, MapPin, Phone, Route, UserRound } from 'lucide-react'
 import { useSites } from '@/data/network'
 import { STAGES, currentStage, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
 import { apiEnabled } from '@/lib/api'
 import { MHero, MList, MRow, MScreen, MSection, TONE, cx } from '@/mobile/ui'
+import { useMobileNav } from '@/mobile/nav'
 import { Progress, RecordBanner, StepDot, SubmitBox, frStatus } from './shared'
 import { fmtDay } from '@/lib/format'
 
@@ -11,6 +12,7 @@ const stateText = (s: string) => (s === 'Correction' ? 'CRM asked for a correcti
 
 export function SiteRecord({ r, onStage }: { r: InstallRecord; onStage: (k: StageKey) => void }) {
   const { sites } = useSites()
+  const { go } = useMobileNav()
   const site = sites.find((s) => s.siteId === r.siteId)
   const st = frStatus(r)
   // CRM e-mail / phone from the employee record (API); the offline demo keeps the generated address.
@@ -44,6 +46,12 @@ export function SiteRecord({ r, onStage }: { r: InstallRecord; onStage: (k: Stag
           subtitle={site ? `${site.district}${site.state ? `, ${site.state}` : ''}` : undefined}
         />
         <MRow icon={Calendar} tone="amber" title={`Target ${fmtDay(r.targetDate)}`} subtitle={`Current stage: ${currentStage(r).label}`} />
+        <MRow
+          icon={Route}
+          title="Site journey"
+          subtitle="Every step from registration to handover"
+          onClick={() => go('journey', { view: 'site', id: r.siteId })}
+        />
       </MList>
 
       <MSection title="Stages">
@@ -82,7 +90,7 @@ export function SiteRecord({ r, onStage }: { r: InstallRecord; onStage: (k: Stag
           {crmPhone ? (
             <a
               href={`tel:${crmPhone.replace(/[^\d+]/g, '')}`}
-              className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold text-[#1e3f95] active:bg-slate-50"
+              className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold text-[#1453ca] active:bg-slate-50"
             >
               <Phone size={18} /> {crmPhone}
             </a>
@@ -90,7 +98,7 @@ export function SiteRecord({ r, onStage }: { r: InstallRecord; onStage: (k: Stag
           {crmMail ? (
             <a
               href={`mailto:${crmMail}`}
-              className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold break-all text-[#1e3f95] active:bg-slate-50"
+              className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold break-all text-[#1453ca] active:bg-slate-50"
             >
               <Mail size={18} className="shrink-0" /> {crmMail}
             </a>

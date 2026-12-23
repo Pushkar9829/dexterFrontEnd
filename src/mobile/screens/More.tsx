@@ -5,7 +5,10 @@ import { SCREENS, useMobileNav, useScreenAccess, type ScreenId } from '../nav'
 import { MEmpty, MList, MRow, MScreen, MSearch, MSection, MTile } from '../ui'
 
 const GROUPS: { title: string; ids: ScreenId[] }[] = [
-  { title: 'ATM operations', ids: ['operations', 'cbr', 'eod', 'alf', 'cash-balance', 'indent-confirmation', 'sf-forecast', 'rp-rolls'] },
+  {
+    title: 'ATM operations',
+    ids: ['journey', 'operations', 'cbr', 'eod', 'alf', 'cash-balance', 'indent-confirmation', 'sf-forecast', 'rp-rolls'],
+  },
   { title: 'Money', ids: ['payout', 'accounts', 'transactions', 'downloads'] },
   { title: 'Problems & disputes', ids: ['complaints', 'chargeback', 'failed-txns'] },
   { title: 'Documents', ids: ['legal', 'uploads'] },

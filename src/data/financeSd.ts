@@ -38,6 +38,12 @@ export interface SecurityDeposit {
 
   createdAt: string
   updatedAt: string
+  /** API mode: workflow status of the record and its reject reason */
+  recordStatus?: string
+  rejectReason?: string
+  /** API mode: who the deposit was paid to (vendor category + its bank) */
+  payeeCategory?: string
+  payeeBank?: string
 }
 
 export const SD_BANKS = [

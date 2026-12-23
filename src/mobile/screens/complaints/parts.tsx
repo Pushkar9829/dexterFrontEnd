@@ -34,14 +34,14 @@ export function MSteps({ steps, index }: { steps: string[]; index: number }) {
   return (
     <div>
       <div className="flex items-center justify-between text-[12px] font-semibold">
-        <span className="text-[#1e3f95]">
+        <span className="text-[#1453ca]">
           Step {index + 1} of {steps.length}
         </span>
         <span className="text-slate-500">{steps[index]}</span>
       </div>
       <div className="mt-1.5 grid gap-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
         {steps.map((s, i) => (
-          <span key={s} className={cx('h-1.5 rounded-full', i <= index ? 'bg-[#1e3f95]' : 'bg-slate-200')} />
+          <span key={s} className={cx('h-1.5 rounded-full', i <= index ? 'bg-[#1453ca]' : 'bg-slate-200')} />
         ))}
       </div>
     </div>

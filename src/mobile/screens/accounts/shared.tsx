@@ -1,15 +1,14 @@
 // Accounts: one data hook over every register the v1 Accounts screen reads (same stores, same scoping), plus the
 // small helpers and local UI bits the kit does not have (checkbox, password field, copy button).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Eye, EyeOff } from 'lucide-react'
-import { ApiError } from '@/lib/api'
+import { ApiError, apiEnabled, get } from '@/lib/api'
 import { useClfRecords } from '@/data/financeClf'
 import { periodLabel, canWithdrawWla, useWlaStatements } from '@/data/wlaStatements'
 import { useTdsLetters } from '@/data/tdsLetters'
 import { gstStore, type GstRecord } from '@/data/financeGst'
 import { useSecurityDeposits } from '@/data/financeSdStore'
 import { useAcChangeRequests } from '@/data/financeSettlementBank'
-import { cbrMaster } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import { dossierFor } from '@/data/franchises'
 import { fmtDate, useMobileUser, useMyScope } from '@/mobile/data/mobileSession'
@@ -72,19 +71,61 @@ export function parseGstRemark(r: string) {
   return { signed: get('signed'), gstr2b: get('gstr2b'), docs: get('docs') ? get('docs').split(',') : [], note: get('note') }
 }
 
+/** "2026-10" → "Oct 2026" (other values as they are). */
+export const monthText = (m?: string) => (m && /^\d{4}-\d{2}$/.test(m) ? periodLabel(m) : m || '—')
+export const ACC_RE = /^\d{9,18}$/
+export const IFSC_RE = /^[A-Z]{4}[A-Z0-9]{7}$/
+export const digits = (v: string, max: number) => v.replace(/\D/g, '').slice(0, max)
+export const upperCode = (v: string, max: number) =>
+  v
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, max)
+
+/** Record status in the words of the admin registers (GST, CLF and security deposits are checked in two stages). */
+export const finLabel = (status: string) =>
+  (({ Submitted: 'Pending at Finance', Verified: 'Pending at Admin' }) as Record<string, string>)[status] ?? status
+export const finTone = (label: string): 'emerald' | 'rose' | 'slate' | 'amber' =>
+  /^(approved|reconciled|verified)$/i.test(label)
+    ? 'emerald'
+    : /reject|disputed/i.test(label)
+      ? 'rose'
+      : /draft|refunded/i.test(label)
+        ? 'slate'
+        : 'amber'
+
 export type ClfItem = {
-  sn: number
   clfReference: string
-  siteId: string
+  atmId: string
   depositAmount: number
   depositDate: string
   txnId: string
-  expectedRefundDate: string
-  refundAmount: number
-  outstandingAmount: number
+  /** Pending at Finance / Pending at Admin / Approved / Rejected / Draft */
   status: string
+  rejectReason?: string
+  clfCount: string
+  paymentType: string
+  transferTime: string
+  settlementBank: string
+  hpyCode: string
+  hpyAccount: string
+  senderName: string
+  senderContact: string
+  senderAccountNumber: string
+  senderIfsc: string
+  returnDate: string
+  returnUtr: string
 }
-export type GstStatus = 'Action Required' | 'Submitted' | 'Verified & Approved'
+/** GST Invoice Status of the admin register, plus Rejected (from the record status). */
+export type GstStatus = 'Pending at Franchise' | 'Pending at Team' | 'Approved' | 'Reconciled' | 'Rejected'
+const gstStatusOf = (g: GstRecord): GstStatus =>
+  g.recordStatus === 'Rejected'
+    ? 'Rejected'
+    : g.invoiceStatus === 'Pending at Franchise' || g.invoiceStatus === 'Pending at Team' || g.invoiceStatus === 'Reconciled'
+      ? g.invoiceStatus
+      : 'Approved'
+/** The franchise has to act: sign the invoice, or correct a rejected one. */
+export const gstNeedsMe = (s: GstStatus) => s === 'Pending at Franchise' || s === 'Rejected'
 export type GstMonthItem = {
   id: string
   month: string
@@ -95,14 +136,18 @@ export type GstMonthItem = {
   cgst: number
   sgst: number
   totalAmount: number
+  /** demo mode only: the server has no filing due date */
   dueDate: string
   status: GstStatus
+  rejectReason?: string
   signedInvoiceFile?: string
   gstr2bScreenshot?: string
   supportingDocs: string[]
   remarks?: string
   submissionDate?: string
 }
+
+const LOADING_OPEN: string[] = ['Pending Verification', 'Pending Approval', 'Returned for Correction']
 
 /** Everything the Accounts screens read, scoped to the signed-in franchise exactly as v1 does. */
 export function useAccounts() {
@@ -120,31 +165,47 @@ export function useAccounts() {
     () =>
       clfAll
         .filter((r) => siteIds.has(r.siteId) || atmIds.has(r.atmId))
-        .map((r, i) => ({
-          sn: i + 1,
+        .map((r) => ({
           clfReference: r.id,
-          siteId: r.atmId,
+          atmId: r.atmId,
           depositAmount: num(r.clfAmount),
           depositDate: r.transactionDate || r.paymentDate,
           txnId: r.utr || '—',
-          expectedRefundDate: '',
-          refundAmount: 0,
-          outstandingAmount: num(r.clfAmount),
-          status: r.isDraft ? 'Pending Verification' : `${r.clfStatus} CLF · Recorded`,
+          status: r.recordStatus ? finLabel(r.recordStatus) : r.isDraft ? 'Pending at Finance' : 'Approved',
+          rejectReason: r.rejectReason,
+          clfCount: r.clfStatus,
+          paymentType: r.paymentType ?? '',
+          transferTime: r.transferTime,
+          settlementBank: r.settlementBank,
+          hpyCode: r.hpyCode ?? '',
+          hpyAccount: r.hpyAccount,
+          senderName: r.senderName ?? '',
+          senderContact: r.senderContact ?? '',
+          senderAccountNumber: r.senderAccountNumber ?? '',
+          senderIfsc: r.senderIfsc ?? '',
+          returnDate: r.returnDate ?? '',
+          returnUtr: r.returnUtr ?? '',
         })),
     [clfAll, siteIds, atmIds],
   )
 
   const wlaAll = useWlaStatements()
-  const wlaSites = sites.filter((x) => x.account)
+  const wlaSites = sites // client 15.12.2026: a missing account mapping does not stop the upload
   const wlaMine = wlaAll.filter((w) => w.frId === frId && w.status !== 'Replaced')
   const wlaStatements = wlaMine.map((w) => ({
     id: w.id,
     atmId: w.atmId,
+    siteId: w.siteId,
     period: w.period,
+    periodText: `${showDate(w.periodFrom)} to ${showDate(w.periodTo)}`,
     month: `${periodLabel(w.period)} · ${w.atmId}`,
     status: w.status,
-    remarks: w.withdrawReason || w.reason || (w.passwordProtected ? 'Password protected' : ''),
+    reason: w.withdrawReason || w.reason || '',
+    remark: w.remarks ?? '',
+    passwordProtected: w.passwordProtected,
+    account: [w.bank, w.wlaAccount].filter(Boolean).join(' · '),
+    version: w.version,
+    uploadedBy: w.uploadedBy,
     file: w.file.name,
     canWithdraw: canWithdrawWla(w),
     uploadedAt: w.uploadedAt,
@@ -179,12 +240,8 @@ export function useAccounts() {
           sgst: num(g.sgst),
           totalAmount: num(g.invoiceAmount),
           dueDate: due,
-          status:
-            g.invoiceStatus === 'Pending at Franchise'
-              ? 'Action Required'
-              : g.invoiceStatus === 'Pending at Team'
-                ? 'Submitted'
-                : 'Verified & Approved',
+          status: gstStatusOf(g),
+          rejectReason: g.rejectReason,
           signedInvoiceFile: files.signed || undefined,
           gstr2bScreenshot: files.gstr2b || undefined,
           supportingDocs: files.docs,
@@ -202,6 +259,7 @@ export function useAccounts() {
       const r = myRequests.find((x) => x.settlementNew.bankName && x.settlementNew.bankName !== 'NA')
       return r
         ? {
+            atmId: r.atmId,
             bankName: r.settlementNew.bankName,
             accountNo: maskNo(r.settlementNew.accountNumber),
             ifsc: r.settlementNew.ifscCode,
@@ -213,6 +271,7 @@ export function useAccounts() {
       const r = myRequests.find((x) => x.hasPayoutChange)
       return r
         ? {
+            atmId: r.atmId,
             bankName: r.payoutNew.bankName,
             accountNo: maskNo(r.payoutNew.accountNumber),
             ifsc: r.payoutNew.ifscCode,
@@ -238,6 +297,9 @@ export function useAccounts() {
           date: fmtDate(r.requestDate),
           at: r.requestDate,
           status: r.status,
+          atmId: r.atmId,
+          reason: part.reasonForChange && part.reasonForChange !== 'NA' ? part.reasonForChange : '',
+          rejectReason: r.actionRemarks,
         }
       })
       .sort((a, b) => String(b.at).localeCompare(String(a.at)))
@@ -246,12 +308,39 @@ export function useAccounts() {
 
   const tdsAll = useTdsLetters()
   const tdsMine = tdsAll.filter((d) => d.frId === frId && d.status === 'Active')
-  const cbrAll = cbrMaster.store.use()
   const clAll = clMaster.store.use()
-  const clfTotal = clfRecords.reduce((a, r) => a + r.depositAmount, 0)
-  const pendingCash = [...cbrAll, ...clAll]
-    .filter((r) => (r.frId === frId || atmIds.has(r.atmId)) && !r.locked && r.status !== 'Rejected' && r.status !== 'Draft')
-    .reduce((a, r) => a + r.amount, 0)
+  const clfTotal = clfRecords.filter((r) => r.status !== 'Rejected').reduce((a, r) => a + r.depositAmount, 0)
+  // Dynamic limit, worked out as on the server (finance/clfLimit.ts): Self Funding sites only, approved CLF minus the
+  // cash loading that is still in progress.
+  const [srvLimit, setSrvLimit] = useState<{
+    limit: number
+    utilized: number
+    available: number
+    overLimit: boolean
+    sites: number
+  } | null>()
+  useEffect(() => {
+    if (!apiFin) return
+    let live = true
+    get<{ limit: typeof srvLimit }>('/my/finance/dynamic-limit')
+      .then((r) => live && setSrvLimit(r.limit ?? null))
+      .catch(() => {}) // older server: the figure worked out below stays
+    return () => {
+      live = false
+    }
+  }, [apiFin, clfRecords.length, clAll])
+  const sfAtms = new Set(sites.filter((s) => s.siteType === 'SF').map((s) => s.atmId))
+  const limit = clfRecords.filter((r) => r.status === 'Approved' && sfAtms.has(r.atmId)).reduce((a, r) => a + r.depositAmount, 0)
+  const utilized = clAll.filter((r) => sfAtms.has(r.atmId) && LOADING_OPEN.includes(r.status)).reduce((a, r) => a + r.amount, 0)
+  // paise from the server → rupees here
+  const fromServer = srvLimit && {
+    limit: srvLimit.limit / 100,
+    utilized: srvLimit.utilized / 100,
+    available: srvLimit.available / 100,
+    over: srvLimit.overLimit,
+    sites: srvLimit.sites,
+  }
+  const dynLimit = fromServer ?? { limit, utilized, available: Math.max(0, limit - utilized), over: utilized > limit, sites: sfAtms.size }
 
   return {
     apiFin,
@@ -274,7 +363,8 @@ export function useAccounts() {
     settlementSite,
     payoutSite,
     tdsMine,
-    pendingCash,
+    dynLimit,
+    live: apiEnabled,
   }
 }
 export type AccountsData = ReturnType<typeof useAccounts>
@@ -285,14 +375,14 @@ export function MCheck({ checked, onChange, children }: { checked: boolean; onCh
     <label
       className={cx(
         'flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-[13px]',
-        checked ? 'border-[#b3c6ee] bg-[#eaf0fb] text-[#19347c]' : 'border-slate-200 bg-white text-slate-700',
+        checked ? 'border-[#bed7fa] bg-[#e8f2fc] text-[#0c3e98]' : 'border-slate-200 bg-white text-slate-700',
       )}
     >
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-5 w-5 shrink-0 accent-[#1e3f95]"
+        className="mt-0.5 h-5 w-5 shrink-0 accent-[#1453ca]"
       />
       <span>{children}</span>
     </label>
@@ -351,7 +441,7 @@ export function MCopyField({ value, label }: { value: string; label: string }) {
           setCopied(true)
           setTimeout(() => setCopied(false), 2000)
         }}
-        className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl bg-[#eaf0fb] px-3.5 text-[13px] font-semibold text-[#19347c] active:bg-[#d6e2f7]"
+        className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl bg-[#e8f2fc] px-3.5 text-[13px] font-semibold text-[#0c3e98] active:bg-[#d2e4fb]"
       >
         {copied ? <Check size={16} className="text-emerald-600" /> : <Copy size={16} />}
         {copied ? 'Copied' : 'Copy'}
@@ -371,7 +461,7 @@ export function StepHead({ n, of, title, hint }: { n: number; of: number; title:
       {hint ? <p className="mt-0.5 text-[13px] text-slate-500">{hint}</p> : null}
       <div className="mt-2 flex gap-1">
         {Array.from({ length: of }, (_, i) => (
-          <span key={i} className={cx('h-1.5 flex-1 rounded-full', i < n ? 'bg-[#1e3f95]' : 'bg-slate-200')} />
+          <span key={i} className={cx('h-1.5 flex-1 rounded-full', i < n ? 'bg-[#1453ca]' : 'bg-slate-200')} />
         ))}
       </div>
     </div>

@@ -21,7 +21,9 @@ import {
   MSkeleton,
   MStat,
 } from '../ui'
-import NewUpload from './uploads/NewUpload'
+import { useToast } from '@/ds/useToast'
+import NewUpload, { useCategories } from './uploads/NewUpload'
+import { openFile } from './accounts/gstApi'
 import { bucketOf, useUploadRecords, type Bucket, type UploadRow } from './uploads/useUploadRecords'
 
 type View = 'list' | 'new'
@@ -29,6 +31,9 @@ type Filter = 'all' | Bucket
 
 export default function Uploads() {
   const { view, open, close } = useView<View>('list')
+  const toast = useToast()
+  const categories = useCategories()
+  const typeOf = (r: UploadRow) => categories.find((c) => c.id === r.category)?.label ?? r.category
   const { records, loading, error, reload } = useUploadRecords()
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
@@ -111,7 +116,7 @@ export default function Uploads() {
                     icon={FileText}
                     tone={b === 'rejected' ? 'rose' : b === 'approved' ? 'emerald' : 'amber'}
                     title={r.fileName}
-                    subtitle={`${r.category} · ${r.atmId} · ${fmtDateTime(r.at)}`}
+                    subtitle={`${typeOf(r)} · ${r.atmId || r.siteId} · ${fmtDateTime(r.at)}`}
                     right={<MPill tone={b === 'rejected' ? 'rose' : b === 'approved' ? 'emerald' : 'amber'}>{r.status}</MPill>}
                     onClick={() => setRec(r)}
                   />
@@ -127,7 +132,7 @@ export default function Uploads() {
       </MSection>
 
       {rec ? (
-        <MSheet open title={rec.fileName} subtitle={rec.category} onClose={() => setRec(null)}>
+        <MSheet open title={rec.fileName} subtitle={typeOf(rec)} onClose={() => setRec(null)}>
           <MPill tone={bucketOf(rec.status) === 'rejected' ? 'rose' : bucketOf(rec.status) === 'approved' ? 'emerald' : 'amber'}>
             {rec.status}
           </MPill>
@@ -141,16 +146,30 @@ export default function Uploads() {
           ) : null}
           <MFacts
             items={[
+              rec.sentBy ? { label: 'Sent by', value: rec.sentBy } : null,
+              { label: 'Site / ATM', value: [rec.siteId, rec.atmId].filter((x) => x && x !== '—').join(' · ') },
+              { label: 'Type', value: typeOf(rec) },
               rec.title ? { label: 'Title', value: rec.title } : null,
-              { label: 'Site', value: rec.siteId },
-              { label: 'ATM', value: rec.atmId },
+              rec.remarks ? { label: 'Remarks', value: rec.remarks } : null,
               { label: 'Uploaded', value: fmtDateTime(rec.at) },
+              rec.reviewedAt
+                ? { label: 'Decision', value: `${rec.status} by ${rec.reviewedBy ?? '—'}, ${fmtDateTime(rec.reviewedAt)}` }
+                : null,
               { label: 'From', value: rec.source },
               { label: 'Reference', value: rec.id },
               rec.sizeKb ? { label: 'Size', value: `${rec.sizeKb} KB` } : null,
-              rec.remarks ? { label: 'Remarks', value: rec.remarks } : null,
             ]}
           />
+          {rec.fileId ? (
+            <MButton
+              block
+              variant="secondary"
+              icon={FileText}
+              onClick={() => void openFile(rec.fileId!).catch((e: Error) => toast.error('Could not open the file', e.message))}
+            >
+              Open file
+            </MButton>
+          ) : null}
           {bucketOf(rec.status) === 'rejected' ? (
             <MButton block icon={UploadCloud} onClick={() => (setRec(null), open('new'))}>
               Upload again

@@ -37,6 +37,11 @@ export interface ClfRecord {
   senderIfsc?: string
 
   isDraft?: boolean
+  /** API mode: workflow status of the record, reject reason and the return entry (client 10.12.2026) */
+  recordStatus?: string
+  rejectReason?: string
+  returnDate?: string
+  returnUtr?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -495,11 +500,16 @@ export const clfCfg: FinCfg<ClfRecord> = {
     'franchiseeNo',
   ],
   money: ['clfAmount'],
-  dates: ['cashLiveDate', 'paymentDate', 'transactionDate'],
+  dates: ['cashLiveDate', 'paymentDate', 'transactionDate', 'returnDate'],
   dateOut: 'dmy',
   times: ['transferTime'],
   draftField: 'isDraft',
-  fromExtra: (_r, f) => ({ frBank: f.bankName ?? '', holder: f.beneficiaryName ?? f.nameAsPerPan ?? '' }),
+  fromExtra: (r, f) => ({
+    frBank: f.bankName ?? '',
+    holder: f.beneficiaryName ?? f.nameAsPerPan ?? '',
+    recordStatus: r.status,
+    rejectReason: r.rejectReason,
+  }),
   toExtra: (f) => (f.paymentType === 'Select Payment Type' ? { paymentType: undefined } : {}),
 }
 

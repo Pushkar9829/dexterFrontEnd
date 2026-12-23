@@ -10,7 +10,7 @@ import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
 import { currentRole, type Role } from '@/lib/rbac'
 import { checklistStore, emitWorkflow, wfStore, wid, nowIso, actorName, type ChecklistItem, type Notice, type WfTask } from './workflow'
-import { siteStore, updateSite, type Site, type StepState } from './network'
+import { siteStore, updateSite, type Site, type StepState, type TisDetails } from './network'
 import { franchiseStore, dossierFor } from './franchises'
 import { apiEnabled, api, get, post, put, patch as apiPatch, uploadFile } from '@/lib/api'
 import { createLoader, errMsg, fetchAll, toastError } from './bizApi'
@@ -69,6 +69,8 @@ export type InstallPhoto = {
   deleted?: { by: string; at: string; reason: string }
   replacedById?: string
   replacesId?: string
+  /** API mode: stored file (GET /files/:id/download). */
+  fileId?: string
   /** Server-side rule-based checks (type / size / count / angles / duplicate). */
   checks?: PhotoCheck[]
   angle?: string
@@ -143,6 +145,8 @@ export type InstallRecord = {
   statusDate?: string
   /** Sumit 8d8afe2 "6. Engineers Contact Details". */
   engineers?: Partial<InstallEngineers>
+  /** API mode: the site's TIS record, sent with the installation (franchise app has no other source). */
+  tisRegister?: TisDetails | null
   status: InstallStatus
   franchiseSubmittedAt?: string
   submittedBy?: string
@@ -256,7 +260,10 @@ export function tisStageState(site?: Pick<Site, 'tis' | 'steps'>): StageState {
 }
 export function stageState(r: InstallRecord, stage: StageKey): StageState {
   if (stage === 'info') return 'Complete'
-  if (stage === 'tis') return tisStageState(siteStore.get().sites.find((s) => s.siteId === r.siteId))
+  if (stage === 'tis') {
+    const site = siteStore.get().sites.find((s) => s.siteId === r.siteId)
+    return tisStageState(site?.tis || !r.tisRegister ? site : { tis: r.tisRegister, steps: site?.steps ?? {} })
+  }
   if (stage === 'final')
     return r.approval === 'Approved'
       ? 'Complete'
@@ -1444,6 +1451,7 @@ type ApiInstall = Omit<InstallRecord, 'id' | 'photos' | 'history' | 'versions'> 
   photos?: ApiPhoto[]
   history?: Omit<HistoryEntry, 'id'>[]
   versions?: (Omit<ApprovedVersion, 'snapshot'> & { snapshot: unknown })[]
+  checklists?: { readiness: ChecklistItem[]; equipment: ChecklistItem[] }
 }
 
 function fromApi(x: ApiInstall, prev?: InstallRecord): InstallRecord {
@@ -1484,6 +1492,7 @@ function fromApi(x: ApiInstall, prev?: InstallRecord): InstallRecord {
     finalRemarks: x.finalRemarks ?? prev?.finalRemarks ?? '',
     statusDate: x.statusDate ?? prev?.statusDate,
     engineers: x.engineers ?? prev?.engineers,
+    tisRegister: x.tisRegister ?? prev?.tisRegister,
     status: x.status,
     franchiseSubmittedAt: x.franchiseSubmittedAt,
     submittedBy: x.submittedBy,
@@ -1541,7 +1550,9 @@ export const installLoader = createLoader('site installations', async () => {
       ? Promise.resolve(null)
       : get<{ readiness: ChecklistItem[]; equipment: ChecklistItem[] }>('/installations/checklists').catch(() => null),
   ])
-  if (cfg?.readiness && cfg.equipment) checklistStore.set({ readiness: cfg.readiness, equipment: cfg.equipment })
+  // a franchisee cannot read the checklist setup: the saved lists come with each of its records
+  const lists = cfg ?? (franchisee ? items.find((x) => x.checklists)?.checklists : undefined)
+  if (lists?.readiness && lists.equipment) checklistStore.set({ readiness: lists.readiness, equipment: lists.equipment })
   const prev = new Map(siteInstallationStore.get().records.map((r) => [r.id, r]))
   siteInstallationStore.set({ records: items.map((x) => fromApi(x, prev.get(x.installId))) })
 })

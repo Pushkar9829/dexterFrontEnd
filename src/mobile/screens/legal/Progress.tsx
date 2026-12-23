@@ -8,7 +8,7 @@ const STYLE: Record<StepState, { dot: string; text: string; label: string }> = {
   done: { dot: 'bg-emerald-500 text-white', text: 'text-emerald-700', label: 'Done' },
   waiting: { dot: 'bg-amber-400 text-white', text: 'text-amber-700', label: 'Waiting' },
   rejected: { dot: 'bg-rose-500 text-white', text: 'text-rose-700', label: 'Rejected' },
-  todo: { dot: 'bg-[#1e3f95] text-white ring-4 ring-[#1e3f95]/15', text: 'text-[#1e3f95]', label: 'To do' },
+  todo: { dot: 'bg-[#1453ca] text-white ring-4 ring-[#1453ca]/15', text: 'text-[#1453ca]', label: 'To do' },
   'not-started': { dot: 'bg-slate-200 text-slate-500', text: 'text-slate-400', label: 'Not yet' },
 }
 
@@ -131,11 +131,11 @@ const docView = (kind: string): { view: 'doc' | 'kyc' | 'pvc'; id?: string } =>
 
 const CARD: Record<Next['tone'], string> = {
   rose: 'border-rose-200 bg-rose-50',
-  brand: 'border-[#b3c6ee] bg-[#eaf0fb]',
+  brand: 'border-[#bed7fa] bg-[#e8f2fc]',
   amber: 'border-amber-200 bg-amber-50',
   emerald: 'border-emerald-200 bg-emerald-50',
 }
-const ICON: Record<Next['tone'], string> = { rose: 'bg-rose-500', brand: 'bg-[#1e3f95]', amber: 'bg-amber-500', emerald: 'bg-emerald-500' }
+const ICON: Record<Next['tone'], string> = { rose: 'bg-rose-500', brand: 'bg-[#1453ca]', amber: 'bg-amber-500', emerald: 'bg-emerald-500' }
 
 export function NextCard({ next, onAction }: { next: Next; onAction: (view: 'doc' | 'kyc' | 'pvc', id?: string) => void }) {
   const I = next.tone === 'emerald' ? PartyPopper : next.tone === 'amber' ? Clock : next.tone === 'rose' ? X : PenLine

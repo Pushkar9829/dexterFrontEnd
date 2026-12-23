@@ -599,6 +599,8 @@ export type CashRecord = SiteSnapshot & {
   trail: AuditTrail
   statusLog: { at: string; by: string; status: OpsStatus; note?: string }[]
   rejectReason?: string
+  /** The franchise confirmed the withdrawal indent in the app (server record; the offline demo keeps its own store). */
+  indentConfirmation?: { at: string; by: string; amount: number }
 }
 
 /** PROVISIONAL (spec §3.1: exact formula to be frozen with Finance / Operations): Balance = Opening + Loading − Withdrawal. */
@@ -1145,6 +1147,8 @@ export function makeCashMaster(kind: CashKind, key: string) {
     rejectAsync,
     correctAsync,
     docActionAsync,
+    /** Franchise app, API mode only. */
+    confirmIndentAsync: remote.confirmIndent,
   }
 }
 export type CashMaster = ReturnType<typeof makeCashMaster>

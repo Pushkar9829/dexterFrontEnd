@@ -4,9 +4,10 @@
 import { fyOfMonth } from '@/lib/helpers'
 import { useEffect, useMemo } from 'react'
 import { createStore } from '@/lib/store'
-import { apiEnabled, get } from '@/lib/api'
-import { createLoader } from '@/data/opsApi'
-import { useBroadcasts, type BroadcastRecord } from '@/data/broadcasts'
+import { ApiError, apiEnabled, get, post } from '@/lib/api'
+import { getSession } from '@/lib/auth'
+import { createLoader, toastError } from '@/data/opsApi'
+import { useBroadcasts, type ApiBroadcast, type BroadcastRecord } from '@/data/broadcasts'
 import { atmById, complaintStore, type Complaint } from '@/data/complaints'
 import { dossierFor } from '@/data/franchises'
 import { DOC_META, docTitle, pendingLine, useLegal } from '@/data/legal'
@@ -14,14 +15,14 @@ import { usePayout, type PayoutBatch, type PayoutLine } from '@/data/payout'
 import { cbrMaster } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import { useWorkflow, wfStore, type Notice } from '@/data/workflow'
-import { useMobileUser, useMyScope } from './mobileSession'
+import { mobileAuthStore, useMobileUser, useMyScope } from './mobileSession'
 
 // ── app-only persisted state ─────────────────────────────────────────────
-/** accountId → broadcastId → acknowledged at (ISO). */
+/** Offline demo and staff preview only: accountId → broadcastId → acknowledged at (ISO). Live: the server keeps it. */
 export const broadcastAckStore = createStore<Record<string, Record<string, string>>>('dexter.mobile.broadcastAcks.v1', () => ({}))
 /** accountId → derived alert ids already read. */
 export const alertReadStore = createStore<Record<string, string[]>>('dexter.mobile.alertsRead.v1', () => ({}))
-/** CBR / Cash Loading record id → franchise indent confirmation. */
+/** Offline demo and staff preview only: record id → franchise indent confirmation. Live: kept on the record by the server. */
 export type IndentConfirmation = { at: string; by: string; amount: number; note?: string }
 export const indentConfirmStore = createStore<Record<string, IndentConfirmation>>('dexter.mobile.indentConfirm.v1', () => ({}))
 /** Generic franchise uploads from the Upload Center (no web store for these yet). */
@@ -57,26 +58,83 @@ export const kycUploadStore = createStore<KycUpload[]>('dexter.mobile.kycUploads
 // ── broadcasts ───────────────────────────────────────────────────────────
 export const isForFranchisees = (b: BroadcastRecord) =>
   /franchis/i.test(b.audience) || (b.audienceGroups ?? []).some((g) => /franchis/i.test(g)) || /^all\b/i.test(b.audience)
-export type BroadcastCategory = 'Policies' | 'Circulars' | 'Holidays' | 'Compliance' | 'Greetings'
-export function broadcastCategory(b: BroadcastRecord): BroadcastCategory {
-  const t = `${b.type} ${b.title}`.toLowerCase()
-  if (/greet|wish|festival/.test(t)) return /holiday|closure/.test(t) ? 'Holidays' : 'Greetings'
-  if (/holiday|closure/.test(t)) return 'Holidays'
-  if (/policy/.test(t)) return 'Policies'
-  if (/complian|kyc|audit|rbi|mandatory/.test(t)) return 'Compliance'
-  return 'Circulars'
-}
+/** What the franchise's own inbox (GET /my/broadcasts) adds to a circular: read / acknowledged times and the file. */
+export type CircularMeta = { readAt?: string; ackAt?: string; publishedAt?: string; fileId?: string; sizeKb?: number }
+const circularMetaStore = createStore<{ who: string; items: Record<string, CircularMeta> }>('dexter.mobile.circulars.v1', () => ({
+  who: '',
+  items: {},
+}))
+const whoAmI = () => `${mobileAuthStore.get()?.api?.userId ?? ''}|${getSession()?.name ?? ''}`
+const circularMetaLoader = createLoader('circulars', async () => {
+  if (getSession()?.role !== 'Franchisee') return // the inbox is for franchise users only
+  const who = whoAmI()
+  const { items } = await get<{ items: ApiBroadcast[] }>('/my/broadcasts')
+  circularMetaStore.set({
+    who,
+    items: Object.fromEntries(
+      items.map((b) => [
+        b.broadcastId,
+        { readAt: b.readAt, ackAt: b.ackAt, publishedAt: b.publishedAt, fileId: b.attachment?.fileId, sizeKb: b.attachment?.sizeKb },
+      ]),
+    ),
+  })
+})
+const NO_META: Record<string, CircularMeta> = {}
 export function useFranchiseBroadcasts() {
   const { broadcasts } = useBroadcasts()
   const user = useMobileUser()
   const acks = broadcastAckStore.use()
-  const mine = acks[user?.accountId ?? ''] ?? {}
-  const list = useMemo(() => broadcasts.filter((b) => b.status === 'Published' && isForFranchisees(b)), [broadcasts])
-  const acknowledge = (id: string) => {
-    if (!user) return
-    broadcastAckStore.set((s) => ({ ...s, [user.accountId]: { ...(s[user.accountId] ?? {}), [id]: new Date().toISOString() } }))
+  const inbox = circularMetaStore.use()
+  circularMetaLoader.use()
+  const live = apiEnabled && user?.role === 'Franchisee'
+  const who = whoAmI()
+  const meta = live && inbox.who === who ? inbox.items : NO_META
+  // another franchise signed in on this phone: read its own inbox
+  useEffect(() => {
+    if (live && circularMetaStore.get().who !== who) void circularMetaLoader.reload()
+  }, [live, who])
+
+  const local = acks[user?.accountId ?? '']
+  const mine = useMemo<Record<string, string>>(
+    () => (live ? Object.fromEntries(Object.entries(meta).flatMap(([id, m]) => (m.ackAt ? [[id, m.ackAt]] : []))) : (local ?? {})),
+    [live, meta, local],
+  )
+  // live: a circular shows once its read / acknowledged state is known, so nothing is asked for twice
+  const list = useMemo(
+    () => broadcasts.filter((b) => b.status === 'Published' && isForFranchisees(b) && (!live || b.id in meta)),
+    [broadcasts, live, meta],
+  )
+  const stamp = (id: string, next: CircularMeta) =>
+    circularMetaStore.set((s) => ({ ...s, items: { ...s.items, [id]: { ...s.items[id], ...next } } }))
+
+  /** Live: recorded on the server, where Head Office sees it. False = not recorded (the error is already shown). */
+  const acknowledge = async (id: string): Promise<boolean> => {
+    if (!user) return false
+    const at = new Date().toISOString()
+    if (!live) {
+      broadcastAckStore.set((s) => ({ ...s, [user.accountId]: { ...(s[user.accountId] ?? {}), [id]: at } }))
+      return true
+    }
+    try {
+      await post(`/my/broadcasts/${encodeURIComponent(id)}/ack`)
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === 'ALREADY_ACKNOWLEDGED')) {
+        toastError(e, 'Could not acknowledge')
+        return false
+      }
+    }
+    stamp(id, { ackAt: at, readAt: meta[id]?.readAt ?? at })
+    void circularMetaLoader.reload()
+    return true
   }
-  return { list, acks: mine, acknowledge }
+  /** Opening a circular counts as read on the server (once). A failure is silent: it is sent again next time. */
+  const markRead = (id: string) => {
+    if (!live || !meta[id] || meta[id].readAt) return
+    post(`/my/broadcasts/${encodeURIComponent(id)}/read`)
+      .then(() => stamp(id, { readAt: new Date().toISOString() }))
+      .catch(() => undefined)
+  }
+  return { list, acks: mine, meta, acknowledge, markRead }
 }
 
 // ── complaints ───────────────────────────────────────────────────────────
@@ -125,6 +183,9 @@ type SelfLine = {
   deductions: PayoutLine['ded']
   taxPct: number
   taxAmt: number
+  planCode?: string
+  withoutTds?: number
+  adjTotal?: number
   net: number
   pay: string
   utrStatus: string
@@ -164,10 +225,14 @@ function selfPayoutMonths(items: SelfLine[], frId: string): MonthPayout[] {
         mfRevenue: 0,
         taxPct: l.taxPct,
         taxAmt: l.taxAmt,
-        withoutTds: l.net + l.taxAmt,
+        planCode: l.planCode,
+        // `net` already includes corrections made after the calculation; the amount before tax does not
+        withoutTds: l.withoutTds ?? l.net + l.taxAmt - (l.adjTotal ?? 0),
+        adjTotal: l.adjTotal,
         net: l.net,
         pan: '',
-        creditStatus: l.utrStatus === 'Reconciled' ? 'Credited' : l.pay === 'Failed' ? 'Failed' : 'Pending',
+        // same rule as the month: the bank has paid it (Paid) or it is matched (Reconciled)
+        creditStatus: l.utrStatus === 'Reconciled' || l.utrStatus === 'Paid' ? 'Credited' : l.pay === 'Failed' ? 'Failed' : 'Pending',
         paidDate: l.paidDate,
         utr: l.utr,
       }))

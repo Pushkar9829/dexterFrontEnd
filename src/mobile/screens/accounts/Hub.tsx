@@ -2,7 +2,7 @@
 import { Banknote, CheckCircle2, Clock, Coins, FileBarChart, FileText, Landmark, Percent, ShieldCheck, Sliders } from 'lucide-react'
 import { myFinanceLoader } from '@/data/myFinanceApi'
 import { MBanner, MButton, MHero, MList, MPill, MRow, MScreen, MSection, MSkeleton, MStat } from '@/mobile/ui'
-import { lastMonth, rs, type AccountsData, type AccountsNav, type AccountsView } from './shared'
+import { gstNeedsMe, lastMonth, rs, type AccountsData, type AccountsNav, type AccountsView } from './shared'
 import { periodLabel } from '@/data/wlaStatements'
 import GstReadyPopup from './GstReadyPopup'
 import { ACCOUNTS_ACCESS, useActionAccess } from '@/mobile/nav'
@@ -19,21 +19,25 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
   const can = useActionAccess()
   const viewOk = (v: AccountsView) => !(v in ACCOUNTS_ACCESS) || can(ACCOUNTS_ACCESS[v], ['View', 'View Own'], true)
   const wlaOk = viewOk('wla')
-  const gstTodo = d.gstRecords.filter((r) => r.status === 'Action Required')
-  const gstReview = d.gstRecords.filter((r) => r.status === 'Submitted').length
-  const clfPending = d.clfRecords.filter((r) => r.status === 'Pending Verification').length
-  const clfOutstanding = d.clfRecords.reduce((a, r) => a + r.outstandingAmount, 0)
+  const gstTodo = d.gstRecords.filter((r) => gstNeedsMe(r.status))
+  const gstReview = d.gstRecords.filter((r) => r.status === 'Pending at Team').length
+  const clfPending = d.clfRecords.filter((r) => /pending/i.test(r.status)).length
+  const clfApproved = d.clfRecords.filter((r) => r.status === 'Approved').reduce((a, r) => a + r.depositAmount, 0)
   const wlaBad = wlaOk ? d.wlaStatements.filter((w) => w.status === 'Returned' || w.status === 'Rejected') : []
   const prev = lastMonth()
   const wlaMissing = !wlaOk
     ? []
     : d.wlaSites.filter(
+        // any ATM can upload; the reminder is for the mapped or live ones
         (s) =>
+          (s.account || s.operational) &&
           !d.wlaStatements.some((w) => w.atmId === s.atmId && w.period === prev && w.status !== 'Withdrawn' && w.status !== 'Rejected'),
       )
-  const sdPending = d.sdMine.filter((x) => /pending/i.test(x.status)).length
+  const sdPending = d.sdMine.filter(
+    (x) => /submitted|verified|pending/i.test(x.recordStatus ?? x.status) && !(!x.recordStatus && x.status === 'Verified'),
+  ).length
   const bankPending = d.myRequests.length
-  const headroom = Math.max(0, d.clfTotal - d.pendingCash)
+  const limit = d.dynLimit
   // Count the rows shown under "Needs your action" (one per kind of task), so the header matches the list.
   const todo = [gstTodo.length, wlaBad.length, wlaMissing.length].filter(Boolean).length
   const inReview = gstReview + clfPending + sdPending + bankPending
@@ -98,7 +102,13 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
           tone: 'violet',
           right: sdPending ? <MPill tone="amber">{sdPending} in review</MPill> : null,
         },
-        { v: 'limit', title: 'Dynamic limit', sub: `Headroom ${rs(headroom)}`, icon: Sliders, tone: 'sky' },
+        {
+          v: 'limit',
+          title: 'Dynamic limit',
+          sub: limit.sites ? `Available ${rs(limit.available)}` : 'For Self Funding ATMs',
+          icon: Sliders,
+          tone: 'sky',
+        },
       ],
     },
     {
@@ -107,7 +117,7 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
         {
           v: 'gst',
           title: 'GST invoices',
-          sub: 'Monthly invoices and GSTR-2B proof',
+          sub: d.live ? 'Monthly invoices and signed copies' : 'Monthly invoices and GSTR-2B proof',
           icon: Percent,
           tone: 'orange',
           right: gstTodo.length ? (
@@ -153,12 +163,12 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
       >
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={go('limit')} className="rounded-xl bg-white/15 px-3 py-2 text-left active:bg-white/25">
-            <span className="block text-[11px] text-white/80">Limit headroom</span>
-            <span className="block text-[17px] font-bold tabular-nums">{rs(headroom)}</span>
+            <span className="block text-[11px] text-white/80">Limit available</span>
+            <span className="block text-[17px] font-bold tabular-nums">{limit.sites ? rs(limit.available) : '—'}</span>
           </button>
           <button type="button" onClick={go('clf')} className="rounded-xl bg-white/15 px-3 py-2 text-left active:bg-white/25">
-            <span className="block text-[11px] text-white/80">CLF outstanding</span>
-            <span className="block text-[17px] font-bold tabular-nums">{rs(clfOutstanding)}</span>
+            <span className="block text-[11px] text-white/80">CLF approved</span>
+            <span className="block text-[17px] font-bold tabular-nums">{rs(clfApproved)}</span>
           </button>
         </div>
       </MHero>
@@ -185,7 +195,7 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
                 icon={Percent}
                 tone="rose"
                 title={`Sign ${gstTodo.length} GST invoice${gstTodo.length === 1 ? '' : 's'}`}
-                subtitle="Upload the signed copy and GSTR-2B proof"
+                subtitle={d.live ? 'Upload the signed copy' : 'Upload the signed copy and GSTR-2B proof'}
                 onClick={go('gst')}
               />
             ) : null}
@@ -221,15 +231,16 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
           <MSection title="Your finance submissions">
             <MList>
               {MODULES.map(([k, label]) => {
-                const c = d.finSummary?.modules[k] ?? { Submitted: 0, Approved: 0, Rejected: 0, Draft: 0 }
+                const c: Record<string, number> = d.finSummary?.modules[k] ?? {}
+                const waiting = (c.Submitted ?? 0) + (c.Verified ?? 0)
                 return (
                   <MRow
                     key={k}
                     title={label}
-                    subtitle={`${c.Approved} approved`}
+                    subtitle={`${c.Approved ?? 0} approved`}
                     right={
                       <span className="flex flex-col items-end gap-1">
-                        {c.Submitted ? <MPill tone="amber">{c.Submitted} in review</MPill> : null}
+                        {waiting ? <MPill tone="amber">{waiting} in review</MPill> : null}
                         {c.Rejected ? <MPill tone="rose">{c.Rejected} rejected</MPill> : null}
                       </span>
                     }

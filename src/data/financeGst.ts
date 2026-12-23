@@ -71,6 +71,10 @@ export type GstRecord = {
   remark: string
   updatedAt: string
   updatedBy: string
+  /** API mode: IGST, workflow status of the record and its reject reason */
+  igst?: string
+  recordStatus?: string
+  rejectReason?: string
 }
 
 export const numOr0 = (v: string | number) => {
@@ -419,6 +423,9 @@ export const gstCfg: FinCfg<GstRecord> = {
     roundOff: String((Number(r.data.roundOff) || 0) / 100),
     sn: Number(String(r.recordId).replace(/\D/g, '')) || 0,
     updatedBy: r.approvedByName ?? r.createdByName ?? '',
+    igst: formatInr((Number(r.data.igst) || 0) / 100),
+    recordStatus: r.status,
+    rejectReason: r.rejectReason,
   }),
   toExtra: (f) => ({
     month: monthToIso(f.month),

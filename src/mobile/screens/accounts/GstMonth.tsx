@@ -26,7 +26,18 @@ import {
   MSection,
   MTextarea,
 } from '@/mobile/ui'
-import { MCheck, MOBILE_TAG, rs, type AccountsData, type AccountsNav, type GstMonthItem } from './shared'
+import {
+  finLabel,
+  finTone,
+  MCheck,
+  MOBILE_TAG,
+  monthText,
+  rs,
+  showDate,
+  type AccountsData,
+  type AccountsNav,
+  type GstMonthItem,
+} from './shared'
 import { gstTone } from './Gst'
 import { GstDocSheet, GstInvoiceSheet } from './GstSheets'
 
@@ -44,7 +55,7 @@ function FileSlot({ name, title, onView, onClear }: { name: string; title: strin
         type="button"
         onClick={onView}
         aria-label={`View ${title}`}
-        className="grid h-10 w-10 place-items-center rounded-lg text-[#1e3f95] active:bg-emerald-100"
+        className="grid h-10 w-10 place-items-center rounded-lg text-[#1453ca] active:bg-emerald-100"
       >
         <Eye size={18} />
       </button>
@@ -135,18 +146,18 @@ function Filing({ rec, d, nav }: { rec: GstMonthItem; d: AccountsData; nav: Acco
             { label: 'Invoice date', value: rec.invoiceDate },
             { label: 'Basic amount', value: rs(rec.basicAmount, true) },
             { label: 'GST (CGST + SGST 18%)', value: rs(rec.cgst + rec.sgst, true) },
-            { label: 'Total invoice', value: <span className="text-[#1e3f95]">{rs(rec.totalAmount, true)}</span> },
+            { label: 'Total invoice', value: <span className="text-[#1453ca]">{rs(rec.totalAmount, true)}</span> },
             { label: 'Filing due', value: <span className="text-rose-600">{rec.dueDate}</span> },
           ]}
         />
       </MCard>
 
-      {rec.status === 'Submitted' ? (
+      {rec.status === 'Pending at Team' ? (
         <MBanner tone="info" title="Under verification">
           Sent{rec.submissionDate ? ` on ${rec.submissionDate}` : ''}. Finance is checking it.
         </MBanner>
       ) : null}
-      {rec.status === 'Verified & Approved' ? (
+      {rec.status === 'Approved' || rec.status === 'Reconciled' ? (
         <MBanner tone="success" title="Verified & ITC mapped">
           Nothing more to do for this month.
         </MBanner>
@@ -267,18 +278,15 @@ function Filing({ rec, d, nav }: { rec: GstMonthItem; d: AccountsData; nav: Acco
 // ── API mode: the ERP invoice ────────────────────────────────────────────
 const money = (p?: number) => rs((p ?? 0) / 100, true)
 const SERIAL_RE = /^[A-Za-z0-9/-]{1,16}$/
-const stageOf = (r: MyGstInvoice): { label: string; tone: 'rose' | 'amber' | 'sky' | 'emerald' | 'brand' } =>
+/** The record's stage: the GST Invoice Status names of the admin register, and Rejected. */
+const stageOf = (r: MyGstInvoice): { label: string; tone: 'rose' | 'amber' | 'slate' | 'emerald' } =>
   r.status === 'Rejected'
-    ? { label: 'Returned', tone: 'rose' }
+    ? { label: 'Rejected', tone: 'rose' }
     : r.awaitingSigned
-      ? { label: 'Pending at franchise', tone: 'rose' }
-      : r.status === 'Submitted'
-        ? { label: 'Pending at Finance', tone: 'amber' }
-        : r.status === 'Verified'
-          ? { label: 'Pending at Admin', tone: 'amber' }
-          : r.data.invoiceStatus === 'Reconciled'
-            ? { label: 'Reconciled', tone: 'emerald' }
-            : { label: 'Approved', tone: 'emerald' }
+      ? { label: 'Pending at Franchise', tone: 'rose' }
+      : r.data.invoiceStatus === 'Reconciled'
+        ? { label: 'Reconciled', tone: 'emerald' }
+        : { label: finLabel(r.status), tone: finTone(finLabel(r.status)) }
 
 function ApiFiling({ id, nav }: { id: string; nav: AccountsNav }) {
   const toast = useToast()
@@ -312,6 +320,13 @@ function ApiFiling({ id, nav }: { id: string; nav: AccountsNav }) {
   const d = r.data
   const st = stageOf(r)
   const billing = serial ?? (d.invoiceNumber || d.billingSerial || '')
+  const deductions = [
+    ['TDS', d.tds],
+    ['Cash shortage deduction', d.cashShortageDeduction],
+    ['Dispute deduction', d.disputeDeduction],
+    ['Chargeback deduction', d.chargebackDeduction],
+    ['GST related deduction', d.gstRelatedDeduction],
+  ].filter(([, v]) => v) as [string, number][]
   const download = (fileId?: string) => fileId && openFile(fileId).catch((e) => toast.error('Download failed', (e as Error).message))
   const check = () => {
     if (!file) return (setError('Upload the signed and stamped invoice PDF.'), false)
@@ -343,7 +358,7 @@ function ApiFiling({ id, nav }: { id: string; nav: AccountsNav }) {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-[17px] font-bold text-slate-900">
-              {d.month} · {r.atmId}
+              {monthText(d.month)} · {r.atmId}
             </h2>
             <p className="font-mono text-[12px] text-slate-500">System invoice {r.recordId}</p>
           </div>
@@ -352,17 +367,36 @@ function ApiFiling({ id, nav }: { id: string; nav: AccountsNav }) {
         <MFacts
           items={[
             { label: 'Billing serial', value: d.invoiceNumber || d.billingSerial || '—' },
-            { label: 'Invoice date', value: d.invoiceDate || '—' },
-            { label: 'Basic amount', value: money(d.basicAmount) },
-            { label: d.igst ? 'IGST' : 'CGST + SGST', value: money((d.cgst ?? 0) + (d.sgst ?? 0) + (d.igst ?? 0)) },
-            { label: 'Invoice total', value: <span className="text-[#1e3f95]">{money(d.invoiceAmount)}</span> },
-            { label: 'Net payable', value: money(d.netAmount) },
+            { label: 'Invoice date', value: showDate(d.invoiceDate) },
+            { label: 'Financial year', value: d.fYear },
+            { label: 'Franchise GSTIN', value: <span className="font-mono">{d.gstNumber || '—'}</span> },
+            { label: 'Basic (taxable) amount', value: money(d.basicAmount) },
+            { label: 'GST rate (%)', value: d.gstRatePct != null ? `${d.gstRatePct}%` : '—' },
+            ...(d.igst || d.interState
+              ? [{ label: 'IGST', value: money(d.igst) }]
+              : [
+                  { label: 'CGST', value: money(d.cgst) },
+                  { label: 'SGST', value: money(d.sgst) },
+                ]),
+            { label: 'Round Off (₹)', value: `${d.roundOff < 0 ? '−' : ''}${money(Math.abs(d.roundOff ?? 0))}` },
+            { label: 'Gross Invoice Total (₹)', value: <span className="text-[#1453ca]">{money(d.invoiceAmount)}</span> },
+            ...deductions.map(([label, v]) => ({ label, value: `− ${money(v)}` })),
+            deductions.length > 1 && {
+              label: 'Total deductions',
+              value: `− ${money(d.totalDeductions ?? deductions.reduce((a, [, v]) => a + v, 0))}`,
+            },
+            { label: 'Net Payable / Reconciled (₹)', value: money(d.netAmount) },
+            !!d.dispatchDate && { label: 'Dispatch Date', value: showDate(d.dispatchDate) },
+            !!d.podNumber && { label: 'POD Number', value: d.podNumber },
+            !!d.dispatchedBy && { label: 'Dispatched By', value: d.dispatchedBy },
           ]}
         />
+        {r.irn ? <MFacts cols={1} items={[{ label: 'IRN', value: <span className="font-mono break-all">{r.irn}</span> }]} /> : null}
+        {d.remark ? <MFacts cols={1} items={[{ label: 'Remarks / Compliance Notes', value: d.remark }]} /> : null}
       </MCard>
 
       {r.status === 'Rejected' ? (
-        <MBanner tone="error" title="Returned by Dexter">
+        <MBanner tone="error" title="Rejected by Dexter">
           {r.rejectReason || 'Correct it and upload the signed copy again.'}
         </MBanner>
       ) : null}
@@ -441,7 +475,7 @@ function ApiFiling({ id, nav }: { id: string; nav: AccountsNav }) {
 
       {r.payments.length ? (
         <MSection title="Payments">
-          <MFacts cols={1} items={r.payments.map((p) => ({ label: `${p.date} · UTR ${p.utr}`, value: money(p.amount) }))} />
+          <MFacts cols={1} items={r.payments.map((p) => ({ label: `${showDate(p.date)} · UTR ${p.utr}`, value: money(p.amount) }))} />
         </MSection>
       ) : null}
     </MScreen>

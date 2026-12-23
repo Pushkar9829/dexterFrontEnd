@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Plus, RotateCcw, SearchX, Send } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { apiEnabled } from '@/lib/api'
+import { apiEnabled, uploadFile } from '@/lib/api'
 import { BANK_RECIPIENTS, raiseFtd, raiseFtdAsync, useFailedTxnDisputes, validateFtd, type FtdInput } from '@/data/failedTxnDisputes'
 import { atmInfo, atmOptions } from '@/modules/operations/recon/atmDirectory'
 import { rupees } from '@/modules/operations/recon/util'
@@ -61,6 +61,7 @@ export default function FailedTxns() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [slip, setSlip] = useState<File | null>(null)
   const [newId, setNewId] = useState('')
   const [q, setQ] = useState('')
   const info = useMemo(() => atmInfo(f.atmId), [f.atmId])
@@ -112,13 +113,23 @@ export default function FailedTxns() {
       }
       setBusy(true)
       const g = { ...f, machineType: machineTypeOf(f) }
+      let slipFileId: string | undefined
+      try {
+        // the slip itself is uploaded first; the dispute stores its file id (same as the CRM form)
+        if (apiEnabled && slip) slipFileId = (await uploadFile(slip, { entity: 'FailedTxnDispute' })).fileId
+      } catch (x) {
+        setBusy(false)
+        setAsk(false)
+        return setErrors({ form: `The slip could not be uploaded: ${x instanceof Error ? x.message : 'please try again'}` })
+      }
       const res = apiEnabled
-        ? await raiseFtdAsync(g, { franchiseActor: info.franchiseName })
+        ? await raiseFtdAsync(g, { franchiseActor: info.franchiseName, slipFileId })
         : raiseFtd(g, { franchiseActor: info.franchiseName })
       setBusy(false)
       setAsk(false)
       if (!res.ok) return setErrors({ form: res.error })
       setForm(blank(f.atmId))
+      setSlip(null)
       setErrors({})
       setNewId(res.id ?? '')
       toast.success('Dispute raised', res.id ? `Dispute ${res.id} is with CRM for verification.` : undefined)
@@ -131,7 +142,7 @@ export default function FailedTxns() {
         {step === 'txn' ? (
           <TxnStep f={f} set={set} errors={errors} atms={atms} />
         ) : step === 'customer' ? (
-          <CustomerStep f={f} set={set} errors={errors} />
+          <CustomerStep f={f} set={set} errors={errors} onSlip={(x) => (setSlip(x), set('txnSlipName', x?.name))} />
         ) : (
           <ReviewStep f={f} errors={errors} />
         )}
@@ -169,7 +180,7 @@ export default function FailedTxns() {
   return (
     <MScreen>
       <MHero
-        tone={returned ? 'amber' : 'orange'}
+        tone={returned ? 'amber' : 'brand'}
         icon={RotateCcw}
         eyebrow={`${info.franchiseName} · ${info.funding}`}
         title={open ? `${open} dispute${open === 1 ? '' : 's'} in progress` : 'No open disputes'}

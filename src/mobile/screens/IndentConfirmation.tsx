@@ -1,8 +1,12 @@
 // Indent withdrawal confirmation (v1 MobileIndentConfirmationScreen). Indents come from the franchise's CBR (Full
 // Funding) / Cash Loading (Self Funding) records: Issued = daily indent, Revised = a CRM correction of the indent,
-// Final = cash loaded. The franchise's confirmation is kept in the app store `indentConfirmStore`, as in v1.
+// Final = cash loaded. The franchise's confirmation is saved on the record (POST /my/…/records/:id/confirm-indent); only the
+// offline demo keeps it in `indentConfirmStore`, as in v1.
 import { useMemo, useState } from 'react'
 import { Check, ClipboardCheck, SearchX } from 'lucide-react'
+import { cbrMaster } from '@/data/cbr'
+import { clMaster } from '@/data/cashLoadingRegisterStore'
+import { apiEnabled } from '@/lib/api'
 import { indentConfirmStore } from '../data/mobileFeeds'
 import { fmtDate, fmtDateTime, useMobileUser } from '../data/mobileSession'
 import { useToast } from '@/ds/useToast'
@@ -26,6 +30,7 @@ import {
 } from '../ui'
 import { FranchiseBar } from './ops/parts'
 import { useIndentRecords } from './ops/data'
+import { useTxnStore } from '@/data/txnData'
 
 type F = 'todo' | 'done' | 'all'
 
@@ -134,8 +139,11 @@ function IndentRecord({ id }: { id: string | null }) {
   const toast = useToast()
   const { records, confirms } = useIndentRecords()
   const [ask, setAsk] = useState(false)
+  const [busy, setBusy] = useState(false)
   const can = useActionAccess()
   const rec = records.find((r) => r.id === id)
+  // The day's transaction data carries the revised indent (same source as the CRM's CBR form)
+  const txns = useTxnStore().records
   if (!rec)
     return (
       <MScreen>
@@ -143,9 +151,19 @@ function IndentRecord({ id }: { id: string | null }) {
       </MScreen>
     )
   const revision = rec.trail.modifications.filter((m) => m.field === 'dailyIndent' || m.field === 'Daily Indent').pop()
+  const revisedTxn = txns.find((t) => t.atmId === rec.atmId && t.txnDate === rec.date)?.revisedIndent
   const confirmed = confirms[rec.id]
-  const confirm = () => {
-    if (!user) return
+  const confirm = async () => {
+    if (!user || busy) return
+    if (apiEnabled) {
+      setBusy(true)
+      const r = await (rec.kind === 'CBR' ? cbrMaster : clMaster).confirmIndentAsync(rec.id)
+      setBusy(false)
+      setAsk(false)
+      if (r.ok) toast.success('Withdrawal indent confirmed', `${rec.atmId} · ${fmtDate(rec.date)}`)
+      else toast.error('Could not confirm the indent', r.error)
+      return
+    }
     indentConfirmStore.set((s) => ({ ...s, [rec.id]: { at: new Date().toISOString(), by: user.name, amount: rec.amount } }))
     setAsk(false)
     toast.success('Withdrawal indent confirmed', `${rec.atmId} · ${fmtDate(rec.date)}`)
@@ -168,7 +186,7 @@ function IndentRecord({ id }: { id: string | null }) {
         tone="sky"
         title="Issued indent"
         when={fmtDateTime(rec.trail.submittedAt ?? rec.trail.createdAt)}
-        label="Indent amount"
+        label="Issued Indent"
         value={inr(revision ? Number(revision.oldValue) || rec.dailyIndent : rec.dailyIndent)}
       >
         Ref {rec.id} · {rec.formName}
@@ -177,21 +195,21 @@ function IndentRecord({ id }: { id: string | null }) {
         n={2}
         tone="amber"
         title="Revised indent"
-        when={revision ? fmtDateTime(revision.at) : '—'}
-        label="Adjusted amount"
-        value={revision ? inr(rec.dailyIndent) : 'No revision'}
+        when={revision ? fmtDateTime(revision.at) : revisedTxn != null ? fmtDate(rec.date) : '—'}
+        label="Revised Indent"
+        value={revision ? inr(rec.dailyIndent) : revisedTxn != null ? inr(revisedTxn) : 'No revision'}
       >
-        {revision ? `By ${revision.by} · ${revision.reason}` : null}
+        {revision ? `By ${revision.by} · ${revision.reason}` : revisedTxn != null ? "From the day's transaction data" : null}
       </Stage>
       <Stage
         n={3}
         tone="emerald"
-        title="Final withdrawal indent fund"
+        title="Cash withdrawal and loading"
         when={fmtDate(rec.date)}
-        label={rec.kind === 'CBR' ? 'Injected in ATM' : 'Loaded in ATM'}
+        label="Loaded Amount"
         value={inr(rec.amount)}
       >
-        {rec.kind} ref {rec.id} · withdrawal {inr(rec.cashWithdrawal)}
+        Cash withdrawal {inr(rec.cashWithdrawal)} · {rec.kind} ref {rec.id}
       </Stage>
       {confirmed ? (
         <MBanner tone="success" title="Confirmed">
@@ -200,7 +218,7 @@ function IndentRecord({ id }: { id: string | null }) {
       ) : can(rec.kind === 'CBR' ? 'ops.cbr' : 'ops.cash-loading', 'Submit', true) ? (
         // RBAC: confirming = Submit on the record's register (CBR / Cash Loading); legacy: always shown
         <MActionBar>
-          <MButton block icon={Check} onClick={() => setAsk(true)}>
+          <MButton block icon={Check} loading={busy} onClick={() => setAsk(true)}>
             Confirm withdrawal indent
           </MButton>
         </MActionBar>
@@ -208,9 +226,9 @@ function IndentRecord({ id }: { id: string | null }) {
       <MConfirm
         open={ask}
         title="Confirm this withdrawal indent?"
-        text={`${rec.atmId} · ${fmtDate(rec.date)} · ${rec.kind === 'CBR' ? 'injected' : 'loaded'} ${inr(rec.amount)}. You can't undo this.`}
+        text={`${rec.atmId} · ${fmtDate(rec.date)} · cash withdrawal ${inr(rec.cashWithdrawal)}, loaded ${inr(rec.amount)}. You can't undo this.`}
         confirmLabel="Confirm"
-        onConfirm={confirm}
+        onConfirm={() => void confirm()}
         onClose={() => setAsk(false)}
       />
     </MScreen>

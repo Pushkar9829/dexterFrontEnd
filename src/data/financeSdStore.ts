@@ -53,6 +53,10 @@ export const sdCfg: FinCfg<SecurityDeposit> = {
     status:
       (f.sdStatus as string) || (r.status === 'Approved' ? 'Verified' : r.status === 'Rejected' ? 'Disputed' : 'Pending Verification'),
     transferTime: r.data.transferTime ? `${String(r.data.transferTime)}:00` : '',
+    recordStatus: r.status,
+    rejectReason: r.rejectReason,
+    payeeCategory: r.data.payeeCategory as string | undefined,
+    payeeBank: r.data.payeeBank as string | undefined,
     verifiedBy: r.approvedByName ?? '',
     verifiedAt: (r as { approvedAt?: string }).approvedAt ?? '',
   }),

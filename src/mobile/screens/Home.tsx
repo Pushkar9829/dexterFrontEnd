@@ -25,6 +25,7 @@ import type { MobileAlert } from '../data/mobileFeeds'
 import { fmtDateTime, greeting, relTime, useMobileUser } from '../data/mobileSession'
 import { SCREENS, isScreen, useMobileNav, useScreenAccess } from '../nav'
 import { MBanner, MButton, MList, MPill, MRow, MScreen, MSection, MStat, MTile, cx, type Tone } from '../ui'
+import { PromoBanner } from './home/PromoBanner'
 import { useHomeData } from './home/useHomeData'
 
 const n = (v: number) => v.toLocaleString('en-IN')
@@ -57,7 +58,7 @@ export default function Home() {
         <div className="min-w-0">
           <p className="text-[13px] text-slate-500">{greeting()},</p>
           <h2 className="truncate text-[20px] leading-tight font-bold text-slate-900">{user.name}</h2>
-          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[#1e3f95]">
+          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[#1453ca]">
             <Building2 size={14} className="shrink-0" />
             <span className="truncate">
               {frName}
@@ -73,6 +74,8 @@ export default function Home() {
       </div>
       {user.isPreview ? <MobileFrBar /> : null}
 
+      <PromoBanner />
+
       {/* Search shortcut (all services) */}
       <button
         type="button"
@@ -84,18 +87,18 @@ export default function Home() {
       </button>
 
       {/* My Business Overview (UAT 05.12.2026): last month's payout, transactions and average transactions per day */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#142b6f] to-[#0066ff] p-4 text-white shadow-md">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0c3e98] to-[#1453ca] p-4 text-white shadow-md">
         <span aria-hidden className="absolute -top-8 -right-8 h-28 w-28 rounded-full bg-white/10" />
         <p className="relative text-[11px] font-medium tracking-wide text-white/80 uppercase">
           My business overview · {monthLabel(overview.month)}
         </p>
         <div className="relative mt-3 grid grid-cols-3 gap-2">
           <button type="button" onClick={() => go('payout')} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
-            <span className="block text-[11px] leading-tight text-white/75">Last month payout</span>
+            <span className="block text-[11px] leading-tight text-white/90">Last month payout</span>
             <span className="mt-1 block text-[16px] font-bold tabular-nums">
               {overview.payout !== null ? inrP(overview.payout, 0) : '—'}
             </span>
-            <span className="block text-[10px] text-white/70">
+            <span className="block text-[10px] text-white/90">
               {overview.payout === null ? 'Not processed yet' : overview.credited ? 'Credited' : 'Processing'}
             </span>
           </button>
@@ -105,7 +108,7 @@ export default function Home() {
             disabled={!txnOk}
             className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20"
           >
-            <span className="block text-[11px] leading-tight text-white/75">Last month TXNs</span>
+            <span className="block text-[11px] leading-tight text-white/90">Last month TXNs</span>
             <span className="mt-1 block text-[16px] font-bold tabular-nums">{txnOk ? n(overview.txns) : '—'}</span>
             {txnOk && growth !== null && k.latestMonth === overview.month ? (
               <span
@@ -126,7 +129,7 @@ export default function Home() {
             disabled={!txnOk}
             className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20"
           >
-            <span className="block text-[11px] leading-tight text-white/75">Average TXN per day</span>
+            <span className="block text-[11px] leading-tight text-white/90">Average TXN per day</span>
             <span className="mt-1 block text-[16px] font-bold tabular-nums">
               {txnOk && overview.txns ? n(Math.round(overview.avgPerDay)) : '—'}
             </span>

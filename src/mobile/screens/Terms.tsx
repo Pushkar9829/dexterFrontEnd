@@ -2,18 +2,21 @@
 import { useState } from 'react'
 import { CheckCircle2, Download, FileText, Mail, PhoneCall, Scale, SearchX } from 'lucide-react'
 import { useToast } from '@/ds/useToast'
+import { apiEnabled } from '@/lib/api'
+import { useMobileUser, useMyScope } from '../data/mobileSession'
+import { useMobileNav } from '../nav'
 import { MButton, MCard, MEmpty, MFacts, MPill, MScreen, MSearch, MSection, MSegment } from '../ui'
 import { Accordion } from './terms/Accordion'
 import { CLAUSES, TERM_CATEGORIES, type TermCategory } from './terms/clauses'
 
 const LINK =
-  'inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-semibold text-[#1e3f95] active:bg-slate-50'
+  'inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-semibold text-[#1453ca] active:bg-slate-50'
 
 function Point({ text }: { text: string }) {
   const m = /^(\d+\.\d+)\s+(.*)$/.exec(text)
   return (
     <p className="flex gap-2.5">
-      <span className="w-7 shrink-0 font-bold text-[#1e3f95] tabular-nums">{m ? m[1] : '•'}</span>
+      <span className="w-7 shrink-0 font-bold text-[#1453ca] tabular-nums">{m ? m[1] : '•'}</span>
       <span>{m ? m[2] : text}</span>
     </p>
   )
@@ -21,6 +24,9 @@ function Point({ text }: { text: string }) {
 
 export default function Terms() {
   const toast = useToast()
+  const user = useMobileUser()
+  const { franchise } = useMyScope()
+  const { go } = useMobileNav()
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<'all' | TermCategory>('all')
   const [openId, setOpenId] = useState<string | null>('clause-1')
@@ -40,7 +46,8 @@ export default function Terms() {
             <CheckCircle2 size={22} />
           </span>
           <div className="min-w-0 flex-1">
-            <MPill tone="emerald">Digitally signed & active</MPill>
+            {/* live: whether and when it was signed is on the franchise's own agreement in Legal documents */}
+            {apiEnabled ? null : <MPill tone="emerald">Digitally signed & active</MPill>}
             <h2 className="mt-1 text-[16px] font-bold text-slate-900">Master Franchise Agreement</h2>
             <p className="text-[12px] text-slate-500">
               <Scale size={12} className="mr-1 inline" />
@@ -51,9 +58,9 @@ export default function Terms() {
         <div className="mt-4 border-t border-slate-100 pt-3">
           <MFacts
             items={[
-              { label: 'Contract ref', value: 'DEX-MFA-2026-8812' },
-              { label: 'Franchise partner', value: 'Ranjeet Pal' },
-              { label: 'Signed on', value: '12 Jan 2026, 11:32 AM' },
+              ...(apiEnabled ? [] : [{ label: 'Contract ref', value: 'DEX-MFA-2026-8812' }]),
+              { label: 'Franchise partner', value: franchise?.name ?? user?.name ?? '—' },
+              ...(apiEnabled ? [] : [{ label: 'Signed on', value: '12 Jan 2026, 11:32 AM' }]),
               { label: 'Jurisdiction', value: 'New Delhi (India)' },
             ]}
           />
@@ -62,11 +69,13 @@ export default function Terms() {
           variant="soft"
           block
           size="md"
-          icon={Download}
+          icon={apiEnabled ? FileText : Download}
           className="mt-4"
-          onClick={() => toast.info('Downloading agreement', 'Your signed agreement copy (PDF) is being prepared.')}
+          onClick={() =>
+            apiEnabled ? go('legal') : toast.info('Downloading agreement', 'Your signed agreement copy (PDF) is being prepared.')
+          }
         >
-          Download signed copy
+          {apiEnabled ? 'Open my agreement' : 'Download signed copy'}
         </MButton>
       </MCard>
 

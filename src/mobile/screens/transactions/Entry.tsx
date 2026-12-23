@@ -105,7 +105,7 @@ export function TxnDayEntry({ onDone }: { onDone: () => void }) {
 
   return (
     <MScreen>
-      <MField label="ATM" required htmlFor="txe-atm" error={errors.atmOrSite}>
+      <MField label="ATM ID" required htmlFor="txe-atm" error={errors.atmOrSite}>
         <MSelect id="txe-atm" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
           <option value="">Pick your ATM</option>
           {mySites.map((s) => (
@@ -126,6 +126,29 @@ export function TxnDayEntry({ onDone }: { onDone: () => void }) {
         </MBanner>
       ) : (
         <>
+          <MSection title="Totals (worked out)">
+            <MCard className="divide-y divide-slate-100 px-3.5 py-1">
+              <p className="flex items-center gap-1.5 py-2 text-[12px] font-semibold text-slate-500">
+                <Sigma size={14} /> Card + UPI
+              </p>
+              <Line label="Total Card & UPI Cash Count" value={t.withdrawalCount.toLocaleString('en-IN')} />
+              <Line label="Total Card & UPI Deposit Count" value={t.depositCount.toLocaleString('en-IN')} />
+              <Line label="Total Card & UPI Non Cash Count" value={t.nonFinancialCount.toLocaleString('en-IN')} />
+              <Line label="Total Card & UPI Amt Dispensed" value={inr(t.amount)} />
+              <Line label="Total Card & UPI Amt Deposit" value={inr(t.depositAmount)} />
+              <Line strong label="Total TXNs" value={t.txnCount.toLocaleString('en-IN')} />
+            </MCard>
+          </MSection>
+
+          <MCard className="p-3.5">
+            <Num
+              id="txe-noncash"
+              label="Total Card & UPI Non Cash Count"
+              value={f.nonFinancialCount}
+              onChange={set('nonFinancialCount')}
+              error={errors.nonFinancialCount}
+            />
+          </MCard>
           <MSection title="Card">
             <MCard className="space-y-3 p-3.5">
               <p className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-500">
@@ -162,30 +185,6 @@ export function TxnDayEntry({ onDone }: { onDone: () => void }) {
               ))}
             </MCard>
           </MSection>
-          <MCard className="p-3.5">
-            <Num
-              id="txe-noncash"
-              label="Total Card & UPI Non Cash Count"
-              value={f.nonFinancialCount}
-              onChange={set('nonFinancialCount')}
-              error={errors.nonFinancialCount}
-            />
-          </MCard>
-
-          <MSection title="Totals (worked out)">
-            <MCard className="divide-y divide-slate-100 px-3.5 py-1">
-              <p className="flex items-center gap-1.5 py-2 text-[12px] font-semibold text-slate-500">
-                <Sigma size={14} /> Card + UPI
-              </p>
-              <Line label="Total Card & UPI Cash Count" value={t.withdrawalCount.toLocaleString('en-IN')} />
-              <Line label="Total Card & UPI Deposit Count" value={t.depositCount.toLocaleString('en-IN')} />
-              <Line label="Total Card & UPI Non Cash Count" value={t.nonFinancialCount.toLocaleString('en-IN')} />
-              <Line label="Total Card & UPI Amt Dispensed" value={inr(t.amount)} />
-              <Line label="Total Card & UPI Amt Deposit" value={inr(t.depositAmount)} />
-              <Line strong label="Total TXNs" value={t.txnCount.toLocaleString('en-IN')} />
-            </MCard>
-          </MSection>
-
           <MSection title="Indent & loading (optional)">
             <MCard className="space-y-3 p-3.5">
               {MORE.map((x) => (

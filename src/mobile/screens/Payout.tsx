@@ -4,31 +4,62 @@
 import { useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, Banknote, CalendarCheck2, Coins, Download, Landmark, Loader2, ReceiptText } from 'lucide-react'
 import { useToast } from '@/ds/useToast'
-import { inrP } from '@/data/payout'
+import { DEDUCTION_LABELS, inrP, type Deductions, type PayoutLine } from '@/data/payout'
 import { useMyPayout, type MonthPayout, monthName } from '../data/mobileFeeds'
 import { fmtDate, useMyScope } from '../data/mobileSession'
 import { useMobileNav } from '../nav'
-import { MCard, MEmpty, MFacts, MHero, MList, MPill, MRow, MScreen, MSection, MSegment, cx } from '../ui'
+import { MCard, MEmpty, MFacts, MHero, MList, MPill, MRow, MScreen, MSection, MSegment, MSheet, cx } from '../ui'
 import { saveFile, textPdf } from '../saveFile'
 
 const maskAcc = (no?: string) => (no && no.length > 4 ? `${no.slice(0, 4)}…${no.slice(-2)}` : no || '—')
+// Names and order as on the admin payout register (06 to 18)
+const PLUS: (keyof Deductions)[] = ['negativeFixedFee', 'waiver', 'credit']
+const dedRows = (lines: PayoutLine[]) =>
+  (Object.keys(DEDUCTION_LABELS) as (keyof Deductions)[])
+    .map((k) => ({ label: DEDUCTION_LABELS[k], amount: lines.reduce((a, l) => a + (l.ded?.[k] ?? 0), 0), plus: PLUS.includes(k) }))
+    .filter((x) => x.amount)
+const signed = (x: { amount: number; plus: boolean }) => `${x.plus ? '+' : '−'} ${inrP(x.amount)}`
+const TXNS: [keyof PayoutLine['txn'], string][] = [
+  ['cash', 'Cash'],
+  ['nonCash', 'Non Cash'],
+  ['postCash', 'Post Cash'],
+  ['postNonCash', 'Post Non Cash'],
+  ['deposit', 'Deposit'],
+]
+const txnOf = (lines: PayoutLine[], k: keyof PayoutLine['txn']) => lines.reduce((a, l) => a + (l.txn[k] ?? 0), 0)
+/** "TDS/GST Amount (5%)": the rate only when every ATM has the same one. */
+const taxLabel = (lines: PayoutLine[]) => {
+  const pct = new Set(lines.map((l) => l.taxPct))
+  return `TDS/GST Amount${pct.size === 1 ? ` (${[...pct][0]}%)` : ''}`
+}
 const statusOf = (p: MonthPayout) => (p.credited ? 'Credited' : p.batch.status === 'On Hold' ? 'On hold' : 'Processing')
+
+/** Corrections Finance added after the calculation (already inside the net payout). */
+const adjOf = (lines: PayoutLine[]) => lines.reduce((a, l) => a + (l.adjTotal ?? 0), 0)
+const adjText = (n: number) => `${n > 0 ? '+' : '−'} ${inrP(Math.abs(n))}`
 
 /** Payout statement PDF for one month (UAT 04.12.2026: the blue Statement option downloads it). */
 function statementPdf(p: MonthPayout, frName: string, acc?: { bank?: string; accountNo?: string }) {
-  const rows = p.lines.map((l) => ({
-    text: `${l.atmId.padEnd(14)} txns ${String(l.txn.cash + l.txn.nonCash).padStart(7)}   gross ${inrP(l.gross, 0).padStart(12)}   TDS ${inrP(l.taxAmt, 0).padStart(10)}   net ${inrP(l.net, 0).padStart(12)}   ${l.creditStatus}`,
-  }))
+  const rows = p.lines.flatMap((l) => [
+    { text: `${l.atmId} · Site ${l.siteId || '-'} · ${l.creditStatus ?? 'Pending'}`, bold: true, gap: 6 },
+    { text: TXNS.map(([k, t]) => `${t} ${(l.txn[k] ?? 0).toLocaleString('en-IN')}`).join('   ') },
+    { text: `FR Gross Revenue ${inrP(l.gross)}   ${taxLabel([l])} ${inrP(l.taxAmt)}   Net Payout ${inrP(l.net)}` },
+    ...dedRows([l]).map((x) => ({ text: `${x.label}  ${x.plus ? '+' : '-'} ${inrP(x.amount)}` })),
+    ...(l.adjTotal ? [{ text: `Adjustment  ${l.adjTotal > 0 ? '+' : '-'} ${inrP(Math.abs(l.adjTotal))}` }] : []),
+    ...(l.utr || l.paidDate ? [{ text: `UTR ${l.utr || '-'}   Paid Date ${l.paidDate ? fmtDate(l.paidDate) : '-'}` }] : []),
+  ])
   return textPdf([
     { text: 'Dexter India - Payout statement', bold: true, size: 16 },
     { text: `${frName} · ${monthName(p.month)} · FY ${p.batch.fy}`, size: 11, gap: 4 },
     { text: `Status: ${statusOf(p)}${p.paidDate ? ` · credited ${fmtDate(p.paidDate)}` : ''}${p.utr ? ` · UTR ${p.utr}` : ''}`, gap: 2 },
     { text: `Credited to: ${acc?.bank ? `${acc.bank} ${maskAcc(acc.accountNo)}` : 'payout account on file'}` },
     { text: 'Summary', bold: true, size: 12, gap: 10 },
-    { text: `Gross earnings      ${inrP(p.gross, 0)}` },
-    { text: `TDS deducted        ${inrP(p.tds, 0)}` },
-    { text: `Net payout          ${inrP(p.net, 0)}`, bold: true },
-    { text: `Transactions        ${p.txns.toLocaleString('en-IN')}` },
+    { text: `FR Gross Revenue: ${inrP(p.gross)}` },
+    ...dedRows(p.lines).map((x) => ({ text: `${x.label}: ${x.plus ? '+' : '-'} ${inrP(x.amount)}` })),
+    { text: `${taxLabel(p.lines)}: - ${inrP(p.tds)}` },
+    ...(adjOf(p.lines) ? [{ text: `Adjustment: ${adjOf(p.lines) > 0 ? '+' : '-'} ${inrP(Math.abs(adjOf(p.lines)))}` }] : []),
+    { text: `Net Payout: ${inrP(p.net)}`, bold: true },
+    { text: `Transactions: ${TXNS.map(([k, t]) => `${t} ${txnOf(p.lines, k).toLocaleString('en-IN')}`).join(' · ')}` },
     { text: `ATM-wise (${p.lines.length})`, bold: true, size: 12, gap: 10 },
     ...rows,
     { text: `Generated from the Dexter Franchise app on ${new Date().toLocaleString('en-IN')}.`, size: 8, gap: 16 },
@@ -39,6 +70,7 @@ export default function Payout() {
   const payouts = useMyPayout()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
+  const [line, setLine] = useState<PayoutLine | null>(null)
   const { sites, franchise } = useMyScope()
   const { params, setParams } = useMobileNav()
   const paid = payouts.filter((p) => p.credited)
@@ -52,7 +84,7 @@ export default function Payout() {
     return (
       <MScreen>
         <MHero
-          tone="emerald"
+          tone="brand"
           icon={Coins}
           eyebrow="Payout & earnings"
           title="No payout yet"
@@ -87,7 +119,7 @@ export default function Payout() {
       type="button"
       onClick={() => void download(p)}
       disabled={busy === p.month}
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#1e3f95] px-3.5 text-[12.5px] font-bold text-white active:bg-[#19347c] disabled:opacity-60"
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#1453ca] px-3.5 text-[12.5px] font-bold text-white active:bg-[#0c3e98] disabled:opacity-60"
     >
       {busy === p.month ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Statement
     </button>
@@ -106,7 +138,7 @@ export default function Payout() {
         tone={sel.credited ? 'emerald' : 'amber'}
         icon={Coins}
         eyebrow={`Net payout · ${monthName(sel.month)} · FY ${sel.batch.fy}`}
-        title={<span className="text-[28px] tabular-nums">{inrP(sel.net, 0)}</span>}
+        title={<span className="text-[28px] tabular-nums">{inrP(sel.net)}</span>}
         subtitle={sel.credited ? `Credited on ${fmtDate(sel.paidDate)}` : `Being processed by Dexter Finance (${sel.batch.status})`}
       >
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
@@ -121,10 +153,24 @@ export default function Payout() {
       {/* How the month adds up */}
       <MSection title="Breakdown">
         <MCard className="p-3.5">
-          <Line label="Gross earnings" value={inrP(sel.gross, 0)} />
-          <Line label="TDS deducted" value={`− ${inrP(sel.tds, 0)}`} tone="text-rose-600" />
+          <Line label="FR Gross Revenue" value={inrP(sel.gross)} />
+          {dedRows(sel.lines).map((x) => (
+            <Line key={x.label} label={x.label} value={signed(x)} tone={x.plus ? undefined : 'text-rose-600'} />
+          ))}
+          <Line label={taxLabel(sel.lines)} value={`− ${inrP(sel.tds)}`} tone="text-rose-600" />
+          {adjOf(sel.lines) ? (
+            <Line label="Adjustment" value={adjText(adjOf(sel.lines))} tone={adjOf(sel.lines) > 0 ? undefined : 'text-rose-600'} />
+          ) : null}
           <div className="my-2 border-t border-dashed border-slate-200" />
-          <Line label="Net payout" value={inrP(sel.net, 0)} strong />
+          <Line label="Net Payout" value={inrP(sel.net)} strong />
+        </MCard>
+      </MSection>
+
+      <MSection title="Transactions">
+        <MCard className="p-3.5">
+          {TXNS.map(([k, t]) => (
+            <Line key={k} label={t} value={txnOf(sel.lines, k).toLocaleString('en-IN')} />
+          ))}
         </MCard>
       </MSection>
 
@@ -134,7 +180,7 @@ export default function Payout() {
           {last ? (
             <>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="text-[20px] font-bold text-slate-900 tabular-nums">{inrP(last.net, 0)}</span>
+                <span className="text-[20px] font-bold text-slate-900 tabular-nums">{inrP(last.net)}</span>
                 {change !== null ? (
                   <span
                     className={cx(
@@ -180,10 +226,11 @@ export default function Payout() {
               icon={Banknote}
               tone={l.creditStatus === 'Credited' ? 'emerald' : l.creditStatus === 'Failed' ? 'rose' : 'amber'}
               title={l.atmId}
-              subtitle={`${(l.txn.cash + l.txn.nonCash).toLocaleString('en-IN')} txns · Gross ${inrP(l.gross, 0)} · TDS ${inrP(l.taxAmt, 0)}`}
+              subtitle={`Site ${l.siteId || '—'} · Gross ${inrP(l.gross)}${l.utr ? ` · UTR ${l.utr}` : ''}`}
+              onClick={() => setLine(l)}
               right={
                 <span className="flex flex-col items-end gap-1">
-                  <span className="text-[14px] font-bold text-slate-900 tabular-nums">{inrP(l.net, 0)}</span>
+                  <span className="text-[14px] font-bold text-slate-900 tabular-nums">{inrP(l.net)}</span>
                   {l.creditStatus !== 'Credited' ? <MPill>{l.creditStatus}</MPill> : null}
                 </span>
               }
@@ -204,7 +251,7 @@ export default function Payout() {
               subtitle={
                 p.credited ? `Credited ${fmtDate(p.paidDate)}${p.utr ? ` · UTR ${p.utr}` : ''}` : `Under processing (${p.batch.status})`
               }
-              right={<span className="text-[14px] font-bold text-slate-900 tabular-nums">{inrP(p.net, 0)}</span>}
+              right={<span className="text-[14px] font-bold text-slate-900 tabular-nums">{inrP(p.net)}</span>}
               onClick={
                 p.month === sel.month
                   ? undefined
@@ -214,6 +261,40 @@ export default function Payout() {
           ))}
         </MList>
       </MSection>
+
+      <MSheet
+        open={!!line}
+        title={line?.atmId ?? ''}
+        subtitle={line ? `${monthName(line.month)} · Site ${line.siteId || '—'}` : undefined}
+        onClose={() => setLine(null)}
+      >
+        {line ? (
+          <>
+            <div>
+              <Line label="FR Gross Revenue" value={inrP(line.gross)} />
+              {dedRows([line]).map((x) => (
+                <Line key={x.label} label={x.label} value={signed(x)} tone={x.plus ? undefined : 'text-rose-600'} />
+              ))}
+              <Line label="FR Payout without TDS" value={inrP(line.withoutTds)} />
+              <Line label={taxLabel([line])} value={`− ${inrP(line.taxAmt)}`} tone="text-rose-600" />
+              {line.adjTotal ? (
+                <Line label="Adjustment" value={adjText(line.adjTotal)} tone={line.adjTotal > 0 ? undefined : 'text-rose-600'} />
+              ) : null}
+              <div className="my-2 border-t border-dashed border-slate-200" />
+              <Line label="Net Payout" value={inrP(line.net)} strong />
+            </div>
+            <MFacts
+              items={[
+                line.planCode ? { label: 'Plan', value: line.planCode } : null,
+                ...TXNS.map(([k, t]) => ({ label: t, value: (line.txn[k] ?? 0).toLocaleString('en-IN') })),
+                { label: 'Credit Status', value: line.creditStatus },
+                { label: 'Paid Date', value: line.paidDate ? fmtDate(line.paidDate) : '—' },
+                { label: 'UTR', value: line.utr ? <span className="font-mono">{line.utr}</span> : '—' },
+              ]}
+            />
+          </>
+        ) : null}
+      </MSheet>
     </MScreen>
   )
 }

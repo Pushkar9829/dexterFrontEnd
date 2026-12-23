@@ -46,6 +46,9 @@ export interface OtherDocRecord {
   status: OtherDocStatus
   verifiedBy: string
   verificationDate: string
+  /** Why the Legal team returned / archived it, and when. */
+  statusReason?: string
+  statusChangedAt?: string
   documents: OtherDocFile[]
   remark: string
   createdAt: string
@@ -239,6 +242,8 @@ const otherFromApi = (d: ApiOtherDoc): OtherDocRecord => ({
   status: d.status ?? 'Pending Review',
   verifiedBy: d.verifiedBy ?? '',
   verificationDate: isoToSlash(d.verificationDate),
+  statusReason: d.statusReason,
+  statusChangedAt: d.statusChangedAt,
   documents: (d.documents ?? []).map((f) => ({ name: f.name, sizeKb: f.sizeKb ?? 0, type: f.type ?? 'application/pdf', fileId: f.fileId })),
   remark: d.remark ?? '',
   createdAt: d.createdAt,

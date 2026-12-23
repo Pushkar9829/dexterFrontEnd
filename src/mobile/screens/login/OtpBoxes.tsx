@@ -79,8 +79,8 @@ export function OtpBoxes({
             if (e.key === 'ArrowRight' && i < OTP_LEN - 1) refs.current[i + 1]?.focus()
           }}
           className={cx(
-            'h-14 w-full min-w-0 rounded-xl border-2 bg-white text-center text-[22px] font-bold text-slate-900 tabular-nums outline-none transition focus:border-[#1e3f95] focus:ring-4 focus:ring-[#1e3f95]/10 disabled:bg-slate-50',
-            invalid ? 'border-rose-300' : d ? 'border-[#b3c6ee]' : 'border-slate-200',
+            'h-14 w-full min-w-0 rounded-xl border-2 bg-white text-center text-[22px] font-bold text-slate-900 tabular-nums outline-none transition focus:border-[#1453ca] focus:ring-4 focus:ring-[#1453ca]/10 disabled:bg-slate-50',
+            invalid ? 'border-rose-300' : d ? 'border-[#bed7fa]' : 'border-slate-200',
           )}
         />
       ))}

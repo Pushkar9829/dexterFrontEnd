@@ -64,7 +64,7 @@ export function GstInvoiceSheet({
               ))}
               <div className="flex justify-between gap-3 border-t border-slate-200 pt-1.5 font-bold">
                 <dt className="text-slate-900">Total invoice value</dt>
-                <dd className="font-mono text-[#1e3f95]">{rs(inv.totalAmount, true)}</dd>
+                <dd className="font-mono text-[#1453ca]">{rs(inv.totalAmount, true)}</dd>
               </div>
             </dl>
           </div>

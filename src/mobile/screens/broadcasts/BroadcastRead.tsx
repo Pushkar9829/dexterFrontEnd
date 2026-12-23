@@ -1,22 +1,44 @@
 // One circular, full text, with the acknowledge action (confirmed first) when Head Office asks for it.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, Megaphone, Paperclip, Pin } from 'lucide-react'
 import { useToast } from '@/ds/useToast'
 import { fmtDateTime } from '@/mobile/data/mobileSession'
 import { MActionBar, MBanner, MButton, MCard, MConfirm, MFacts, MPill, MScreen } from '@/mobile/ui'
+import { openFile } from '../accounts/gstApi'
 import type { CircularItem } from './types'
 
 export function BroadcastRead({
   item,
+  onRead,
   onAcknowledge,
   onDone,
 }: {
   item: CircularItem
-  onAcknowledge: (id: string) => void
+  onRead: (id: string) => void
+  onAcknowledge: (id: string) => Promise<boolean>
   onDone: () => void
 }) {
   const toast = useToast()
   const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  // reading it is recorded once, when it is opened
+  useEffect(() => onRead(item.id), [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const file = item.attachment
+  const openAttachment = () => {
+    if (file?.fileId)
+      void openFile(file.fileId).catch(() =>
+        toast.error('Could not open the file', 'Ask your CRM executive for a copy if this keeps happening.'),
+      )
+  }
+  const acknowledge = async () => {
+    setBusy(true)
+    const ok = await onAcknowledge(item.id)
+    setBusy(false)
+    setConfirm(false)
+    if (!ok) return
+    toast.success('Acknowledged', item.title)
+    onDone()
+  }
   return (
     <MScreen>
       <MCard className="p-4">
@@ -28,6 +50,10 @@ export function BroadcastRead({
             <MPill tone="rose" dot={false}>
               <Pin size={11} /> {item.priority}
             </MPill>
+          ) : item.priority === 'Important' ? (
+            <MPill tone="amber" dot={false}>
+              {item.priority}
+            </MPill>
           ) : null}
         </div>
         <h2 className="mt-2 text-[18px] leading-snug font-bold text-slate-900">{item.title}</h2>
@@ -35,18 +61,23 @@ export function BroadcastRead({
         <div className="mt-4 border-t border-slate-100 pt-4 text-[15px] leading-relaxed whitespace-pre-line text-slate-700">
           {item.message}
         </div>
-        {item.attachment ? (
-          <p className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] font-semibold text-slate-700">
+        {file ? (
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] font-semibold text-slate-700">
             <Paperclip size={16} className="shrink-0 text-slate-400" />
-            <span className="min-w-0 flex-1 truncate">{item.attachment.name}</span>
-            <span className="text-[12px] font-normal text-slate-500">{item.attachment.size}</span>
-          </p>
+            <span className="min-w-0 flex-1 truncate">{file.name}</span>
+            <span className="text-[12px] font-normal text-slate-500">{file.size}</span>
+            {file.fileId ? (
+              <button type="button" onClick={openAttachment} className="min-h-9 px-1 font-semibold text-[#1453ca] underline">
+                Open
+              </button>
+            ) : null}
+          </div>
         ) : null}
         <div className="mt-4 border-t border-slate-100 pt-4">
           <MFacts
             items={[
-              { label: 'Date', value: item.date },
-              { label: 'From', value: item.department },
+              { label: 'Published', value: item.published },
+              { label: 'Author', value: item.department },
             ]}
           />
         </div>
@@ -70,6 +101,7 @@ export function BroadcastRead({
 
       <MConfirm
         open={confirm}
+        busy={busy}
         title="Acknowledge this circular?"
         text={
           <>
@@ -79,12 +111,7 @@ export function BroadcastRead({
         }
         confirmLabel="Acknowledge"
         onClose={() => setConfirm(false)}
-        onConfirm={() => {
-          onAcknowledge(item.id)
-          setConfirm(false)
-          toast.success('Acknowledged', item.title)
-          onDone()
-        }}
+        onConfirm={() => void acknowledge()}
       />
     </MScreen>
   )

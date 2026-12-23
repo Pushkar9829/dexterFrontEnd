@@ -70,7 +70,7 @@ const COMMS_KEYS = [
   'sendStatus',
 ] as const
 
-export type CbFile = { name: string; size: number; kind: EvidenceKind | string; at: string; by: string }
+export type CbFile = { name: string; size: number; kind: EvidenceKind | string; at: string; by: string; fileId?: string }
 export type CbFieldKey = 'atmId' | 'rrn' | 'amount' | 'txnDate' | 'reason' | 'cardNumber' | 'caseRef' | 'txnTime'
 export type Extracted = Partial<Record<CbFieldKey, string>>
 export type CbEvidence = {
@@ -1142,7 +1142,7 @@ const evidenceFromApi = (e: ApiEvidence): CbEvidence => ({
   submittedBy: e.onBehalf
     ? `${e.submittedByName ?? e.submittedBy} (CRM, on behalf of the franchise${e.onBehalfReason ? ` — ${e.onBehalfReason}` : ''})`
     : `Franchise: ${e.submittedByName ?? e.submittedBy}`,
-  files: (e.files ?? []).map((f) => ({ name: f.name, size: 0, kind: f.kind, at: f.at, by: f.by })),
+  files: (e.files ?? []).map((f) => ({ name: f.name, size: 0, kind: f.kind, at: f.at, by: f.by, fileId: f.fileId })),
 })
 
 /** Backend chargeback → page record (paise → rupees, user ids → names). */

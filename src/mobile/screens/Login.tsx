@@ -60,7 +60,7 @@ type Mode = 'password' | 'otp'
 type Challenge = { id: string; purpose: OtpPurpose }
 
 const FIELD =
-  'flex h-14 items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white px-3.5 transition focus-within:border-[#1e3f95] focus-within:ring-4 focus-within:ring-[#1e3f95]/10'
+  'flex h-14 items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white px-3.5 transition focus-within:border-[#1453ca] focus-within:ring-4 focus-within:ring-[#1453ca]/10'
 
 export default function Login() {
   const [mode, setMode] = useState<Mode>('password')
@@ -189,7 +189,7 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-gradient-to-br from-[#101a33] via-[#142b6f] to-[#1e3f95]">
+    <div className="flex min-h-full flex-col bg-gradient-to-br from-[#061d52] via-[#0c3e98] to-[#1453ca]">
       {/* Brand header */}
       <header className="relative overflow-hidden px-6 pt-10 pb-12 text-white">
         <span aria-hidden className="absolute -top-16 -right-16 h-52 w-52 rounded-full bg-[#0066ff]/25 blur-2xl" />
@@ -233,7 +233,7 @@ export default function Login() {
             />
 
             <label className={FIELD}>
-              <UserRound size={20} className="shrink-0 text-[#1e3f95]" />
+              <UserRound size={20} className="shrink-0 text-[#1453ca]" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[11px] font-semibold text-slate-500">Email or mobile number</span>
                 <input
@@ -261,7 +261,7 @@ export default function Login() {
             {mode === 'password' ? (
               <>
                 <label className={FIELD}>
-                  <Lock size={20} className="shrink-0 text-[#1e3f95]" />
+                  <Lock size={20} className="shrink-0 text-[#1453ca]" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[11px] font-semibold text-slate-500">Password</span>
                     <input
@@ -288,21 +288,21 @@ export default function Login() {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="h-5 w-5 accent-[#1e3f95]"
+                      className="h-5 w-5 accent-[#1453ca]"
                     />
                     Remember me
                   </label>
                   <button
                     type="button"
                     onClick={() => setSheet('forgot')}
-                    className="min-h-10 px-1 text-[14px] font-semibold text-[#1e3f95]"
+                    className="min-h-10 px-1 text-[14px] font-semibold text-[#1453ca]"
                   >
                     Forgot password?
                   </button>
                 </div>
               </>
             ) : (
-              <p className="flex items-start gap-2 rounded-xl bg-[#eaf0fb] px-3 py-2.5 text-[13px] text-[#19347c]">
+              <p className="flex items-start gap-2 rounded-xl bg-[#e8f2fc] px-3 py-2.5 text-[13px] text-[#0c3e98]">
                 <MessageSquareText size={17} className="mt-px shrink-0" />
                 We will send a 6-digit code to the mobile number or email registered with this account.
               </p>
@@ -346,7 +346,7 @@ export default function Login() {
               <ArrowLeft size={18} /> Back
             </button>
             <div>
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#eaf0fb] text-[#1e3f95]">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e8f2fc] text-[#1453ca]">
                 <ShieldCheck size={24} />
               </span>
               <h2 className="mt-3 text-[22px] font-bold text-slate-900">
@@ -379,7 +379,7 @@ export default function Login() {
                 type="button"
                 disabled={wait > 0 || verifying}
                 onClick={resend}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-semibold text-[#1e3f95] active:bg-slate-100 disabled:text-slate-300"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-semibold text-[#1453ca] active:bg-slate-100 disabled:text-slate-300"
               >
                 <RotateCcw size={16} /> Resend code
               </button>
@@ -407,8 +407,8 @@ export default function Login() {
             onClick={() => setSheet('support')}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] text-slate-600 active:bg-slate-100"
           >
-            <Headphones size={18} className="text-[#1e3f95]" />
-            Need help? <span className="font-semibold text-[#1e3f95]">Contact support</span>
+            <Headphones size={18} className="text-[#1453ca]" />
+            Need help? <span className="font-semibold text-[#1453ca]">Contact support</span>
           </button>
         </div>
       </main>

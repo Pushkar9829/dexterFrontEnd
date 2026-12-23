@@ -108,7 +108,7 @@ export function SupportSheet({ open, onClose }: { open: boolean; onClose: () => 
     <MSheet
       open={open}
       title="Dexter support desk"
-      subtitle="Help with signing in, any time of day."
+      subtitle="Calls answered Mon – Sat, 9:00 AM – 7:00 PM."
       onClose={onClose}
       footer={
         <MButton variant="secondary" block onClick={onClose}>
@@ -123,7 +123,7 @@ export function SupportSheet({ open, onClose }: { open: boolean; onClose: () => 
           tone="emerald"
           title="Franchise helpline"
           text="1800-208-4444 (toll free)"
-          tag="24x7"
+          tag="9 AM – 7 PM"
         />
         <ContactLink
           href="https://wa.me/919876543210"

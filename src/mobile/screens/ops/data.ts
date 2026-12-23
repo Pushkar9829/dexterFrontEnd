@@ -8,6 +8,7 @@ import { useSites } from '@/data/network'
 import { useEod, crmEodSites, dispenserEodSites, type EodRecord } from '@/data/eodStore'
 import { useMobileFr } from '@/modules/operations/eod/fmt'
 import { indentConfirmStore } from '@/mobile/data/mobileFeeds'
+import { apiEnabled } from '@/lib/api'
 import { fmtDate, useMyScope } from '@/mobile/data/mobileSession'
 import { useMobileNav } from '@/mobile/nav'
 import { todayIso } from '@/lib/format'
@@ -45,13 +46,18 @@ export function useIndentRecords() {
   const cbr = cbrMaster.store.use()
   const cl = clMaster.store.use()
   const { frId, atmIds } = useMyScope()
-  const confirms = indentConfirmStore.use()
+  const local = indentConfirmStore.use()
   const records = useMemo(
     () =>
       [...cbr, ...cl]
         .filter((r) => (r.frId === frId || atmIds.has(r.atmId)) && r.status !== 'Draft' && r.status !== 'Rejected' && r.dailyIndent > 0)
         .sort((a, b) => b.date.localeCompare(a.date)),
     [cbr, cl, frId, atmIds],
+  )
+  // live: the confirmation is on the record itself, so every device and the CRM see the same
+  const confirms = useMemo<Record<string, { at: string; by: string }>>(
+    () => (apiEnabled ? Object.fromEntries(records.flatMap((r) => (r.indentConfirmation ? [[r.id, r.indentConfirmation]] : []))) : local),
+    [records, local],
   )
   return { records, confirms }
 }
@@ -71,6 +77,7 @@ export function latestBalance(siteId: string) {
   return {
     switchCash,
     physicalCash,
+    switchCounter: latest ? amountOf(latest.groups.switch) : 0,
     diff: physicalCash - switchCash,
     lastChecked: latest ? `${fmtDate(latest.date)}${latest.eodTime ? `, ${latest.eodTime}` : ''}` : '—',
   }

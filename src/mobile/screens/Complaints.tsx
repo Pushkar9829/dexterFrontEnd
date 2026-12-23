@@ -16,6 +16,7 @@ import {
   REMARK_MIN,
   checkDraft,
   contactsFor,
+  useFrContact,
   emptyDraft,
   flmRequiredFor,
   logFlmFix,
@@ -42,6 +43,7 @@ export default function Complaints() {
   // RBAC: raising = Complaints · Raise (what the server checks for a franchise user); legacy: always shown, as today
   const canRaise = useActionAccess()('ops.complaints', 'Raise', true)
 
+  const frContact = useFrContact()
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(sites[0]?.atmId ?? ''))
   const set = (p: Partial<Draft>) => setDraft((x) => ({ ...x, ...p }))
   const [remarkErr, setRemarkErr] = useState<string>()
@@ -56,7 +58,7 @@ export default function Complaints() {
   const flmRequired = flmRequiredFor(row)
   const base = atmId === draft.atmId ? draft : { ...draft, atmId }
   const d = flmRequired || !base.flmFixed ? base : { ...base, flmFixed: false }
-  const contacts = contactsFor(user, sites, d.atmId, d.problemType, row)
+  const contacts = contactsFor(user, sites, d.atmId, d.problemType, row, frContact)
 
   if (v.view === 'record') return <ComplaintRecord c={mine.find((c) => c.id === v.id)} onBack={v.close} />
   if (v.view !== 'new' || !canRaise)
@@ -73,6 +75,7 @@ export default function Complaints() {
   const step: Step = (STEPS as readonly string[]).includes(v.id ?? '') ? (v.id as Step) : 'atm'
   const idx = STEPS.indexOf(step)
   const next = () => {
+    if (step === 'details' && flmRequired && !d.flm) return toast.error('Select the FLM status')
     if (step === 'details' && d.remark.trim().length < REMARK_MIN)
       return setRemarkErr(`Write at least ${REMARK_MIN} characters so the engineer knows what to fix.`)
     setRemarkErr(undefined)
@@ -80,7 +83,7 @@ export default function Complaints() {
   }
   const leaveFlow = () => ((state as { inApp?: boolean } | null)?.inApp ? navigate(-(idx + 1)) : setParams({ view: null, id: null }))
   const submit = async () => {
-    const err = checkDraft(d, sites)
+    const err = checkDraft(d, sites, flmRequired)
     if (err) {
       setConfirm(false)
       return toast.error('Cannot submit yet', err)

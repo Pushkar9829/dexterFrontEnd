@@ -27,6 +27,10 @@ export type UploadRow = {
   sizeKb?: number
   review?: string
   reviewedBy?: string
+  reviewedAt?: string
+  sentBy?: string
+  /** Live: the stored file, so the franchise can open what it sent. */
+  fileId?: string
 }
 
 export type Bucket = 'pending' | 'approved' | 'rejected'
@@ -69,6 +73,9 @@ export function useUploadRecords() {
             sizeKb: Math.max(1, Math.round(u.file.size / 1024)),
             review: u.reviewRemark,
             reviewedBy: u.reviewedByName,
+            reviewedAt: u.reviewedAt,
+            sentBy: u.uploadedByName,
+            fileId: u.file.fileId,
           }),
         )
     else
@@ -87,6 +94,7 @@ export function useUploadRecords() {
             title: u.title,
             remarks: u.remarks,
             sizeKb: u.sizeKb,
+            sentBy: u.by,
           }),
         )
     const legalSites = new Map(legal.sites.filter((x) => x.franchiseId === frId).map((x) => [x.id, x]))
@@ -108,6 +116,8 @@ export function useUploadRecords() {
               sizeKb: u.sizeKb,
               review: u.reason,
               reviewedBy: u.reviewer,
+              sentBy: u.by,
+              fileId: u.fileId,
             }),
           ),
       )
@@ -124,6 +134,7 @@ export function useUploadRecords() {
             at: d.at,
             status: r.locked ? 'Approved' : r.status,
             source: r.id,
+            fileId: apiEnabled ? d.id : undefined, // the server's document id is its file id
           }),
         ),
       )
@@ -142,6 +153,10 @@ export function useUploadRecords() {
               at: p.uploadedAt,
               status: p.review === 'Accepted' ? 'Approved' : p.review === 'Rejected' ? 'Rejected' : 'Pending Verification',
               source: 'Site Installation',
+              review: p.rejectReason,
+              reviewedBy: p.reviewedBy,
+              reviewedAt: p.reviewedAt,
+              fileId: p.fileId,
             }),
           ),
       )
@@ -158,6 +173,7 @@ export function useUploadRecords() {
             at: x.at,
             status: r.evidenceCheck ? r.evidenceCheck.result : 'Pending Verification',
             source: r.id,
+            fileId: x.fileId,
           }),
         ),
       )
@@ -175,6 +191,7 @@ export function useUploadRecords() {
           source: w.id,
           review: w.reason,
           reviewedBy: w.verifiedBy,
+          fileId: w.fileId,
         }),
       )
     return rows.filter((r) => r.at).sort((x, y) => y.at.localeCompare(x.at))

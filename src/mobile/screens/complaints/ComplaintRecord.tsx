@@ -4,6 +4,9 @@ import { FileText, Film, Image as ImageIcon } from 'lucide-react'
 import { apiEnabled } from '@/lib/api'
 import { fetchComplaint } from '@/data/complaintsApi'
 import { sla, nowMs, type Complaint } from '@/data/complaints'
+import { useSites } from '@/data/network'
+import { useToast } from '@/ds/useToast'
+import { openFile } from '../accounts/gstApi'
 import { fmtDateTime } from '@/mobile/data/mobileSession'
 import { MBanner, MButton, MEmpty, MFacts, MList, MPill, MRow, MScreen, toneOfStatus } from '@/mobile/ui'
 import { MBlock, MTimeline } from './parts'
@@ -12,6 +15,8 @@ import { STATUS_TONE, flmOf, isPhoto, isVideo, problemOf, slaFlag, statusOf } fr
 export function ComplaintRecord({ c, onBack }: { c: Complaint | undefined; onBack: () => void }) {
   // API mode: refresh this complaint (with its history) once; the list call may not carry the full audit trail.
   const id = c?.id
+  const toast = useToast()
+  const { sites } = useSites()
   useEffect(() => {
     if (apiEnabled && id) fetchComplaint(id).catch(() => undefined)
   }, [id])
@@ -69,18 +74,22 @@ export function ComplaintRecord({ c, onBack }: { c: Complaint | undefined; onBac
         <MFacts
           items={[
             { label: 'ATM ID', value: c.atmId },
+            { label: 'Site ID', value: sites.find((x) => x.atmId === c.atmId)?.siteId },
+            { label: 'Email subject', value: c.title },
+            { label: 'Issue category', value: problemOf(c) },
             { label: 'Priority', value: c.priority },
             { label: 'FLM status', value: flmOf(c) },
             { label: 'Department', value: c.department },
-            { label: 'Raised on', value: fmtDateTime(c.receivedAt) },
-            c.closedAt ? { label: 'Resolved on', value: fmtDateTime(c.closedAt) } : { label: 'Stage', value: c.subStatus },
-            { label: 'Assigned engineer', value: c.owner },
+            { label: 'Complaint receiving date', value: fmtDateTime(c.receivedAt) },
+            { label: 'Sub-status', value: c.subStatus },
+            c.closedAt ? { label: 'Complaint closure date', value: fmtDateTime(c.closedAt) } : null,
+            { label: 'Owner', value: c.owner },
             { label: 'Last action', value: c.lastAction },
           ]}
         />
       </MBlock>
 
-      <MBlock title="Your remark">
+      <MBlock title="Issue remark">
         <p className="text-[14px] whitespace-pre-line text-slate-700">{remark || '—'}</p>
         {c.remark ? <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[13px] text-slate-600">Help desk: {c.remark}</p> : null}
         {c.outcomeRemark ? (
@@ -94,13 +103,16 @@ export function ComplaintRecord({ c, onBack }: { c: Complaint | undefined; onBac
         <h3 className="mb-2 px-0.5 text-[13px] font-bold tracking-wide text-slate-500 uppercase">Attachments</h3>
         {c.attachments.length ? (
           <MList>
-            {c.attachments.map((a) => (
+            {c.attachments.map((a, i) => (
               <MRow
                 key={a}
                 icon={isPhoto(a) ? ImageIcon : isVideo(a) ? Film : FileText}
                 tone="sky"
-                title={a}
-                subtitle={isPhoto(a) ? 'Photo' : isVideo(a) ? 'Video' : 'File'}
+                title={apiEnabled ? `File ${i + 1}` : a}
+                subtitle={apiEnabled ? 'Tap to open' : isPhoto(a) ? 'Photo' : isVideo(a) ? 'Video' : 'File'}
+                onClick={
+                  apiEnabled ? () => void openFile(a).catch((e: Error) => toast.error('Could not open the file', e.message)) : undefined
+                }
               />
             ))}
           </MList>

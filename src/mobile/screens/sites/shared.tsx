@@ -30,7 +30,7 @@ export const urgency = (r: InstallRecord) =>
 
 const STEP_CLS: Record<StageState, string> = {
   Complete: 'bg-emerald-500 text-white',
-  'In Progress': 'border-2 border-[#1e3f95] bg-white text-[#1e3f95]',
+  'In Progress': 'border-2 border-[#1453ca] bg-white text-[#1453ca]',
   Correction: 'bg-rose-500 text-white',
   'Not Started': 'bg-slate-200 text-slate-500',
 }
@@ -76,6 +76,10 @@ export function ReviewPill({ review }: { review: string }) {
   )
 }
 
+/** Admin's reason for sending a site back; the server does not send it to the franchise yet. */
+export const adminRemarkText = (r: InstallRecord) =>
+  r.adminRemarks?.trim() || 'Admin sent this site back for correction. Your CRM executive will tell you what to change.'
+
 /** Status banner of a record (v1 "Alerts"). */
 export function RecordBanner({ r }: { r: InstallRecord }) {
   if (r.locked)
@@ -89,7 +93,7 @@ export function RecordBanner({ r }: { r: InstallRecord }) {
   if (r.status === 'Rejected by Admin')
     return (
       <MBanner tone="error" title="Correction needed">
-        {r.adminRemarks}
+        {adminRemarkText(r)}
       </MBanner>
     )
   if (r.status === 'Correction Requested')
@@ -121,9 +125,15 @@ export function SubmitBox({ r }: { r: InstallRecord }) {
     } else setErr(res.error)
   }
   return (
-    <div className="space-y-3 rounded-2xl border border-[#b3c6ee] bg-white p-3.5">
+    <div className="space-y-3 rounded-2xl border border-[#bed7fa] bg-white p-3.5">
       <MField label="Remarks for CRM" hint="Optional">
-        <MTextarea value={remark} onChange={(e) => setRemark(e.target.value)} rows={2} placeholder="Anything CRM should know" />
+        <MTextarea
+          value={remark}
+          onChange={(e) => setRemark(e.target.value)}
+          rows={2}
+          maxLength={500}
+          placeholder="Anything CRM should know"
+        />
       </MField>
       {err ? <MBanner tone="error">{err}</MBanner> : null}
       <MButton block icon={Send} onClick={() => setConfirm(true)}>

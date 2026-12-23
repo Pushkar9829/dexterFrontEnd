@@ -25,7 +25,7 @@ export function FranchiseBar() {
   const cur = useMobileFr()
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgb(15_23_42/0.05)]">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#eaf0fb] text-[#1e3f95]">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e8f2fc] text-[#1453ca]">
         <Building2 size={18} />
       </span>
       <div className="min-w-0 flex-1">
@@ -89,7 +89,7 @@ export function AckBox({
             role="radio"
             aria-checked={lang === l}
             onClick={() => onLang(l)}
-            className={cx('h-9 rounded-lg text-[13px] font-semibold', lang === l ? 'bg-[#1e3f95] text-white' : 'text-slate-600')}
+            className={cx('h-9 rounded-lg text-[13px] font-semibold', lang === l ? 'bg-[#1453ca] text-white' : 'text-slate-600')}
           >
             {l === 'Hindi' ? 'हिन्दी' : 'English'}
           </button>
@@ -100,7 +100,7 @@ export function AckBox({
           type="checkbox"
           checked={checked}
           onChange={(e) => onChecked(e.target.checked)}
-          className="h-5 w-5 rounded accent-[#1e3f95]"
+          className="h-5 w-5 rounded accent-[#1453ca]"
         />
         I agree / मैं सहमत हूँ
       </label>
@@ -137,8 +137,8 @@ export function Steps({ steps, current }: { steps: string[]; current: number }) 
     <ol className="flex items-center gap-1.5" aria-label={`Step ${current + 1} of ${steps.length}: ${steps[current]}`}>
       {steps.map((s, i) => (
         <li key={s} className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={cx('h-1.5 rounded-full', i < current ? 'bg-emerald-500' : i === current ? 'bg-[#1e3f95]' : 'bg-slate-200')} />
-          <span className={cx('truncate text-[10px] font-semibold', i === current ? 'text-[#1e3f95]' : 'text-slate-400')}>{s}</span>
+          <span className={cx('h-1.5 rounded-full', i < current ? 'bg-emerald-500' : i === current ? 'bg-[#1453ca]' : 'bg-slate-200')} />
+          <span className={cx('truncate text-[10px] font-semibold', i === current ? 'text-[#1453ca]' : 'text-slate-400')}>{s}</span>
         </li>
       ))}
     </ol>

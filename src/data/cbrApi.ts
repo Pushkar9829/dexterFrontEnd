@@ -66,6 +66,7 @@ export type ApiCashRecord = {
   statusLog: { at: string; by: string; status: OpsStatus; note?: string }[]
   modifications: { at: string; by: string; byName?: string; field: string; oldValue: string; newValue: string; reason: string }[]
   rejectReason?: string
+  indentConfirmation?: { at: string; by: string; byName?: string; amountPaise: number } | null
   taskRefs?: string[]
 }
 
@@ -149,6 +150,13 @@ export function toCashRecord(a: ApiCashRecord): CashRecord {
     },
     statusLog: (a.statusLog ?? []).map((s) => ({ at: iso(s.at), by: s.by, status: s.status, note: s.note })),
     rejectReason: a.rejectReason,
+    indentConfirmation: a.indentConfirmation
+      ? {
+          at: iso(a.indentConfirmation.at),
+          by: a.indentConfirmation.byName ?? a.indentConfirmation.by,
+          amount: fromPaise(a.indentConfirmation.amountPaise),
+        }
+      : undefined,
   }
 }
 
@@ -204,6 +212,8 @@ export function cashApi(kind: CashKind, putRec: (r: CashRecord) => void) {
     submitForApproval: (id: string, remark?: string) =>
       run(post<ApiCashRecord>(`${base()}/records/${id}/submit-for-approval`, { remark: remark || undefined })),
     submit: (id: string, lang: 'Hindi' | 'English') => run(post<ApiCashRecord>(`${base()}/records/${id}/submit`, { lang, accepted: true })),
+    /** Franchise app: confirm the withdrawal indent of an own record (kept on the record, shown in its history). */
+    confirmIndent: (id: string) => run(post<ApiCashRecord>(`${base()}/records/${id}/confirm-indent`, {})),
     verify: (id: string, remark?: string) => run(post<ApiCashRecord>(`${base()}/records/${id}/verify`, { remark: remark || undefined })),
     returnForCorrection: (id: string, reason: string) =>
       run(post<ApiCashRecord>(`${base()}/records/${id}/return`, { reason: reason.trim() })),

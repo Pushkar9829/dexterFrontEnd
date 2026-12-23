@@ -183,15 +183,7 @@ export function MobileAppShell() {
   // Render current screen component
   const renderScreenContent = () => {
     if (!isAuthenticated || currentScreen === 'login') {
-      return (
-        <MobileLoginScreen
-          onLoginSuccess={handleLoginSuccess}
-          onContactSupport={() => {
-            setIsAuthenticated(true)
-            navigateTo('contact')
-          }}
-        />
-      )
+      return <MobileLoginScreen onLoginSuccess={handleLoginSuccess} />
     }
 
     switch (currentScreen) {

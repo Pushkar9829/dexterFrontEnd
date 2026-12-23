@@ -478,7 +478,15 @@ export type AccountMapping = {
   approval: 'Pending' | 'Approved' | 'Rejected'
   settlement: 'Active' | 'Pending' | 'Stopped'
 }
-export type PayoutMapping = { bank: string; accountNo: string; ifsc: string; status: 'Mapped' | 'Pending' }
+export type PayoutMapping = {
+  bank: string
+  accountNo: string
+  ifsc: string
+  status: 'Mapped' | 'Pending'
+  /** Franchise app only (GET /my/accounts): name and bank document of the approved payout account. */
+  holder?: string
+  documents?: { fileId: string; name: string }[]
+}
 /** Pending payout-mapping change (API: PUT /sites/:id/payout → 202). The current mapping stays in force until approved. */
 export type PayoutRequest = {
   bank: string
@@ -603,6 +611,10 @@ export type Site = {
   account?: AccountMapping
   accountHistory: (AccountMapping & { replacedOn: string; replacedBy: string })[]
   payout?: PayoutMapping
+  /** Franchise app only (GET /my/accounts): the site's HPY code and deposit account from approved Finance records. */
+  hpy?: { code?: string; account?: string }
+  /** Franchise app only: security deposit of the site from the server (paise); empty `required` = no amount set. */
+  sd?: { plan?: string; required?: number; received: number; refunded: number; pending?: number; waiting: number }
   payoutRequest?: PayoutRequest
   settlementRequest?: SettlementRequest
   settlementHistory?: SettlementChange[]

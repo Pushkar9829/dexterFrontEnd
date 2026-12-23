@@ -53,7 +53,14 @@ export function ComplaintList({
         <MStat label="Open" value={count('Open')} tone="amber" icon={Ticket} onClick={() => setF('Open')} />
         <MStat label="In progress" value={count('In Progress')} tone="sky" icon={Wrench} onClick={() => setF('In Progress')} />
         <MStat label="On hold" value={count('On Hold')} tone="amber" icon={Clock} onClick={() => setF('On Hold')} />
-        <MStat label="Resolved" value={count('Resolved')} tone="emerald" icon={CheckCircle2} onClick={() => setF('Resolved')} />
+        <MStat
+          label="Awaiting closure"
+          value={count('Awaiting closure')}
+          tone="emerald"
+          icon={CheckCircle2}
+          onClick={() => setF('Awaiting closure')}
+        />
+        <MStat label="Closed" value={count('Closed')} tone="slate" icon={CheckCircle2} onClick={() => setF('Closed')} />
       </div>
 
       {notice ? (
@@ -81,7 +88,8 @@ export function ComplaintList({
               { value: 'Open', label: 'Open', count: count('Open') },
               { value: 'In Progress', label: 'In progress', count: count('In Progress') },
               { value: 'On Hold', label: 'On hold', count: count('On Hold') },
-              { value: 'Resolved', label: 'Resolved', count: count('Resolved') },
+              { value: 'Awaiting closure', label: 'Awaiting closure', count: count('Awaiting closure') },
+              { value: 'Closed', label: 'Closed', count: count('Closed') },
             ]}
           />
           {shown.length ? (
@@ -92,7 +100,7 @@ export function ComplaintList({
                 return (
                   <MRow
                     key={c.id}
-                    icon={flag?.tone === 'rose' ? AlertTriangle : s === 'Resolved' ? CheckCircle2 : Ticket}
+                    icon={flag?.tone === 'rose' ? AlertTriangle : s === 'Closed' || s === 'Awaiting closure' ? CheckCircle2 : Ticket}
                     tone={flag?.tone ?? STATUS_TONE[s]}
                     title={
                       <>
@@ -107,8 +115,8 @@ export function ComplaintList({
                           <span className={flag.tone === 'rose' ? 'font-semibold text-rose-600' : 'font-semibold text-amber-700'}>
                             {flag.label}
                           </span>
-                        ) : s === 'Resolved' && c.closedAt ? (
-                          `Resolved ${fmtDateTime(c.closedAt)}`
+                        ) : s === 'Closed' && c.closedAt ? (
+                          `Closed ${fmtDateTime(c.closedAt)}`
                         ) : (
                           `Raised ${fmtDateTime(c.receivedAt)}`
                         )}

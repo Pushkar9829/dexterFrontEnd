@@ -1,14 +1,33 @@
 // My profile: who is signed in, their franchise (Franchise Master, read-only), account security / KYC status,
 // links to help and policies, and sign out. Admin preview roles can switch the franchise being previewed.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, FileText, Fingerprint, Headphones, LogOut, ShieldCheck, Ticket, BadgeCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useSecurity } from '@/data/security'
+import { apiEnabled, get } from '@/lib/api'
 import { usePvcRecords } from '@/data/legalPvc'
 import { MobileFrBar } from '@/modules/operations/eod/MobileFrBar'
 import { fmtDateTime, mobileSignOut, relTime, useMobileUser, useMyScope } from '../data/mobileSession'
 import { useMobileNav } from '../nav'
+import { fmtDay } from '@/lib/format'
 import { MButton, MCard, MConfirm, MFacts, MList, MPill, MRow, MScreen, MSection } from '../ui'
+
+/** GET /my/franchise: agreement facts of the signed-in franchise (franchise users only, not the staff preview). */
+type Agreement = { agreementNo?: string; agreementValidTill?: string; reportingManager?: string }
+function useAgreement(frId: string, enabled: boolean) {
+  const [got, setGot] = useState<{ frId: string; data: Agreement | null } | null>(null)
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    get<Agreement>('/my/franchise')
+      .then((data) => live && setGot({ frId, data }))
+      .catch(() => live && setGot({ frId, data: null }))
+    return () => {
+      live = false
+    }
+  }, [frId, enabled])
+  return enabled && got?.frId === frId ? got.data : undefined
+}
 
 function StatusPill({ ok, text }: { ok: boolean; text: string }) {
   return <MPill tone={ok ? 'emerald' : 'amber'}>{text}</MPill>
@@ -22,6 +41,7 @@ export default function Profile() {
   const security = useSecurity()
   const { records: pvcRecords } = usePvcRecords()
   const [confirmOut, setConfirmOut] = useState(false)
+  const agreement = useAgreement(frId, apiEnabled && user?.role === 'Franchisee')
   if (!user) return null
 
   const account = security.accounts.find((a) => a.id === user.accountId)
@@ -43,7 +63,7 @@ export default function Profile() {
   return (
     <MScreen>
       {/* Who */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#142b6f] to-[#0066ff] p-5 text-white shadow-md">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0c3e98] to-[#1453ca] p-5 text-white shadow-md">
         <span aria-hidden className="absolute -top-10 -right-10 h-32 w-32 rounded-full bg-white/10" />
         <div className="relative flex items-center gap-4">
           <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full border-2 border-white/70 bg-white/15 text-[22px] font-bold">
@@ -66,7 +86,7 @@ export default function Profile() {
       <MCard className="p-4">
         <MFacts
           items={[
-            { label: 'Phone', value: user.phone },
+            { label: 'Mobile', value: user.phone },
             { label: 'Email', value: user.email },
             { label: 'Primary site', value: primary?.siteId ?? '' },
             { label: 'Primary ATM', value: primary?.atmId ?? '' },
@@ -87,6 +107,24 @@ export default function Profile() {
         </div>
       </MCard>
 
+      {agreement ? (
+        <MSection title="Agreement">
+          <MCard className="p-4">
+            <MFacts
+              items={[
+                { label: 'Agreement no.', value: agreement.agreementNo },
+                { label: 'Valid till', value: agreement.agreementValidTill ? fmtDay(agreement.agreementValidTill) : '' },
+                { label: 'Reporting manager', value: agreement.reportingManager },
+              ]}
+            />
+          </MCard>
+        </MSection>
+      ) : agreement === null ? (
+        <MSection title="Agreement">
+          <MCard className="p-4 text-[13px] text-slate-500">Could not load your agreement details. Open this page again to retry.</MCard>
+        </MSection>
+      ) : null}
+
       <MSection title="Security & KYC">
         <MList>
           <MRow
@@ -95,18 +133,21 @@ export default function Profile() {
             title="Franchise KYC"
             right={<StatusPill ok={kycDone} text={franchise?.kyc ?? (kycDone ? 'Verified' : 'Pending')} />}
           />
-          <MRow
-            icon={Fingerprint}
-            tone={account?.mfaEnrolled ? 'emerald' : 'amber'}
-            title="Two-step sign-in"
-            subtitle={account?.mfaEnrolled ? account.mfaMethod : undefined}
-            right={<StatusPill ok={!!account?.mfaEnrolled} text={account?.mfaEnrolled ? 'On' : 'Not set up'} />}
-          />
+          {/* live mode: the app is not told whether two-step sign-in is on, so it does not claim either way */}
+          {!apiEnabled ? (
+            <MRow
+              icon={Fingerprint}
+              tone={account?.mfaEnrolled ? 'emerald' : 'amber'}
+              title="Two-step sign-in"
+              subtitle={account?.mfaEnrolled ? account.mfaMethod : undefined}
+              right={<StatusPill ok={!!account?.mfaEnrolled} text={account?.mfaEnrolled ? 'On' : 'Not set up'} />}
+            />
+          ) : null}
           <MRow
             icon={pvcOk ? CheckCircle2 : AlertTriangle}
             tone={pvcOk ? 'emerald' : 'amber'}
             title="Police verification (PVC)"
-            subtitle={pvc?.expiryDate ? `Valid till ${pvc.expiryDate}` : undefined}
+            subtitle={pvc?.expiryDate ? `Expiry date ${fmtDay(pvc.expiryDate)}` : undefined}
             right={<StatusPill ok={pvcOk} text={pvc ? pvc.status : pvcDone ? 'Complete' : 'Pending'} />}
           />
         </MList>

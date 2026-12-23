@@ -92,7 +92,7 @@ export default function Privacy() {
           </div>
           <a
             href="mailto:dpo@dexterindia.in"
-            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#eaf0fb] text-[14px] font-semibold text-[#19347c] active:bg-[#d6e2f7]"
+            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e8f2fc] text-[14px] font-semibold text-[#0c3e98] active:bg-[#d2e4fb]"
           >
             <Mail size={17} /> dpo@dexterindia.in
           </a>

@@ -9,6 +9,7 @@ import {
   frUser,
   ledgerOf,
   markDispenserEodAsync,
+  purposeOf,
   useEod,
   type EodRecord,
 } from '@/data/eodStore'
@@ -36,7 +37,7 @@ export function MyEods({ rows, onOpen }: { rows: EodRecord[]; onOpen: (id: strin
           key={r.id}
           icon={CalendarDays}
           tone={needsMe(r) ? 'amber' : stageTone(r.stage)}
-          title={`${r.atmId} · ${r.type === 'Cash Audit' && r.auditReason === 'Random audit' ? 'Random EOD' : r.type}`}
+          title={`${r.atmId} · ${r.type === 'Cash Audit' && r.auditReason === 'Random audit' ? 'Random EOD' : purposeOf(r)}`}
           subtitle={
             needsMe(r)
               ? `${r.id} · ${fmtDate(r.eodDate)} · Your turn: ${nextActionOf(r).replace(/^Franchise: /, '')}`
@@ -118,10 +119,16 @@ export function NcrMarks({ frId, canMark = true }: { frId: string; canMark?: boo
   )
 }
 
+/** This month and the four before it, newest first. */
+const MONTHS = Array.from({ length: 5 }, (_, i) => {
+  const [y, m] = todayIso().split('-').map(Number)
+  return new Date(Date.UTC(y!, m! - 1 - i, 1)).toISOString().slice(0, 7)
+})
+
 export function MonthlyStatus({ frId }: { frId: string }) {
   const { sites } = useSites()
   const meta = useMonthlyMeta()
-  const [month, setMonth] = useState('2026-10')
+  const [month, setMonth] = useState(MONTHS[0]!)
   const rows = useMemo(
     () =>
       crmEodSites(sites)
@@ -134,7 +141,7 @@ export function MonthlyStatus({ frId }: { frId: string }) {
     <div className="space-y-3">
       <MField label="Month">
         <MSelect value={month} onChange={(e) => setMonth(e.target.value)}>
-          {['2026-09', '2026-10', '2026-11'].map((m) => (
+          {MONTHS.map((m) => (
             <option key={m} value={m}>
               {monthLabel(m)}
             </option>

@@ -61,7 +61,7 @@ const rs = (p: number) => inr(p / 100)
 const editable = (r: Fc) => r.status === 'Draft' || r.status === 'Rejected'
 
 export default function SfForecast() {
-  const { view, id, open, close } = useView<'list' | 'new' | 'edit'>('list')
+  const { view, id, open, close } = useView<'list' | 'new' | 'edit' | 'record'>('list')
   const list = useApi(
     () => (apiEnabled ? get<{ items: Fc[] }>('/my/forecast/cash', { kind: 'SF' }) : Promise.resolve({ items: [] as Fc[] })),
     [],
@@ -77,6 +77,8 @@ export default function SfForecast() {
     const row = list.data?.items.find((r) => r.forecastId === id)
     if (row && editable(row)) return <ForecastForm row={row} onDone={done} />
   }
+  const rec = view === 'record' ? list.data?.items.find((r) => r.forecastId === id) : undefined
+  if (rec) return <ForecastRecord r={rec} />
   return (
     <ForecastList
       rows={list.data?.items ?? null}
@@ -84,6 +86,7 @@ export default function SfForecast() {
       error={list.error}
       onNew={canCreate ? () => open('new') : undefined}
       onEdit={canCreate ? (fid) => open('edit', fid) : undefined}
+      onView={(fid) => open('record', fid)}
     />
   )
 }
@@ -94,12 +97,14 @@ function ForecastList({
   error,
   onNew,
   onEdit,
+  onView,
 }: {
   rows: Fc[] | null
   loading: boolean
   error: string | null
   onNew?: () => void
   onEdit?: (id: string) => void
+  onView: (id: string) => void
 }) {
   const { sites } = useMyScope()
   const sf = sites.filter((s) => s.siteType === 'SF')
@@ -111,7 +116,7 @@ function ForecastList({
     <MScreen>
       <FranchiseBar />
       <MHero
-        tone="emerald"
+        tone="brand"
         icon={TrendingUp}
         eyebrow="Self Funding"
         title="ALF Forecast"
@@ -168,7 +173,7 @@ function ForecastList({
                     title={`${r.atmId} · ${fmtDate(r.date)}`}
                     subtitle={`${r.forecastId} · required ${rs(r.requiredIndentPaise)} · balance ${rs(r.morningBalancePaise)}${r.status === 'Rejected' ? ' · tap to correct' : ''}`}
                     right={<MPill tone={TONE[r.status]}>{r.status}</MPill>}
-                    onClick={editable(r) && onEdit ? () => onEdit(r.forecastId) : undefined}
+                    onClick={() => (editable(r) && onEdit ? onEdit : onView)(r.forecastId)}
                   />
                 ))}
               </MList>
@@ -178,6 +183,32 @@ function ForecastList({
           </MSection>
         </>
       )}
+    </MScreen>
+  )
+}
+
+/** A sent forecast, read-only (same figures as the CRM list). */
+function ForecastRecord({ r }: { r: Fc }) {
+  return (
+    <MScreen>
+      <MCard className="p-3.5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="text-[16px] font-bold text-slate-900">{r.forecastId}</span>
+          <MPill tone={TONE[r.status]}>{r.status}</MPill>
+        </div>
+        <MFacts
+          items={[
+            { label: 'ATM', value: r.atmId },
+            { label: 'Date', value: fmtDate(r.date) },
+            { label: 'CRA feasibility', value: r.craFeasibility },
+            { label: 'Morning balance', value: rs(r.morningBalancePaise) },
+            { label: 'Cash dispensed', value: rs(r.dispensedPaise) },
+            { label: 'Today’s indent', value: rs(r.todaysIndentPaise) },
+            { label: 'Required revised indent', value: rs(r.requiredIndentPaise) },
+            { label: 'Reason for revised indent', value: r.reason },
+          ]}
+        />
+      </MCard>
     </MScreen>
   )
 }
@@ -360,7 +391,7 @@ function ForecastForm({ row, onDone }: { row?: Fc; onDone: () => void }) {
         </MCard>
       ) : null}
       <MField
-        label="Reason"
+        label="Reason for revised indent"
         required={reasonNeeded}
         hint={reasonNeeded ? undefined : 'Needed when the revised indent differs from today’s indent.'}
         error={err('reason')}

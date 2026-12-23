@@ -40,7 +40,7 @@ export function Accordion({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold tracking-wide text-[#1e3f95] uppercase">{tag}</span>
+            <span className="text-[11px] font-bold tracking-wide text-[#1453ca] uppercase">{tag}</span>
             {badge ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{badge}</span> : null}
           </span>
           <span className="mt-1 block text-[15px] leading-snug font-semibold text-slate-900">{title}</span>

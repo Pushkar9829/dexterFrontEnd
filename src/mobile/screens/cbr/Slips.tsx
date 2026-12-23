@@ -1,17 +1,20 @@
-// Counter 01 / Counter 02 slip pickers (camera or file) with preview, and the remark with voice typing.
+// Counter 01 / Counter 02 slip pickers (camera or file) with preview, and the remarks with voice typing.
 import { useRef, useState } from 'react'
 import { Camera, Eye, FileText, Upload, X } from 'lucide-react'
 import { MButton, MCard, MField, MPill, MSheet, MTextarea } from '@/mobile/ui'
-import { slipFrom, type SlipFile } from './form'
+import { useToast } from '@/ds/useToast'
+import { MAX_SLIP_BYTES, slipFrom, type SlipFile } from './form'
 
 function SlipPicker({ n, slip, onSlip }: { n: 1 | 2; slip: SlipFile | null; onSlip: (s: SlipFile | null) => void }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState(false)
+  const toast = useToast()
   // Picker cancelled → no file → keep what we had (v1 invented a placeholder slip here).
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
-    if (f) onSlip(slipFrom(f))
+    if (f && f.size > MAX_SLIP_BYTES) toast.error('File is too large', `${f.name} is over the 5 MB limit.`)
+    else if (f) onSlip(slipFrom(f))
     e.target.value = ''
   }
   const label = `Counter 0${n} slip`
@@ -39,7 +42,7 @@ function SlipPicker({ n, slip, onSlip }: { n: 1 | 2; slip: SlipFile | null; onSl
             type="button"
             aria-label={`View ${label}`}
             onClick={() => setPreview(true)}
-            className="grid h-10 w-10 place-items-center rounded-lg text-[#1e3f95] active:bg-white"
+            className="grid h-10 w-10 place-items-center rounded-lg text-[#1453ca] active:bg-white"
           >
             <Eye size={18} />
           </button>
@@ -70,7 +73,7 @@ function SlipPicker({ n, slip, onSlip }: { n: 1 | 2; slip: SlipFile | null; onSl
             href={slip.previewUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex h-12 items-center justify-center rounded-xl bg-[#eaf0fb] text-[14px] font-semibold text-[#19347c]"
+            className="flex h-12 items-center justify-center rounded-xl bg-[#e8f2fc] text-[14px] font-semibold text-[#0c3e98]"
           >
             Open the PDF
           </a>
@@ -104,7 +107,7 @@ export function Slips({
 /** Remark (max 500); voice typing (Google mic, English / Hindi) is built into MTextarea. */
 export function Remark({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <MField label="Remark" hint={`${value.length} / 500`}>
+    <MField label="Remarks" hint={`${value.length} / 500`}>
       <MTextarea
         value={value}
         maxLength={500}

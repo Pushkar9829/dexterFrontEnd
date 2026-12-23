@@ -1,10 +1,17 @@
 // One engineer / escalation contact with Call and WhatsApp buttons (same tel: / wa.me links as v1).
-import { Cpu, MessageSquare, Phone, Wifi, Zap } from 'lucide-react'
+import { Cpu, Mail, MessageSquare, Phone, UserRound, Wifi, Zap } from 'lucide-react'
 import { MCard, MPill, TONE, cx } from '@/mobile/ui'
 
-export type EngineerItem = { category: 'ATM' | 'Network' | 'UPS'; title: string; subRole: string; name: string; mobile: string }
+export type EngineerItem = {
+  category: 'ATM' | 'Network' | 'UPS' | 'Manager'
+  title: string
+  subRole: string
+  name: string
+  mobile: string
+  email?: string
+}
 
-const ICON = { ATM: Cpu, Network: Wifi, UPS: Zap }
+const ICON = { ATM: Cpu, Network: Wifi, UPS: Zap, Manager: UserRound }
 const LINK = 'inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition active:scale-[0.98]'
 
 export function EngineerCard({ eng, level }: { eng: EngineerItem; level: number }) {
@@ -26,12 +33,20 @@ export function EngineerCard({ eng, level }: { eng: EngineerItem; level: number 
         <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
           <p className="text-[15px] font-semibold text-slate-900">{eng.name || '—'}</p>
           <p className="text-[13px] text-slate-600 tabular-nums">{eng.mobile || 'No number yet'}</p>
+          {eng.email ? (
+            <a
+              href={`mailto:${eng.email}`}
+              className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold break-all text-[#1453ca]"
+            >
+              <Mail size={14} className="shrink-0" /> {eng.email}
+            </a>
+          ) : null}
         </div>
       ) : null}
 
       {eng.mobile ? (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href={`tel:${eng.mobile.replace(/[^0-9+]/g, '')}`} className={cx(LINK, 'bg-[#1e3f95] text-white shadow-sm')}>
+          <a href={`tel:${eng.mobile.replace(/[^0-9+]/g, '')}`} className={cx(LINK, 'bg-[#1453ca] text-white shadow-sm')}>
             <Phone size={17} /> Call
           </a>
           <a

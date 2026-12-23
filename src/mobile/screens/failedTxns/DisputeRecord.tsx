@@ -41,12 +41,11 @@ export function DisputeRecord({ r }: { r: FailedTxnDisputeRecord }) {
       <MBlock title="Transaction">
         <MFacts
           items={[
-            { label: 'Date', value: `${fmtDate(r.txnDate)}${r.txnTime ? ` ${r.txnTime}` : ''}` },
-            { label: 'RRN', value: r.rrn },
-            { label: 'Txn ID', value: r.txnId },
+            { label: 'TXN Date & Time', value: `${fmtDate(r.txnDate)}${r.txnTime ? ` ${r.txnTime}` : ''}` },
+            { label: 'TXN ID', value: r.txnId },
             { label: 'UTR', value: r.utr },
             { label: 'Site ID', value: r.siteId },
-            { label: 'Funding', value: r.fundingModel },
+            { label: 'Funding Type', value: r.fundingModel },
             { label: 'Machine Type', value: r.machineType },
             { label: 'TXN Type', value: r.txnType },
           ]}
@@ -57,21 +56,25 @@ export function DisputeRecord({ r }: { r: FailedTxnDisputeRecord }) {
           items={[
             { label: 'Name', value: r.customerName },
             { label: 'Mobile', value: r.customerMobile },
-            { label: 'Bank', value: r.bankName },
-            { label: 'Branch Name', value: r.branch },
             { label: 'Account No', value: r.accountNo },
-            { label: 'Card Last 4 Digits', value: r.cardDetails },
-            { label: 'Slip', value: r.txnSlipName ?? 'None' },
+            { label: 'Bank Name', value: r.bankName },
+            { label: 'IFSC Code', value: r.ifscCode },
+            { label: 'Card Details', value: r.cardDetails },
+            { label: 'Branch', value: r.branch },
+            { label: 'RRN', value: r.rrn },
+            { label: 'Amount (₹)', value: rupees(r.amount) },
+            { label: 'TXN Slip', value: r.txnSlipName ?? 'None' },
           ]}
         />
-        {r.remarks ? <p className="mt-3 text-[13px] whitespace-pre-line text-slate-700">{r.remarks}</p> : null}
+        <p className="mt-3 text-[11px] font-medium text-slate-500">Remarks</p>
+        <p className="mt-0.5 text-[13px] whitespace-pre-line text-slate-700">{r.remarks || '—'}</p>
       </MBlock>
 
       <MBlock title="Communication & Remark">
         <MFacts
           items={[
-            { label: 'Complaint Number', value: r.id },
-            { label: 'Complaint Status', value: r.status },
+            { label: 'Ticket Number', value: r.id },
+            { label: 'Status', value: r.status },
           ]}
         />
       </MBlock>

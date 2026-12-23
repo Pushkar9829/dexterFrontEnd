@@ -2,13 +2,14 @@
 // Ones waiting for your acknowledgement come first; open one to read it in full and acknowledge it.
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Clock, Megaphone, Pin } from 'lucide-react'
-import { broadcastCategory, useFranchiseBroadcasts, type BroadcastCategory } from '../data/mobileFeeds'
+import { useFranchiseBroadcasts } from '../data/mobileFeeds'
+import { fmtDateTime } from '../data/mobileSession'
 import { useView } from '../nav'
 import { MEmpty, MList, MPill, MScreen, MSegment, MStat, TONE, cx } from '../ui'
 import { BroadcastRead } from './broadcasts/BroadcastRead'
 import type { CircularItem } from './broadcasts/types'
 
-const CATS: ('All' | BroadcastCategory)[] = ['All', 'Policies', 'Circulars', 'Holidays', 'Compliance', 'Greetings']
+const fileSize = (kb: number) => (kb < 1024 ? `${Math.ceil(kb)} KB` : `${(kb / 1024).toFixed(1)} MB`)
 
 function Row({ b, onOpen }: { b: CircularItem; onOpen: () => void }) {
   const waiting = b.ackRequired && !b.acknowledged
@@ -22,7 +23,7 @@ function Row({ b, onOpen }: { b: CircularItem; onOpen: () => void }) {
         {b.subtitle ? <span className="mt-0.5 block truncate text-[13px] text-slate-500">{b.subtitle}</span> : null}
         <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-slate-400">
           <span className="font-semibold text-violet-700">{b.categoryLabel}</span>
-          <span>{b.date}</span>
+          <span>{b.published}</span>
           <span className="truncate">· {b.department}</span>
         </span>
       </span>
@@ -42,38 +43,42 @@ function Row({ b, onOpen }: { b: CircularItem; onOpen: () => void }) {
 }
 
 export default function Broadcasts() {
-  const { list, acks, acknowledge } = useFranchiseBroadcasts()
+  const { list, acks, meta, acknowledge, markRead } = useFranchiseBroadcasts()
   const { view, id, open, close } = useView<'list' | 'read'>('list')
-  const [cat, setCat] = useState<'All' | BroadcastCategory>('All')
+  const [cat, setCat] = useState('All')
 
   const items = useMemo<CircularItem[]>(
     () =>
-      list.map((b) => ({
-        id: b.id,
-        title: b.title,
-        subtitle: b.subject,
-        message: b.message,
-        attachment: b.attachment,
-        category: broadcastCategory(b),
-        categoryLabel: b.type,
-        priority: b.priority,
-        date: b.date,
-        department: b.createdBy,
-        pinned: b.priority === 'Critical' || b.priority === 'Urgent',
-        ackRequired: b.ackRequired,
-        acknowledged: !!acks[b.id],
-        ackAt: acks[b.id],
-      })),
-    [list, acks],
+      list.map((b) => {
+        const m = meta[b.id]
+        return {
+          id: b.id,
+          title: b.title,
+          subtitle: b.subject,
+          message: b.message,
+          attachment: b.attachment && { ...b.attachment, ...(m?.sizeKb ? { size: fileSize(m.sizeKb) } : {}), fileId: m?.fileId },
+          categoryLabel: b.type,
+          priority: b.priority,
+          published: m?.publishedAt ? fmtDateTime(m.publishedAt) : b.date,
+          department: b.createdBy,
+          pinned: b.priority === 'Critical' || b.priority === 'Urgent',
+          ackRequired: b.ackRequired,
+          acknowledged: !!acks[b.id],
+          ackAt: acks[b.id],
+        }
+      }),
+    [list, acks, meta],
   )
 
   const current = view === 'read' ? items.find((b) => b.id === id) : undefined
-  if (current) return <BroadcastRead item={current} onAcknowledge={acknowledge} onDone={close} />
+  if (current) return <BroadcastRead item={current} onRead={markRead} onAcknowledge={acknowledge} onDone={close} />
 
+  // one filter per type that is on the board, named as Head Office named it
+  const types = ['All', ...new Set(items.map((b) => b.categoryLabel))]
   const waiting = items.filter((b) => b.ackRequired && !b.acknowledged).length
   const done = items.filter((b) => b.acknowledged).length
   const shown = items
-    .filter((b) => cat === 'All' || b.category === cat)
+    .filter((b) => cat === 'All' || b.categoryLabel === cat)
     .map((b, i) => ({ b, i }))
     // Waiting for your OK first, then pinned (Critical / Urgent), then the board order.
     .sort(
@@ -95,7 +100,11 @@ export default function Broadcasts() {
       <MSegment
         value={cat}
         onChange={setCat}
-        options={CATS.map((c) => ({ value: c, label: c, count: c === 'All' ? undefined : items.filter((b) => b.category === c).length }))}
+        options={types.map((c) => ({
+          value: c,
+          label: c,
+          count: c === 'All' ? undefined : items.filter((b) => b.categoryLabel === c).length,
+        }))}
       />
 
       {shown.length ? (
@@ -107,7 +116,7 @@ export default function Broadcasts() {
       ) : (
         <MEmpty
           icon={Megaphone}
-          title={cat === 'All' ? 'No circulars yet' : `No ${cat.toLowerCase()} right now`}
+          title={cat === 'All' ? 'No circulars yet' : `No “${cat}” right now`}
           text="New circulars from Head Office will appear here."
         />
       )}

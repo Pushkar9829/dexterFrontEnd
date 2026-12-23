@@ -53,6 +53,7 @@ export function AtmStep({ d, set, sites, contacts, onPicked }: StepProps & { sit
         <MBlock title="Filled in for you">
           <MFacts
             items={[
+              { label: 'Site ID', value: sites.find((s) => s.atmId === d.atmId)?.siteId },
               { label: 'FR name', value: contacts.frName },
               { label: 'FR mobile', value: contacts.frMobile },
               { label: 'FR email', value: contacts.frEmail },
@@ -89,7 +90,7 @@ export function ProblemStep({
   return (
     <>
       <p className="text-[15px] font-semibold text-slate-800">
-        Category / Type <span className="text-rose-600">*</span>
+        Issue category <span className="text-rose-600">*</span>
       </p>
       <MSearch value={q} onChange={setQ} placeholder="Search, e.g. jam, network, UPS" />
       <p className="-mt-2 px-0.5 text-[12px] text-slate-500">
@@ -110,7 +111,7 @@ export function ProblemStep({
                     onClick={() => (set({ problemType: v }), onPicked())}
                     className={cx(
                       'flex min-h-[56px] w-full items-center justify-between gap-2 px-3.5 text-left text-[14px] active:bg-slate-50',
-                      on ? 'font-bold text-[#1e3f95]' : 'font-semibold text-slate-800',
+                      on ? 'font-bold text-[#1453ca]' : 'font-semibold text-slate-800',
                     )}
                   >
                     {s}
@@ -146,7 +147,7 @@ function GeoLine({ geo, busy, error, onRetry }: { geo: GeoFix | null; busy: bool
         {busy ? 'Getting your GPS location…' : (error ?? 'No GPS location yet.')}
       </span>
       {!busy ? (
-        <button type="button" onClick={onRetry} className="min-h-9 shrink-0 rounded-lg bg-[#eaf0fb] px-3 font-semibold text-[#1e3f95]">
+        <button type="button" onClick={onRetry} className="min-h-9 shrink-0 rounded-lg bg-[#e8f2fc] px-3 font-semibold text-[#1453ca]">
           Get location
         </button>
       ) : null}
@@ -204,8 +205,8 @@ export function DetailsStep({
         </p>
       </div>
       {flmRequired ? (
-        <MField label="FLM (First Line Maintenance)" required hint="Did you try the basic checks with the engineer on the phone?">
-          <MSegment<'Done' | 'Not Done'>
+        <MField label="FLM status" required hint="First Line Maintenance: did you try the basic checks with the engineer on the phone?">
+          <MSegment<'' | 'Done' | 'Not Done'>
             value={d.flm}
             onChange={(v) => set({ flm: v, ...(v === 'Not Done' ? { flmFixed: false } : {}) })}
             options={[
@@ -233,7 +234,7 @@ export function DetailsStep({
         </MBanner>
       ) : null}
       <MField
-        label="Remark"
+        label="Issue remark"
         required
         htmlFor="c-remark"
         error={error}
@@ -310,8 +311,9 @@ export function ReviewStep({
         <MFacts
           items={[
             { label: 'ATM ID', value: d.atmId },
+            { label: 'Site ID', value: siteId },
             { label: 'Site location', value: contacts.location },
-            { label: 'Category / Type', value: d.problemType },
+            { label: 'Issue category', value: d.problemType },
             {
               label: 'FLM status',
               value: !flmRequired ? 'Not required' : d.flm === 'Done' ? (d.flmFixed ? 'Done · fixed' : 'Done · not fixed') : 'Not done',
@@ -321,7 +323,7 @@ export function ReviewStep({
             { label: 'Video', value: d.video ? `${d.video.name}${d.videoGeo ? ` · GPS ${geoText(d.videoGeo)}` : ' · no GPS'}` : 'None' },
           ]}
         />
-        <p className="mt-3 text-[11px] font-medium text-slate-500">Remark</p>
+        <p className="mt-3 text-[11px] font-medium text-slate-500">Issue remark</p>
         <p className="mt-0.5 text-[14px] whitespace-pre-line text-slate-800">{d.remark.trim()}</p>
       </MBlock>
       <MBlock title="Contacts">

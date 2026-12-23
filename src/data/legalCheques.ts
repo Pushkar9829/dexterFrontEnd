@@ -15,6 +15,8 @@ export interface ChequeEntry {
   accountNumber: string
   chequeNumber: string
   allottedTo: ChequeAllottedTo
+  /** What the franchise gave the cheque for (sent from the franchise app). */
+  purpose?: string
 }
 
 export interface ChequeDocument {
@@ -37,10 +39,16 @@ export interface ChequeRecord {
   frBankName: string
   frPod: string
   frPodDate: string
+  /** Postal service of the collection POD, and its receipt photo */
+  courierName?: string
+  courierReceipt?: ChequeDocument
   hitachiChequeNumber: string
   dexterChequeNumber: string
   podToBank: string
   bankPodDate: string
+  /** Postal service of the dispatch POD, and who it was sent to */
+  dispatchCourier?: string
+  dispatchedTo?: string
   acknowledgement: ChequeAcknowledgementStatus
   dispatchedBy: string
   receivedBy: string
@@ -379,10 +387,14 @@ const chequeFromApi = (c: ApiCheque): ChequeRecord => ({
   frBankName: c.frBankName ?? '',
   frPod: c.frPod ?? '',
   frPodDate: isoToSlash(c.frPodDate),
+  courierName: c.courierName,
+  courierReceipt: c.courierReceipt,
   hitachiChequeNumber: c.hitachiChequeNumber ?? '',
   dexterChequeNumber: c.dexterChequeNumber ?? '',
   podToBank: c.podToBank ?? '',
   bankPodDate: isoToSlash(c.bankPodDate),
+  dispatchCourier: c.dispatchCourier,
+  dispatchedTo: c.dispatchedTo,
   acknowledgement: c.acknowledgement ?? 'Pending',
   dispatchedBy: c.dispatchedBy ?? '',
   receivedBy: c.receivedBy ?? '',

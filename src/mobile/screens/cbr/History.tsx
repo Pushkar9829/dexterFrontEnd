@@ -1,9 +1,13 @@
 // CBR / Cash Loading history of the franchise ("View own"): what's due today first, then the records with status.
-import { useMemo, useState } from 'react'
-import { Calculator, FileSpreadsheet, Plus, SearchX } from 'lucide-react'
-import { KIND_META, type CashRecord } from '@/data/cbr'
+import { useEffect, useMemo, useState } from 'react'
+import { Calculator, Pencil, FileSpreadsheet, Plus, SearchX } from 'lucide-react'
+import { KIND_META, clBalance, type CashRecord } from '@/data/cbr'
+import { apiEnabled } from '@/lib/api'
+import { useToast } from '@/ds/useToast'
+import { BOX_TYPES, fetchCashExtras, particularsOf, rowTotalOrNull, timeLabelOf, type CashExtras } from '@/modules/operations/cash/extras'
 import { fmtDate, fmtDateTime } from '@/mobile/data/mobileSession'
 import {
+  MActionBar,
   MBanner,
   MButton,
   MCard,
@@ -21,7 +25,8 @@ import {
   inr,
   toneOfStatus,
 } from '@/mobile/ui'
-import { FranchiseBar } from '../ops/parts'
+import { FranchiseBar, SumRow } from '../ops/parts'
+import { openFile } from '../accounts/gstApi'
 import { cashStatus, useMyCashRecords, useTodayDue } from '../ops/data'
 
 type F = 'all' | 'open' | 'returned' | 'done'
@@ -122,9 +127,20 @@ export function CbrHistory({ onNew, onOpen }: { onNew?: () => void; onOpen: (id:
   )
 }
 
-export function CbrRecord({ id }: { id: string | null }) {
+export function CbrRecord({ id, onEdit }: { id: string | null; onEdit?: () => void }) {
   const rows = useMyCashRecords()
+  const toast = useToast()
   const r = rows.find((x) => x.id === id)
+  // CBR Time, CRA, the account box and the note counts are stored next to the record (the CRM form's extras)
+  const [x, setX] = useState<CashExtras>()
+  const kind = r?.kind
+  useEffect(() => {
+    let live = true
+    if (kind && id) void fetchCashExtras(kind, id).then((v) => live && setX(v))
+    return () => {
+      live = false
+    }
+  }, [kind, id])
   if (!r)
     return (
       <MScreen>
@@ -132,6 +148,8 @@ export function CbrRecord({ id }: { id: string | null }) {
       </MScreen>
     )
   const st = cashStatus(r)
+  const money = (n?: number | null) => (n == null ? undefined : inr(n))
+  const filled = particularsOf(r.kind).filter((p) => rowTotalOrNull(x?.cashDetails, p.key) != null)
   return (
     <MScreen>
       <MCard className="p-4">
@@ -159,25 +177,67 @@ export function CbrRecord({ id }: { id: string | null }) {
       <MCard className="p-4">
         <MFacts
           items={[
-            { label: 'ATM', value: r.atmId },
-            { label: 'Date', value: fmtDate(r.date) },
-            { label: 'Location', value: r.atmLocation },
-            { label: 'Bank', value: r.bank },
-            { label: 'Daily indent', value: inr(r.dailyIndent) },
-            { label: 'Cash withdrawal', value: inr(r.cashWithdrawal) },
-            r.kind === 'Cash Loading' && { label: 'Opening balance', value: inr(r.openingBalance) },
+            { label: r.kind === 'CBR' ? 'CBR date' : 'Loading date', value: fmtDate(r.date) },
+            { label: timeLabelOf(r.kind), value: x?.eodTime },
             { label: 'Form', value: r.formName },
-            { label: 'Funding', value: r.fundingModel },
-            { label: 'Channel', value: r.channel },
+            { label: 'CRA / MF Name', value: x?.craName },
+            { label: 'Site ID', value: r.siteId },
+            { label: 'ATM ID', value: r.atmId },
+            { label: 'ATM location', value: r.atmLocation },
+            { label: 'Bank', value: r.bank },
+            { label: 'WLA account', value: r.wlaAccount },
+            { label: 'Settlement', value: r.settlementExercise },
+            { label: 'Last Day TXN Count', value: x?.lastDayTxnCount },
+            { label: 'Last Day TXN Amount (₹)', value: money(x?.lastDayTxnAmount) },
+            { label: 'Funding model', value: r.fundingModel },
+            { label: 'Last date', value: r.lastDate ? fmtDate(r.lastDate) : undefined },
+            { label: 'Entry channel', value: r.channel },
           ]}
         />
-        {r.remarks ? <p className="mt-3 border-t border-slate-100 pt-3 text-[13px] text-slate-700">{r.remarks}</p> : null}
       </MCard>
+      <MCard className="p-4">
+        <MFacts
+          items={[
+            { label: 'Based on', value: BOX_TYPES.find((b) => b.value === x?.boxType)?.label },
+            { label: 'Daily indent', value: inr(r.dailyIndent) },
+            { label: 'Cash withdrawal', value: inr(r.cashWithdrawal) },
+            { label: 'Withdrawal Indent', value: x?.withdrawalIndent },
+            x?.boxType === 'WLA Account' && { label: 'Opening Balance (₹)', value: money(x.boxOpeningBalance) },
+            x?.boxType === 'WLA Account' && { label: 'Given Settlement (₹)', value: money(x.givenSettlement) },
+            x?.boxType === 'WLA Account' && { label: 'Closing Balance (₹)', value: money(x.closingBalance) },
+            r.kind === 'Cash Loading' && { label: 'Opening balance', value: inr(r.openingBalance) },
+            r.kind === 'Cash Loading' && { label: 'Balance (provisional)', value: inr(clBalance(r)) },
+          ]}
+        />
+        {r.remarks ? (
+          <p className="mt-3 border-t border-slate-100 pt-3 text-[13px] text-slate-700">
+            <span className="block text-[11px] font-medium text-slate-500">Remarks</span>
+            {r.remarks}
+          </p>
+        ) : null}
+      </MCard>
+      {filled.length ? (
+        <MSection title="Cash & Transaction Details">
+          <MCard className="px-3.5 py-1">
+            {filled.map((p) => (
+              <SumRow key={p.key} label={p.label} value={money(rowTotalOrNull(x?.cashDetails, p.key))} />
+            ))}
+          </MCard>
+        </MSection>
+      ) : null}
       {r.documents.length ? (
         <MSection title="Documents">
           <MList>
             {r.documents.map((d) => (
-              <MRow key={d.id} tone="sky" title={d.name} subtitle={`${Math.max(1, Math.round(d.size / 1024))} KB · ${fmtDateTime(d.at)}`} />
+              <MRow
+                key={d.id}
+                tone="sky"
+                title={d.name}
+                subtitle={`${Math.max(1, Math.round(d.size / 1024))} KB · ${fmtDateTime(d.at)}`}
+                onClick={
+                  apiEnabled ? () => void openFile(d.id).catch((e: Error) => toast.error('Could not open the file', e.message)) : undefined
+                }
+              />
             ))}
           </MList>
         </MSection>
@@ -187,7 +247,7 @@ export function CbrRecord({ id }: { id: string | null }) {
           <ol className="space-y-3">
             {[...r.statusLog].reverse().map((s, i) => (
               <li key={i} className="flex gap-3">
-                <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${i === 0 ? 'bg-[#1e3f95]' : 'bg-slate-300'}`} />
+                <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${i === 0 ? 'bg-[#1453ca]' : 'bg-slate-300'}`} />
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold text-slate-900">{s.status}</p>
                   <p className="text-[12px] text-slate-500">
@@ -200,6 +260,13 @@ export function CbrRecord({ id }: { id: string | null }) {
           </ol>
         </MCard>
       </MSection>
+      {onEdit && (r.status === 'Returned for Correction' || r.status === 'Draft') ? (
+        <MActionBar>
+          <MButton block icon={Pencil} onClick={onEdit}>
+            {r.status === 'Draft' ? 'Edit and submit' : 'Correct and resubmit'}
+          </MButton>
+        </MActionBar>
+      ) : null}
     </MScreen>
   )
 }

@@ -105,6 +105,8 @@ export type LegalDoc = {
   uploads: SignedUpload[]
   /** Hard-copy movement recorded by the CRM / Legal team (Speed Post / courier docket), API mode only. */
   couriers?: { direction: string; courier: string; awb: string; dispatchedAt?: string; status: string; deliveredAt?: string }[]
+  approvedAt?: string
+  esign?: { status: string; requestedAt?: string; signedAt?: string }
 }
 
 export type LegalState = { sites: LegalSite[]; docs: LegalDoc[]; audit: AuditEvent[] }
@@ -1034,6 +1036,8 @@ export type ApiLegalDoc = {
   versions?: ApiDocVersion[]
   uploads?: ApiUpload[]
   couriers?: { direction: string; courier: string; awb: string; dispatchedAt?: string; status: string; deliveredAt?: string }[]
+  approvedAt?: string
+  esign?: { status: string; requestedAt?: string; signedAt?: string }
   createdAt?: string
   events?: ApiLegalEvent[]
 }
@@ -1106,6 +1110,8 @@ export function docFromApi(d: ApiLegalDoc): LegalDoc {
       reviewedAt: u.reviewedAt,
     })),
     couriers: d.couriers,
+    approvedAt: d.approvedAt,
+    esign: d.esign?.status ? d.esign : undefined,
   }
 }
 

@@ -10,8 +10,9 @@ import { nativeApp } from './data/nativeApp'
 import { syncMySites } from './syncSites'
 import { MobileNavProvider, SCREENS, TABS, useMobileNav, useScreenAccess, type TabId } from './nav'
 import { clearAccessMe, loadAccessMe } from '@/lib/access'
-import { MButton, MSkeleton, cx } from './ui'
+import { FRAME_ID, MButton, MSkeleton, cx } from './ui'
 import { ScreenBoundary } from './ScreenBoundary'
+import { Splash } from './Splash'
 import { ChargebackAlert } from './ChargebackAlert'
 
 const Login = lazy(() => import('./screens/Login'))
@@ -20,13 +21,19 @@ const Login = lazy(() => import('./screens/Login'))
 function Frame({ children }: { children: React.ReactNode }) {
   if (nativeApp)
     return (
-      <div className="relative flex h-[100dvh] flex-col bg-[#f3f6fb] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <div
+        id={FRAME_ID}
+        className="relative flex h-[100dvh] flex-col bg-[#f2f7fe] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      >
         {children}
       </div>
     )
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-[#101a33] via-[#142b6f] to-[#1e3f95] sm:p-6">
-      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#f3f6fb] sm:h-[860px] sm:max-h-[calc(100dvh-48px)] sm:w-[400px] sm:rounded-[44px] sm:border-[10px] sm:border-[#0b1020] sm:shadow-[0_30px_80px_rgba(0,0,0,0.55)]">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-[#061d52] via-[#0c3e98] to-[#1453ca] sm:p-6">
+      <div
+        id={FRAME_ID}
+        className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#f2f7fe] sm:h-[860px] sm:max-h-[calc(100dvh-48px)] sm:w-[400px] sm:rounded-[44px] sm:border-[10px] sm:border-[#0b1020] sm:shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
+      >
         {children}
       </div>
     </div>
@@ -42,7 +49,7 @@ function Avatar({ name }: { name: string }) {
       .map((w) => w[0]?.toUpperCase())
       .join('') || '?'
   return (
-    <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-[#1e3f95] to-[#0066ff] text-[13px] font-bold text-white shadow-sm">
+    <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-[#1453ca] to-[#0066ff] text-[13px] font-bold text-white shadow-sm">
       {initials}
     </span>
   )
@@ -130,12 +137,12 @@ function BottomTabs() {
             <span
               className={cx(
                 'grid h-8 w-14 place-items-center rounded-full transition',
-                on ? 'bg-[#eaf0fb] text-[#1e3f95]' : 'text-slate-500',
+                on ? 'bg-[#e8f2fc] text-[#1453ca]' : 'text-slate-500',
               )}
             >
               <m.icon size={21} strokeWidth={on ? 2.4 : 1.9} />
             </span>
-            <span className={cx('text-[11px]', on ? 'font-bold text-[#1e3f95]' : 'font-medium text-slate-500')}>{m.short ?? m.title}</span>
+            <span className={cx('text-[11px]', on ? 'font-bold text-[#1453ca]' : 'font-medium text-slate-500')}>{m.short ?? m.title}</span>
           </button>
         )
       })}
@@ -174,7 +181,7 @@ function UrgentCircular() {
         </h2>
         <p className="mt-2 max-h-48 overflow-y-auto text-[14px] leading-relaxed whitespace-pre-line text-slate-600">{urgent.message}</p>
         <label className="mt-4 flex min-h-11 items-center gap-3 rounded-xl bg-slate-50 px-3 text-[14px] font-semibold text-slate-800">
-          <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="h-5 w-5 rounded accent-[#1e3f95]" />I
+          <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="h-5 w-5 rounded accent-[#1453ca]" />I
           have read and understood this
         </label>
         <MButton
@@ -285,7 +292,7 @@ export default function MobileApp() {
           </>
         ) : (
           <div className="relative min-h-0 flex-1 overflow-y-auto" onFocus={() => window.setTimeout(revealFocused, 400)}>
-            <Suspense fallback={null}>
+            <Suspense fallback={nativeApp ? <Splash /> : null}>
               <Login />
             </Suspense>
           </div>

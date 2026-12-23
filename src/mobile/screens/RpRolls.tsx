@@ -43,6 +43,7 @@ type Rp = {
   docketNo?: string
   despatchChallanNo?: string
   remarks?: string
+  frAddressWithPin?: string
   source?: 'CRM' | 'Franchise App'
   requestedDate?: string
   requestNote?: string
@@ -57,8 +58,6 @@ const TONE: Record<string, Tone> = {
   Delayed: 'orange',
   RTO: 'rose',
 }
-const label = (r: Rp) =>
-  r.deliveryStatus === 'Pending' && !r.docketNo ? (r.source === 'Franchise App' ? 'Requested' : 'Pending') : r.deliveryStatus
 const open = (r: Rp) => r.deliveryStatus === 'Pending' && !r.docketNo
 
 export default function RpRolls() {
@@ -115,13 +114,13 @@ export default function RpRolls() {
                   key={r.rpId}
                   icon={open(r) ? ScrollText : Truck}
                   tone={TONE[r.deliveryStatus] ?? 'slate'}
-                  title={`${r.atmId} · ${r.rolls} roll${r.rolls === 1 ? '' : 's'}`}
+                  title={r.source === 'Franchise App' ? `${r.atmId} · ${r.rolls} roll${r.rolls === 1 ? '' : 's'}` : r.atmId}
                   subtitle={
                     open(r)
                       ? `${r.rpId} · asked ${fmtDate(r.requestedDate ?? r.createdAt?.slice(0, 10) ?? '')} · waiting for dispatch`
                       : `${r.rpId} · ${r.courierName || 'Courier'} ${r.docketNo || ''} · sent ${fmtDate(r.dispatchDate ?? '')}`
                   }
-                  right={<MPill tone={TONE[r.deliveryStatus] ?? 'slate'}>{label(r)}</MPill>}
+                  right={<MPill tone={TONE[r.deliveryStatus] ?? 'slate'}>{r.deliveryStatus}</MPill>}
                   onClick={() => v.open('record', r.rpId)}
                 />
               ))}
@@ -145,23 +144,23 @@ function RpRecord({ r }: { r: Rp }) {
       <MCard className="p-3.5">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-[15px] font-bold text-slate-900">{r.rpId}</span>
-          <MPill tone={TONE[r.deliveryStatus] ?? 'slate'}>{label(r)}</MPill>
+          <MPill tone={TONE[r.deliveryStatus] ?? 'slate'}>{r.deliveryStatus}</MPill>
         </div>
         <MFacts
           items={[
-            { label: 'ATM', value: r.atmId },
-            { label: 'Rolls', value: r.rolls },
+            { label: 'ATM ID', value: r.atmId },
+            // the CRM dispatch form has no roll count, so only a request from the app shows one
+            r.source === 'Franchise App' ? { label: 'Number of rolls', value: r.rolls } : false,
+            { label: 'FR Address with PIN Code', value: r.frAddressWithPin },
             r.requestedDate ? { label: 'Requested on', value: fmtDate(r.requestedDate) } : false,
             r.requestNote ? { label: 'Your note', value: r.requestNote } : false,
             { label: 'POD number', value: r.despatchChallanNo || '—' },
             { label: 'Logistics company', value: r.courierName || '—' },
-            { label: 'Docket no.', value: r.docketNo || '—' },
+            { label: 'Docket Number', value: r.docketNo || '—' },
             { label: 'Dispatch date', value: r.dispatchDate ? fmtDate(r.dispatchDate) : '—' },
-            {
-              label: 'Delivery status',
-              value: r.deliveryStatusDate ? `${r.deliveryStatus} · ${fmtDate(r.deliveryStatusDate)}` : r.deliveryStatus,
-            },
-            r.remarks ? { label: 'Remarks', value: r.remarks } : false,
+            { label: 'Delivery status', value: r.deliveryStatus },
+            { label: 'Delivery date', value: r.deliveryStatusDate ? fmtDate(r.deliveryStatusDate) : '—' },
+            r.remarks ? { label: 'Remark', value: r.remarks } : false,
           ]}
         />
       </MCard>

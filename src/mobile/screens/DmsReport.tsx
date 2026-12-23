@@ -2,7 +2,7 @@
 // month, see each ATM's daily rows (the same columns as the "Franchisee ATM Report for the Month" e-mail) and totals.
 // API: GET /my/dms?month=YYYY-MM (own franchise's sites only). Report month: a Trans Date runs 11:00 PM → 11:00 PM, so
 // the last day of the previous month is part of this month's report.
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Database } from 'lucide-react'
 import { apiEnabled, get } from '@/lib/api'
 import { fmtDate } from '../data/mobileSession'
@@ -97,24 +97,34 @@ export default function DmsReport() {
           ) : null}
           {d.atms.map((a) => (
             <MSection key={a.atmId} title={`${a.atmId}${a.location ? ` · ${a.location}` : ''}`}>
+              <p className="mb-2 px-0.5 text-[12px] text-slate-500">
+                {[a.siteId, a.siteType, a.machine].filter(Boolean).join(' · ')}
+                {a.machine === 'CRM' ? ' · Deposit TXN is excluded for CRM machines' : ''}
+              </p>
               <Totals t={a.totals} />
               <div className="mt-2 space-y-2">
                 {a.rows.map((r) => (
                   <MCard key={r.transDate} className="p-3">
                     <div className="mb-1.5 flex items-center justify-between text-[13px]">
+                      <span className="text-slate-500">Trans Date</span>
                       <span className="font-bold text-slate-900">{fmtDate(r.transDate)}</span>
-                      {r.indentIssuedDate ? (
-                        <span className="text-[11.5px] text-slate-500">Indent issued {fmtDate(r.indentIssuedDate)}</span>
-                      ) : null}
                     </div>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
                       {FIELDS.filter((f) => r[f.k] !== null).map((f) => (
-                        <div key={f.k} className="flex justify-between gap-2">
-                          <dt className="text-slate-500">{f.label}</dt>
-                          <dd className={`font-semibold tabular-nums ${(r[f.k] ?? 0) < 0 ? 'text-rose-600' : 'text-slate-900'}`}>
-                            {rs(r[f.k])}
-                          </dd>
-                        </div>
+                        <Fragment key={f.k}>
+                          {f.k === 'indentIssuedPaise' ? (
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-slate-500">Indent Issued Date</dt>
+                              <dd className="font-semibold text-slate-900">{r.indentIssuedDate ? fmtDate(r.indentIssuedDate) : '—'}</dd>
+                            </div>
+                          ) : null}
+                          <div className="flex justify-between gap-2">
+                            <dt className="text-slate-500">{f.label}</dt>
+                            <dd className={`font-semibold tabular-nums ${(r[f.k] ?? 0) < 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+                              {rs(r[f.k])}
+                            </dd>
+                          </div>
+                        </Fragment>
                       ))}
                     </dl>
                   </MCard>
@@ -141,7 +151,7 @@ function Totals({ t }: { t: Totals }) {
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
         {FIELDS.filter((f) => t[f.k] !== null).map((f) => (
           <div key={f.k} className="flex justify-between gap-2">
-            <dt className="text-slate-500">{f.k === 'cashBalancePaise' ? 'Closing cash balance' : f.label}</dt>
+            <dt className="text-slate-500">{f.label}</dt>
             <dd className={`font-semibold tabular-nums ${(t[f.k] ?? 0) < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{rs(t[f.k])}</dd>
           </div>
         ))}

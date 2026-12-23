@@ -4,8 +4,9 @@ import { Save } from 'lucide-react'
 import { addEventAsync, emptyEvent, frUser, useEod, validateEvent, type EventInput } from '@/data/eodStore'
 import { inr } from '@/modules/operations/eod/fmt'
 import { useToast } from '@/ds/useToast'
-import { MActionBar, MButton, MCard, MConfirm, MEmpty, MField, MFilePick, MInput, MList, MRow, MScreen } from '@/mobile/ui'
+import { MActionBar, MButton, MCard, MConfirm, MEmpty, MField, MFilePick, MInput, MList, MRow, MScreen, MTextarea } from '@/mobile/ui'
 import { useActionAccess } from '@/mobile/nav'
+import { todayIso } from '@/lib/format'
 import { SumRow, signed } from '../ops/parts'
 
 export function EodOpening({ id, onDone }: { id: string | null; onDone: () => void }) {
@@ -61,38 +62,41 @@ export function EodOpening({ id, onDone }: { id: string | null; onDone: () => vo
       <p className="px-0.5 text-[13px] text-slate-500">
         {r.id} · {r.atmId} · opening #{n}
       </p>
-      <div className="grid grid-cols-2 gap-3">
-        <MField label="Opening time" required error={err.boltOpenedAt}>
+      <MField label="Audit date" required error={err.date}>
+        <MInput type="date" max={todayIso()} value={evx.date} onChange={set('date')} invalid={!!err.date} />
+      </MField>
+      <div className="grid grid-cols-2 items-end gap-3">
+        <MField label="Vault / bolt opened at" required error={err.boltOpenedAt}>
           <MInput type="time" value={ev.boltOpenedAt} onChange={set('boltOpenedAt')} invalid={!!err.boltOpenedAt} />
         </MField>
-        <MField label="Closing time" error={err.boltClosedAt}>
+        <MField label="Closed at" error={err.boltClosedAt}>
           <MInput type="time" value={ev.boltClosedAt} onChange={set('boltClosedAt')} invalid={!!err.boltClosedAt} />
         </MField>
       </div>
-      <MField label="Authorized by" required error={err.authorizedBy}>
+      <MField label="Authorised by" required error={err.authorizedBy}>
         <MInput value={ev.authorizedBy} onChange={set('authorizedBy')} invalid={!!err.authorizedBy} />
       </MField>
-      <MField label="Counted by" required error={err.countedBy}>
+      <MField label="Cash counted by" required error={err.countedBy}>
         <MInput value={ev.countedBy} onChange={set('countedBy')} invalid={!!err.countedBy} />
       </MField>
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Expected ₹" required error={err.expectedCash}>
+        <MField label="Expected cash (₹)" required error={err.expectedCash}>
           <MInput type="number" inputMode="numeric" value={ev.expectedCash} onChange={set('expectedCash')} invalid={!!err.expectedCash} />
         </MField>
-        <MField label="Actual found ₹" required error={err.actualCash}>
+        <MField label="Actual cash found (₹)" required error={err.actualCash}>
           <MInput type="number" inputMode="numeric" value={ev.actualCash} onChange={set('actualCash')} invalid={!!err.actualCash} />
         </MField>
       </div>
       {both ? (
         <MCard className="px-3.5 py-1">
           <SumRow
-            label="Actual − expected"
+            label="Difference"
             value={`${signed(diff)} ${diff > 0 ? 'Overage' : diff < 0 ? 'Shortage' : 'Nil'}`}
             tone={diff < 0 ? 'rose' : diff > 0 ? 'amber' : 'emerald'}
           />
         </MCard>
       ) : null}
-      <MField label="Photos / documents" required error={err.docs}>
+      <MField label="Documents / photos" required error={err.docs}>
         <div className="space-y-2">
           {ev.docs.length ? (
             <MList>
@@ -103,7 +107,7 @@ export function EodOpening({ id, onDone }: { id: string | null; onDone: () => vo
           ) : null}
           <MFilePick
             file={null}
-            accept="image/*,.pdf"
+            accept=".jpg,.jpeg,.png,.pdf"
             label={ev.docs.length ? 'Add another photo or document' : 'Take a photo or choose a file'}
             onPick={(f) => {
               setEv((p) => ({ ...p, docs: [...p.docs, f.name] }))
@@ -111,6 +115,9 @@ export function EodOpening({ id, onDone }: { id: string | null; onDone: () => vo
             }}
           />
         </div>
+      </MField>
+      <MField label="Remarks">
+        <MTextarea rows={2} maxLength={500} value={ev.remarks} onChange={(e) => setEv((p) => ({ ...p, remarks: e.target.value }))} />
       </MField>
       <MActionBar>
         <MButton block icon={Save} onClick={check}>

@@ -20,7 +20,11 @@ import {
   Mic,
   MicOff,
 } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { useVoiceTyping } from './voice'
+
+/** The phone frame (MobileApp). Sheets are attached to it, so they stay at the bottom when the page behind is scrolled. */
+export const FRAME_ID = 'm-frame'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -30,12 +34,12 @@ type Ic = React.ComponentType<{ size?: number; className?: string; strokeWidth?:
 /** Tailwind classes per tone, written out in full so Tailwind keeps them. */
 export const TONE: Record<Tone, { tile: string; soft: string; text: string; ring: string; dot: string; grad: string }> = {
   brand: {
-    tile: 'bg-[#1e3f95] text-white',
-    soft: 'bg-[#eaf0fb] text-[#19347c]',
-    text: 'text-[#1e3f95]',
-    ring: 'ring-[#b3c6ee]',
-    dot: 'bg-[#1e3f95]',
-    grad: 'from-[#142b6f] to-[#0066ff]',
+    tile: 'bg-[#1453ca] text-white',
+    soft: 'bg-[#e8f2fc] text-[#0c3e98]',
+    text: 'text-[#1453ca]',
+    ring: 'ring-[#bed7fa]',
+    dot: 'bg-[#1453ca]',
+    grad: 'from-[#0c3e98] to-[#1453ca]',
   },
   sky: {
     tile: 'bg-sky-500 text-white',
@@ -126,6 +130,9 @@ export function MScreen({ children, className }: { children: ReactNode; classNam
   return <div className={cx('space-y-4 px-4 pt-3 pb-8', className)}>{children}</div>
 }
 
+/** Hero tones that only told sections apart: drawn in the app blue. The others (green, amber, red, grey) show a status. */
+const PLAIN_HERO = new Set<Tone>(['sky', 'violet', 'teal', 'indigo'])
+
 /** Coloured hero band at the top of a screen (title, one line of context, optional big number / action). */
 export function MHero({
   tone = 'brand',
@@ -143,7 +150,12 @@ export function MHero({
   children?: ReactNode
 }) {
   return (
-    <section className={cx('relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-md', TONE[tone].grad)}>
+    <section
+      className={cx(
+        'relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-md',
+        TONE[PLAIN_HERO.has(tone) ? 'brand' : tone].grad,
+      )}
+    >
       <span aria-hidden className="absolute -top-8 -right-8 h-28 w-28 rounded-full bg-white/10" />
       <span aria-hidden className="absolute -right-2 -bottom-10 h-24 w-24 rounded-full bg-white/10" />
       <div className="relative flex items-start gap-3">
@@ -368,13 +380,13 @@ export function MFacts({ items, cols = 2 }: { items: ({ label: string; value: Re
 
 // ── Actions ───────────────────────────────────────────────────────────
 const BTN: Record<string, string> = {
-  primary: 'bg-[#1e3f95] text-white shadow-sm active:bg-[#142b6f]',
+  primary: 'bg-[#1453ca] text-white shadow-sm active:bg-[#0c3e98]',
   secondary: 'border border-slate-200 bg-white text-slate-800 active:bg-slate-50',
-  soft: 'bg-[#eaf0fb] text-[#19347c] active:bg-[#d6e2f7]',
+  soft: 'bg-[#e8f2fc] text-[#0c3e98] active:bg-[#d2e4fb]',
   success: 'bg-emerald-600 text-white shadow-sm active:bg-emerald-700',
   danger: 'bg-rose-600 text-white shadow-sm active:bg-rose-700',
   'danger-soft': 'bg-rose-50 text-rose-700 active:bg-rose-100',
-  ghost: 'text-[#1e3f95] active:bg-slate-100',
+  ghost: 'text-[#1453ca] active:bg-slate-100',
 }
 export function MButton({
   children,
@@ -516,7 +528,7 @@ export function MField({
   )
 }
 const INPUT =
-  'h-12 w-full rounded-xl border bg-white px-3.5 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1e3f95] focus:ring-4 focus:ring-[#1e3f95]/10 disabled:bg-slate-50 disabled:text-slate-500'
+  'h-12 w-full rounded-xl border bg-white px-3.5 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1453ca] focus:ring-4 focus:ring-[#1453ca]/10 disabled:bg-slate-50 disabled:text-slate-500'
 export function MInput({ invalid, className, ...p }: React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   return <input {...p} className={cx(INPUT, invalid ? 'border-rose-400' : 'border-slate-200', className)} />
 }
@@ -615,7 +627,7 @@ export function MSearchSelect({
                   }}
                   className={cx(
                     'block min-h-11 w-full px-3.5 py-2.5 text-left text-[14px] active:bg-slate-50',
-                    o === value ? 'font-bold text-[#1e3f95]' : 'text-slate-800',
+                    o === value ? 'font-bold text-[#1453ca]' : 'text-slate-800',
                   )}
                 >
                   {o}
@@ -699,7 +711,7 @@ export function MTextarea({
             aria-pressed={v.listening}
             className={cx(
               'absolute right-2 bottom-2 grid h-10 w-10 place-items-center rounded-full',
-              v.listening ? 'animate-pulse bg-rose-600 text-white' : 'bg-[#eaf0fb] text-[#1e3f95]',
+              v.listening ? 'animate-pulse bg-rose-600 text-white' : 'bg-[#e8f2fc] text-[#1453ca]',
             )}
           >
             {v.listening ? <MicOff size={18} /> : <Mic size={18} />}
@@ -770,7 +782,7 @@ export function MSegment<T extends string>({
             onClick={() => onChange(o.value)}
             className={cx(
               'h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold transition',
-              o.value === value ? 'bg-[#1e3f95] text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600',
+              o.value === value ? 'bg-[#1453ca] text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600',
             )}
           >
             {o.label}
@@ -794,7 +806,7 @@ export function MSegment<T extends string>({
           onClick={() => onChange(o.value)}
           className={cx(
             'h-9 rounded-lg text-[13px] font-semibold transition',
-            o.value === value ? 'bg-white text-[#1e3f95] shadow-sm' : 'text-slate-600',
+            o.value === value ? 'bg-white text-[#1453ca] shadow-sm' : 'text-slate-600',
           )}
         >
           {o.label}
@@ -898,7 +910,8 @@ export function MSheet({
     return () => document.removeEventListener('keydown', k)
   }, [open, onClose])
   if (!open) return null
-  return (
+  const frame = document.getElementById(FRAME_ID)
+  const sheet = (
     <div className="absolute inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-slate-900/50 animate-fade-in" onClick={onClose} />
       <div className="relative flex max-h-[88%] flex-col rounded-t-3xl bg-white shadow-2xl animate-sheet-up">
@@ -924,6 +937,7 @@ export function MSheet({
       </div>
     </div>
   )
+  return frame ? createPortal(sheet, frame) : sheet
 }
 
 /** Confirmation sheet for anything that saves or can't be undone. */

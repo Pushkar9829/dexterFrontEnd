@@ -104,9 +104,11 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
       chequeNumber,
       allottedTo,
     }))
-    while (e.length < MIN_ENTRIES) e.push(blank(e[0]))
+    // an existing record keeps its own number of cheques: a single cheque sent from the app must stay one cheque
+    while (e.length < (rec ? 1 : MIN_ENTRIES)) e.push(blank(e[0]))
     return e
   })
+  const minEntries = rec ? Math.min(MIN_ENTRIES, Math.max(1, rec.chequeEntries?.length ?? 0)) : MIN_ENTRIES
   const [stored, setStored] = useState<FileRef[]>(rec?.documents ?? [])
   const [files, setFiles] = useState<File[]>([])
   const [err, setErr] = useState<Record<string, string>>({})
@@ -135,7 +137,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
     if (!f.handoverStaff.trim()) x.handoverStaff = 'Enter the handover staff name'
     if (f.mobileNumber && !/^[6-9]\d{9}$/.test(mobile10(f.mobileNumber)))
       x.mobileNumber = 'Enter a 10-digit Indian mobile number or leave it empty'
-    if (entries.length < MIN_ENTRIES) x.entries = `At least ${MIN_ENTRIES} cheque entries are required`
+    if (entries.length < minEntries) x.entries = `At least ${minEntries} cheque ${minEntries === 1 ? 'entry is' : 'entries are'} required`
     entries.forEach((en, i) => {
       if (en.bankName.trim().length < 2) x[`e${i}bank`] = 'Bank name'
       if (!/^\d{6,18}$/.test(en.accountNumber.replace(/\D/g, ''))) x[`e${i}acc`] = '6–18 digits'
@@ -329,7 +331,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           <CardHeader
             title="4. Cheque details — minimum 05 entries"
             icon="banknote"
-            description={`At least ${MIN_ENTRIES}. FR bank and the Hitachi / Dexter cheque numbers come from these rows.`}
+            description={`At least ${minEntries}. FR bank and the Hitachi / Dexter cheque numbers come from these rows.`}
             action={
               <Button
                 size="sm"
@@ -404,7 +406,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
                         variant="danger-outline"
                         icon="trash"
                         aria-label={`Remove row ${i + 1}`}
-                        disabled={entries.length <= MIN_ENTRIES}
+                        disabled={entries.length <= minEntries}
                         onClick={() => setEntries((xs) => xs.filter((_, j) => j !== i))}
                       >
                         Remove

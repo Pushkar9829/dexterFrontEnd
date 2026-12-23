@@ -1,5 +1,6 @@
 // Complaints: data shaping and the "raise" call, same rules and API as the v1 app (MobileComplaintsScreen).
-import { apiEnabled, post } from '@/lib/api'
+import { useEffect, useState } from 'react'
+import { apiEnabled, get, post } from '@/lib/api'
 import { createComplaintAsync } from '@/data/complaintsApi'
 import {
   DEFAULT_COMPONENT,
@@ -32,24 +33,34 @@ export function useProblemTypes() {
   const list = (t.rows ?? []).map(typeKey)
   return { list, loading: t.loading, rowFor: (problemType: string): ProblemType | undefined => t.find(problemType) }
 }
-export const REMARK_MIN = 10
+/** Same minimum as the CRM complaint form. */
+export const REMARK_MIN = 15
 export const REMARK_MAX = 500
 
-export type CStatus = 'Open' | 'In Progress' | 'Resolved' | 'On Hold'
-/** Franchise-facing status word (same mapping as v1). */
+export type CStatus = 'Open' | 'In Progress' | 'On Hold' | 'Awaiting closure' | 'Closed'
+/** Closed and Awaiting closure as on the CRM record; an open complaint also says how far it is. */
 export const statusOf = (c: Complaint): CStatus =>
   c.status === 'Closed'
-    ? 'Resolved'
-    : /crm check/i.test(c.subStatus)
-      ? 'Open'
-      : /pending|awaiting/i.test(c.subStatus)
-        ? 'On Hold'
-        : /progress/i.test(c.subStatus)
-          ? 'In Progress'
-          : 'Open'
-export const STATUS_TONE: Record<CStatus, Tone> = { Open: 'amber', 'In Progress': 'sky', 'On Hold': 'amber', Resolved: 'emerald' }
+    ? 'Closed'
+    : /^resolved/i.test(c.subStatus)
+      ? 'Awaiting closure'
+      : /crm check/i.test(c.subStatus)
+        ? 'Open'
+        : /pending|awaiting/i.test(c.subStatus)
+          ? 'On Hold'
+          : /progress/i.test(c.subStatus)
+            ? 'In Progress'
+            : 'Open'
+export const STATUS_TONE: Record<CStatus, Tone> = {
+  Open: 'amber',
+  'In Progress': 'sky',
+  'On Hold': 'amber',
+  'Awaiting closure': 'emerald',
+  Closed: 'emerald',
+}
 export const problemOf = (c: Complaint) => `${c.category} / ${c.subcategory}`
-export const flmOf = (c: Complaint) => (/FLM: Not Done/.test(c.details) ? 'Not Done' : /FLM: Done/.test(c.details) ? 'Done' : '—')
+/** The stored FLM status; older app complaints only carry it at the end of the remark. */
+export const flmOf = (c: Complaint) => c.flm ?? (/FLM: Not Done/.test(c.details) ? 'Not Done' : /FLM: Done/.test(c.details) ? 'Done' : '—')
 export const isPhoto = (a: string) => /\.(jpe?g|png|heic)$/i.test(a)
 export const isVideo = (a: string) => /\.(mp4|mov|3gp)$/i.test(a)
 
@@ -73,7 +84,8 @@ export type GeoFix = { lat: number; lng: number; accuracyM?: number; at: string 
 export type Draft = {
   atmId: string
   problemType: string
-  flm: 'Done' | 'Not Done'
+  /** '' until the user picks one */
+  flm: '' | 'Done' | 'Not Done'
   flmFixed: boolean
   remark: string
   photo: File | null
@@ -84,7 +96,7 @@ export type Draft = {
 export const emptyDraft = (atmId: string): Draft => ({
   atmId,
   problemType: '',
-  flm: 'Done',
+  flm: '',
   flmFixed: false,
   remark: '',
   photo: null,
@@ -128,8 +140,32 @@ export const engineerTypeFor = (problemType: string, row?: Pick<ProblemType, 'en
 /** FLM is asked only when the master row says FLM Required = Yes (no row known: asked, as before). */
 export const flmRequiredFor = (row?: Pick<ProblemType, 'flmRequired'>) => row?.flmRequired ?? true
 
-/** Contact block shown on the form: FR (signed-in user) + site engineer (Site Master, then asset register). */
-export function contactsFor(user: MobileUser | null, sites: Site[], atmId: string, problemType = '', row?: ProblemType) {
+export type FrContact = { contactMobile?: string; contactEmail?: string }
+/** The franchise's contact on the master record: what the server saves on the complaint and the CRM calls. */
+export function useFrContact(): FrContact | null {
+  const [c, setC] = useState<FrContact | null>(null)
+  useEffect(() => {
+    if (!apiEnabled) return
+    let live = true
+    get<FrContact>('/my/franchise')
+      .then((x) => live && setC(x))
+      .catch(() => {}) // keeps the signed-in user's own contact
+    return () => {
+      live = false
+    }
+  }, [])
+  return c
+}
+
+/** Contact block shown on the form: FR (master record, else the signed-in user) + site engineer (Site Master, then asset register). */
+export function contactsFor(
+  user: MobileUser | null,
+  sites: Site[],
+  atmId: string,
+  problemType = '',
+  row?: ProblemType,
+  fr?: FrContact | null,
+) {
   const atm = atmById(atmId)
   const site = sites.find((x) => x.atmId === atmId)
   // UAT 04.12.2026: show the engineer for the kind of problem (ATM / Network / UPS) — from the site's engineer mapping.
@@ -140,8 +176,8 @@ export function contactsFor(user: MobileUser | null, sites: Site[], atmId: strin
     engineerType: type,
     engineerMatched: !!eng,
     frName: user?.name ?? '—',
-    frMobile: user?.phone ?? '—',
-    frEmail: user?.email ?? '—',
+    frMobile: fr?.contactMobile || (user?.phone ?? '—'),
+    frEmail: fr?.contactEmail || (user?.email ?? '—'),
     location: site ? `${site.location}, ${site.state}` : atm ? `${atm.siteName}, ${atm.state}` : '—',
     engineerName: eng?.name ?? site?.engineer?.name ?? atm?.engineer ?? 'To be assigned',
     engineerMobile: eng?.mobile ?? site?.engineer?.mobile ?? atm?.engineerPhone ?? '—',
@@ -149,10 +185,11 @@ export function contactsFor(user: MobileUser | null, sites: Site[], atmId: strin
 }
 
 /** Checks the draft; returns an error sentence or null. */
-export function checkDraft(d: Draft, sites: Site[]): string | null {
+export function checkDraft(d: Draft, sites: Site[], flmRequired = true): string | null {
   if (!atmById(d.atmId) || !sites.find((x) => x.atmId === d.atmId)) return 'Select one of your ATMs.'
   if (!d.problemType) return 'Pick the problem type.'
-  if (d.remark.trim().length < REMARK_MIN) return `Please enter a remark describing the issue (at least ${REMARK_MIN} characters).`
+  if (flmRequired && !d.flm) return 'Select the FLM status.'
+  if (d.remark.trim().length < REMARK_MIN) return `Please describe the issue (at least ${REMARK_MIN} characters).`
   if (d.photo && !d.photoGeo) return 'The photo has no GPS location. Tap “Get location” under the photo (GPS on), or retake it.'
   if (d.video && !d.videoGeo) return 'The video has no GPS location. Tap “Get location” under the video (GPS on), or record it again.'
   return null
@@ -173,8 +210,8 @@ export async function raiseComplaint(
   const site = sites.find((x) => x.atmId === d.atmId)!
   const [category, subcategory] = d.problemType.split(' / ')
   // FLM Required = NO (Complaint Type Master): no FLM question, nothing sent.
-  const flm = flmRequiredFor(row) ? d.flm : undefined
-  const details = flm ? `${d.remark.trim()} (FLM: ${flm})` : d.remark.trim()
+  const flm = (flmRequiredFor(row) && d.flm) || undefined
+  const details = d.remark.trim()
   if (apiEnabled) {
     try {
       const c = await createComplaintAsync({
@@ -182,7 +219,7 @@ export async function raiseComplaint(
         category,
         subcategory: subcategory || category,
         // UAT 15.12.2026: priority (as per issue) and the e-mail subject are set by the server; the complaint lands with
-        // the CRM Executive for check / submit. FLM status is sent as its own field (and kept in the remark for old servers).
+        // the CRM Executive for check / submit. FLM status is sent as its own field.
         details,
         reportingAuthority: /field officer/i.test(user?.role ?? '') ? 'Field Officer (by App)' : 'Franchise (by App)',
         files: [d.photo, d.video].filter((f): f is File => !!f),
@@ -218,6 +255,7 @@ export async function raiseComplaint(
     subcategory,
     priority: 'Medium',
     title: complaintSubject(site.siteId, atm.atmId, subcategory || category, at),
+    flm,
     details,
     attachments,
     forwardedOn: at.slice(0, 10),

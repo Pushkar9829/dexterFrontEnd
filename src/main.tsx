@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { ToastProvider } from '@/ds/ToastProvider'
-import App from './App'
+import App from '@/App'
+import './fonts.css'
 import './index.css'
 
 // Android app build (VITE_APP_SHELL=mobile): always open on the franchise app.

@@ -14,6 +14,7 @@ export type MyGstInvoice = {
   original: { fileId: string; name: string; version: number } | null
   signed: { fileId: string; name: string; at: string; billingSerial?: string } | null
   emailStatus: string
+  irn?: string
   source: string
   pay: { net: number; paid: number; outstanding: number; status: 'Unpaid' | 'Partially paid' | 'Paid'; reconciled: boolean }
   payments: { paymentId: string; amount: number; date: string; utr: string }[]

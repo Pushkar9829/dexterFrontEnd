@@ -1,6 +1,6 @@
 // KYC / bank details: verification status, primary bank account, KYC documents (add, view, remove), address.
 import { useState } from 'react'
-import { BadgeCheck, Building2, Download, FileText, Landmark, Plus, Trash2 } from 'lucide-react'
+import { BadgeCheck, Building2, Eye, FileText, Landmark, Plus, Trash2 } from 'lucide-react'
 import { submitFranchiseUpload } from '@/data/franchiseUploads'
 import { kycUploadStore } from '@/mobile/data/mobileFeeds'
 import { apiEnabled } from '@/lib/api'
@@ -27,6 +27,7 @@ import {
   MTextarea,
 } from '@/mobile/ui'
 import { DocCard } from './DocView'
+import { ACCEPT, FILE_HINT, fileProblem, useViewFile } from './files'
 import type { KycDoc, LegalData } from './useLegalData'
 
 export const KYC_DOC_TYPES = [
@@ -44,15 +45,15 @@ export const KYC_DOC_TYPES = [
   'Board Resolution / Authority Letter',
   'Other Document',
 ]
-const MAX_MB = 10
 
-const kycLabel = (k: KycDoc) => (k.rejected ? 'Rejected' : k.status)
+const kycLabel = (k: KycDoc) => (k.status === 'Uploaded' ? 'To review' : k.status)
 
 function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => void; data: LegalData }) {
   const toast = useToast()
-  const [type, setType] = useState(KYC_DOC_TYPES[0])
+  const [picked, setType] = useState('')
   // document types = the admin-editable 'mobileKycDocTypes' master ('Other Document' is reserved: it asks for a name)
   const types = useMasterOptions('mobileKycDocTypes', { fallback: KYC_DOC_TYPES }).options
+  const type = picked || types[0]?.value || 'Other Document' // starts on the first active type of the master
   const [custom, setCustom] = useState('')
   const [num, setNum] = useState('')
   const [notes, setNotes] = useState('')
@@ -63,12 +64,12 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
   const isOther = type === 'Other Document'
   const title = isOther ? custom.trim() || 'Custom Document' : type
 
-  const reset = () => (setType(KYC_DOC_TYPES[0]), setCustom(''), setNum(''), setNotes(''), setFile(null), setErr({}))
+  const reset = () => (setType(''), setCustom(''), setNum(''), setNotes(''), setFile(null), setErr({}))
   const check = () => {
     const e: Record<string, string> = {}
     if (isOther && !custom.trim()) e.custom = 'Enter the document name.'
     if (!file) e.file = 'Attach the document file (PDF / image).'
-    else if (file.size > MAX_MB * 1024 * 1024) e.file = `The file is larger than ${MAX_MB} MB. Choose a smaller file.`
+    else if (fileProblem(file)) e.file = fileProblem(file)!
     setErr(e)
     // UAT 04.12.2026: one tap on Submit sends it (no second confirmation step).
     if (!Object.keys(e).length) send()
@@ -141,17 +142,14 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
             <MInput
               id="kyc-name"
               value={custom}
+              maxLength={60}
               invalid={!!err.custom}
               onChange={(e) => setCustom(e.target.value)}
               placeholder="e.g. Shop Possession Certificate"
             />
           </MField>
         ) : null}
-        <MField
-          label="Document / ID / Certificate Number"
-          htmlFor="kyc-num"
-          hint="e.g. 12-digit Aadhaar, 10-digit PAN or registration number"
-        >
+        <MField label="Document number" htmlFor="kyc-num" hint="Last 4 digits of the Aadhaar, or the PAN / registration number">
           <MInput id="kyc-num" value={num} maxLength={40} onChange={(e) => setNum(e.target.value)} />
         </MField>
         <MField label="Upload Document File (PDF / Image)" required error={err.file}>
@@ -159,14 +157,15 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
             file={file}
             onPick={(f) => (setFile(f), setErr((x) => ({ ...x, file: '' })))}
             onClear={() => setFile(null)}
-            accept="application/pdf,image/*"
-            hint={`PDF, JPG or PNG, up to ${MAX_MB} MB`}
+            accept={ACCEPT}
+            hint={FILE_HINT}
           />
         </MField>
-        <MField label="Franchise Remark / Availability Note" htmlFor="kyc-notes">
+        <MField label="Remarks" htmlFor="kyc-notes">
           <MTextarea
             id="kyc-notes"
             rows={2}
+            maxLength={1000}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. Self-attested copy"
@@ -188,6 +187,7 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
 
 function KycRecord({ doc, onClose }: { doc: KycDoc | null; onClose: () => void }) {
   const toast = useToast()
+  const viewFile = useViewFile()
   const [ask, setAsk] = useState(false)
   if (!doc) return null
   const local = doc.status === 'Uploaded' // mock mode only: own local upload, not yet on the CRM record
@@ -205,8 +205,8 @@ function KycRecord({ doc, onClose }: { doc: KycDoc | null; onClose: () => void }
         subtitle={doc.fileName}
         onClose={onClose}
         footer={
-          <MButton block variant="secondary" icon={Download} onClick={() => toast.info(`Downloading ${doc.fileName}…`)}>
-            Download
+          <MButton block variant="secondary" icon={Eye} onClick={() => viewFile({ fileId: doc.fileId, name: doc.fileName })}>
+            View document
           </MButton>
         }
       >
@@ -215,15 +215,16 @@ function KycRecord({ doc, onClose }: { doc: KycDoc | null; onClose: () => void }
           {doc.isMandatory ? <MPill tone="amber">Required</MPill> : null}
         </div>
         {doc.verificationBadge ? (
-          <MBanner tone={doc.rejected ? 'error' : doc.status === 'Verified' ? 'success' : 'info'}>{doc.verificationBadge}</MBanner>
+          <MBanner tone={doc.rejected ? 'error' : doc.status === 'Approved' ? 'success' : 'info'}>{doc.verificationBadge}</MBanner>
         ) : null}
         <MFacts
           items={[
-            { label: 'Document / ref number', value: doc.docNumber },
+            { label: 'Document number', value: doc.docNumber },
             { label: 'Uploaded', value: doc.uploadedAt },
             { label: 'File', value: doc.fileName },
             { label: 'Size', value: `${doc.fileSizeKb} KB` },
-            doc.notes ? { label: 'Note', value: doc.notes } : null,
+            doc.decidedAt ? { label: 'Decision', value: `${doc.status}, ${doc.decidedAt}` } : null,
+            doc.notes ? { label: 'Remarks', value: doc.notes } : null,
           ]}
         />
         {local ? (
@@ -314,9 +315,9 @@ export default function KycView({ data }: { data: LegalData }) {
       <MSection title="Primary bank account">
         <MCard className="space-y-3 p-4">
           <div className="flex items-center gap-2">
-            <Landmark size={17} className="text-[#1e3f95]" />
+            <Landmark size={17} className="text-[#1453ca]" />
             <span className="flex-1 text-[14px] font-bold text-slate-900">{data.bank.bankName}</span>
-            <MPill tone="emerald">Penny drop verified</MPill>
+            {data.bank.approval ? <MPill>{data.bank.approval}</MPill> : null}
           </div>
           <MFacts
             items={[
@@ -330,15 +331,23 @@ export default function KycView({ data }: { data: LegalData }) {
         </MCard>
       </MSection>
 
-      <MSection title="Registered address">
+      <MSection title="Correspondence address">
         <MCard className="space-y-3 p-4">
           <div className="flex gap-2 text-[13px] font-semibold text-slate-800">
-            <Building2 size={17} className="shrink-0 text-[#1e3f95]" />
-            <MFacts cols={1} items={[{ label: 'Registered Address', value: data.address.line }]} />
+            <Building2 size={17} className="shrink-0 text-[#1453ca]" />
+            <MFacts
+              cols={1}
+              items={[
+                {
+                  label: 'Correspondence address',
+                  value: apiEnabled ? <span className="font-normal text-slate-500">Not shown in the app yet</span> : data.address.line,
+                },
+              ]}
+            />
           </div>
           <MFacts
             items={[
-              { label: 'PIN Code', value: data.address.pin },
+              apiEnabled ? null : { label: 'Pin', value: data.address.pin },
               { label: 'State', value: data.address.state },
               { label: 'City', value: data.address.city },
             ]}

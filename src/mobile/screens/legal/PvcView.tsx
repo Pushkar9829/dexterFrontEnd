@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Check, Eye, ShieldCheck, UploadCloud, UserPlus } from 'lucide-react'
 import { addPvcRecord, updatePvcRecord } from '@/data/legalPvc'
 import { apiEnabled, get, post, uploadFile } from '@/lib/api'
+import { todayIso } from '@/lib/format'
 import { useToast } from '@/ds/useToast'
 import { useApi } from '@/lib/useApi'
 import type { Cert, Compliance, Reminder } from '@/modules/legal/pvc'
@@ -24,11 +25,14 @@ import {
   MRow,
   MScreen,
   MSection,
+  MSelect,
   MSheet,
   MSkeleton,
   type Tone,
 } from '@/mobile/ui'
+import { fmtDateTime } from '@/mobile/data/mobileSession'
 import { DocCard, SiteTracks } from './DocView'
+import { ACCEPT, FILE_HINT, fileProblem, useViewFile } from './files'
 import type { LegalData } from './useLegalData'
 
 export default function PvcView({ data }: { data: LegalData }) {
@@ -42,7 +46,6 @@ function LocalPvcView({ data }: { data: LegalData }) {
   const [issue, setIssue] = useState('')
   const [expiry, setExpiry] = useState('')
   const [ask, setAsk] = useState(false)
-  const originals = data.legalDocs.filter((d) => d.kind === 'PVC')
   const tone = !rec ? 'slate' : rec.status === 'Active' ? 'emerald' : 'amber'
 
   const send = () => {
@@ -97,7 +100,7 @@ function LocalPvcView({ data }: { data: LegalData }) {
           <MFacts
             items={[
               { label: 'Issue date', value: rec.pvcDate || '—' },
-              { label: 'Valid till', value: rec.expiryDate || '—' },
+              { label: 'Expiry date', value: rec.expiryDate || '—' },
               { label: 'ATM', value: rec.atmId },
               { label: 'Site', value: rec.siteId },
               { label: 'File on record', value: rec.fileName ? `${rec.fileName}${rec.fileSizeKb ? ` · ${rec.fileSizeKb} KB` : ''}` : '—' },
@@ -135,42 +138,24 @@ function LocalPvcView({ data }: { data: LegalData }) {
           </div>
           <MFilePick
             file={file}
-            onPick={setFile}
+            onPick={(f) => {
+              const bad = fileProblem(f)
+              if (bad) toast.error(bad)
+              else setFile(f)
+            }}
             onClear={() => setFile(null)}
-            accept="application/pdf,image/*"
-            hint="PDF or photo of the certificate"
+            accept={ACCEPT}
+            hint={FILE_HINT}
             label="Choose the PVC certificate"
           />
-          <MButton block icon={UploadCloud} disabled={!file || !issue || !expiry || expiry <= issue} onClick={() => setAsk(true)}>
+          <MButton block icon={UploadCloud} disabled={!file || !issue || !expiry || expiry < issue} onClick={() => setAsk(true)}>
             Upload new PVC
           </MButton>
         </MCard>
       </MSection>
 
-      {data.pvcRecords.length > 1 ? (
-        <MSection title="All PVC records">
-          <MList>
-            {data.pvcRecords.map((r) => (
-              <MRow
-                key={r.id}
-                title={`${r.atmId} · ${r.id}`}
-                subtitle={`${r.pvcDate || '—'} to ${r.expiryDate || '—'}`}
-                right={<MPill>{r.status}</MPill>}
-              />
-            ))}
-          </MList>
-        </MSection>
-      ) : null}
-
-      {originals.length ? (
-        <MSection title="PVC from the Legal team">
-          <div className="space-y-3">
-            {originals.map((d) => (
-              <DocCard key={d.id} d={d} data={data} />
-            ))}
-          </div>
-        </MSection>
-      ) : null}
+      {data.pvcRecords.length > 1 ? <SiteRecords data={data} /> : null}
+      <Originals data={data} />
 
       <SiteTracks data={data} kind="PVC" />
       <MConfirm
@@ -215,6 +200,70 @@ function uploadState(p: MyPerson, soonDays: number) {
   return { current, inFlight, locked, canUpload: !inFlight && !locked && p.status !== 'Exited' }
 }
 
+/** Site-level PVC records (Legal › PVC › Site register). */
+function SiteRecords({ data }: { data: LegalData }) {
+  return (
+    <MSection title="PVC records by site">
+      <MList>
+        {data.pvcRecords.map((r) => (
+          <MRow
+            key={r.id}
+            title={`${r.atmId} · ${r.id}`}
+            subtitle={`Issue date ${r.pvcDate || '—'} · Expiry date ${r.expiryDate || '—'}`}
+            right={<MPill>{r.status}</MPill>}
+          />
+        ))}
+      </MList>
+    </MSection>
+  )
+}
+
+function Originals({ data }: { data: LegalData }) {
+  const originals = data.legalDocs.filter((d) => d.kind === 'PVC')
+  if (!originals.length) return null
+  return (
+    <MSection title="PVC from the Legal team">
+      <div className="space-y-3">
+        {originals.map((d) => (
+          <DocCard key={d.id} d={d} data={data} />
+        ))}
+      </div>
+    </MSection>
+  )
+}
+
+const stamp = (word: string, s?: { name: string; at: string }) => `${word}${s ? ` · ${s.name}, ${fmtDateTime(s.at)}` : ''}`
+
+/** One certificate, with the field names of the admin PVC record. */
+function CertFacts({ cert }: { cert: Cert }) {
+  const viewFile = useViewFile()
+  return (
+    <>
+      <MFacts
+        items={[
+          { label: 'Certificate number', value: cert.certificateNumber },
+          { label: 'Issuing authority', value: cert.issuingAuthority },
+          { label: 'Police station', value: cert.policeStation },
+          { label: 'Issue date', value: cert.issueDate },
+          { label: 'Expiry date', value: cert.expiryDate },
+          { label: 'Days remaining', value: days(cert.daysRemaining) },
+          { label: 'Verification', value: stamp(cert.verificationStatus, cert.verified) },
+          { label: 'Approval', value: stamp(cert.approvalStatus, cert.approved) },
+          { label: 'Submitted', value: cert.submitted ? `${cert.submitted.name}, ${fmtDateTime(cert.submitted.at)}` : '—' },
+          { label: 'Locked', value: cert.locked ? 'Yes' : 'No' },
+          cert.rejectionReason ? { label: 'Rejection reason', value: cert.rejectionReason } : null,
+          cert.modificationReason ? { label: 'Modification', value: cert.modificationReason } : null,
+        ]}
+      />
+      {cert.fileName ? (
+        <MButton block variant="secondary" icon={Eye} onClick={() => viewFile({ fileId: cert.fileId, name: cert.fileName })}>
+          View certificate
+        </MButton>
+      ) : null}
+    </>
+  )
+}
+
 function ApiPvcView({ data }: { data: LegalData }) {
   const toast = useToast()
   const res = useApi(() => get<Mine>('/my/pvc'), [])
@@ -237,6 +286,9 @@ function ApiPvcView({ data }: { data: LegalData }) {
   const { person, team, notifications, policy } = res.data
   const c = person?.compliance
   const me = person ? uploadState(person, policy.expiringSoonDays) : null
+  // the newest certificate sent in, when it is not the one in force: its state, or why it was returned
+  const newest = [...(person?.certificates ?? [])].sort((a, b) => b.versionNo - a.versionNo)[0]
+  const latest = newest && newest.certId !== me?.current?.certId ? newest : null
   const open = notifications.filter((n) => !['Acknowledged', 'Cancelled'].includes(n.status))
   const ack = async (n: Reminder) => {
     try {
@@ -281,27 +333,21 @@ function ApiPvcView({ data }: { data: LegalData }) {
         <MCard className="space-y-4 p-4">
           <MFacts
             items={[
-              { label: 'Requirement', value: c.required ? 'Mandatory' : 'Not mandatory' },
+              { label: 'PVC required', value: c.required ? 'Mandatory' : 'Not mandatory' },
               { label: 'Status', value: c.status },
-              { label: 'Certificate', value: me?.current?.certificateNumber || '—' },
-              { label: 'Valid till', value: c.expiryDate || '—' },
-              { label: 'Days', value: days(c.daysRemaining) },
-              { label: 'Verified', value: me?.current ? me.current.verificationStatus : '—' },
-              { label: 'Approved', value: me?.current ? me.current.approvalStatus : '—' },
-              { label: 'Locked', value: me?.current?.locked ? 'Yes' : 'No' },
             ]}
           />
-          {me?.current?.fileName ? (
-            <MButton
-              block
-              variant="secondary"
-              icon={Eye}
-              onClick={() => toast.info(me.current!.fileName!, 'Open the certificate from the web portal or ask the Legal team.')}
-            >
-              Certificate on file
-            </MButton>
-          ) : null}
+          {me?.current ? <CertFacts cert={me.current} /> : null}
         </MCard>
+      ) : null}
+
+      {latest ? (
+        <MSection title="Latest certificate sent">
+          <MCard className="space-y-4 p-4">
+            <MPill>{latest.displayStatus || latest.status}</MPill>
+            <CertFacts cert={latest} />
+          </MCard>
+        </MSection>
       ) : null}
 
       <MSection title={me?.current ? 'Renew your PVC' : 'Upload your PVC'}>
@@ -392,6 +438,8 @@ function ApiPvcView({ data }: { data: LegalData }) {
         </MSection>
       ) : null}
 
+      {data.pvcRecords.length ? <SiteRecords data={data} /> : null}
+      <Originals data={data} />
       <SiteTracks data={data} kind="PVC" />
       <UploadSheet
         target={target}
@@ -426,22 +474,31 @@ function UploadSheet({
   const toast = useToast()
   const [file, setFile] = useState<File | null>(null)
   const [number, setNumber] = useState('')
+  const [authority, setAuthority] = useState('')
   const [station, setStation] = useState('')
   const [issue, setIssue] = useState('')
   const [expiry, setExpiry] = useState('')
-  const [err, setErr] = useState<string | null>(null)
+  const [err, setErr] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const reset = () => (setFile(null), setNumber(''), setStation(''), setIssue(''), setExpiry(''), setErr(null))
+  const reset = () => (setFile(null), setNumber(''), setAuthority(''), setStation(''), setIssue(''), setExpiry(''), setErr({}))
   const send = async () => {
-    if (!file) return setErr('Choose the certificate (PDF or photo)')
-    if (!issue || !expiry) return setErr('Enter the issue and expiry dates')
-    if (expiry <= issue) return setErr('Expiry must be after the issue date')
+    const e: Record<string, string> = {}
+    if (!number.trim()) e.number = 'Enter the certificate number'
+    if (!issue) e.issue = 'Enter the issue date'
+    else if (issue > todayIso()) e.issue = 'Issue date cannot be in the future'
+    if (!expiry) e.expiry = 'Enter the expiry date'
+    else if (issue && expiry < issue) e.expiry = 'Expiry cannot be before the issue date'
+    else if (expiry < todayIso()) e.expiry = 'This certificate has already expired'
+    if (!file) e.file = 'Attach the certificate'
+    else if (fileProblem(file)) e.file = fileProblem(file)!
+    setErr(e)
+    if (!file || Object.keys(e).length) return
     setBusy(true)
-    setErr(null)
     try {
       const f = await uploadFile(file, { purpose: 'legal', entity: 'LegalPvc', ref: target?.personId })
       await post('/my/pvc/upload', {
-        certificateNumber: number.trim() || undefined,
+        certificateNumber: number.trim(),
+        issuingAuthority: authority.trim() || undefined,
         policeStation: station.trim() || undefined,
         issueDate: issue,
         expiryDate: expiry,
@@ -454,8 +511,8 @@ function UploadSheet({
       toast.success('PVC sent', 'It went to the Legal team for verification.')
       reset()
       onDone()
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
+    } catch (x) {
+      setErr({ form: x instanceof Error ? x.message : String(x) })
     } finally {
       setBusy(false)
     }
@@ -473,26 +530,51 @@ function UploadSheet({
       }
     >
       <div className="space-y-3">
-        {err ? <MBanner tone="error">{err}</MBanner> : null}
-        <MFilePick
-          file={file}
-          onPick={setFile}
-          onClear={() => setFile(null)}
-          accept="application/pdf,image/*"
-          hint="PDF or photo of the certificate"
-          label="Choose the PVC certificate"
-        />
-        <MField label="Certificate number" htmlFor="m-pvc-no">
-          <MInput id="m-pvc-no" value={number} onChange={(e) => setNumber(e.target.value)} />
+        {err.form ? <MBanner tone="error">{err.form}</MBanner> : null}
+        <MField label="Certificate number" required htmlFor="m-pvc-no" error={err.number}>
+          <MInput id="m-pvc-no" maxLength={100} value={number} invalid={!!err.number} onChange={(e) => setNumber(e.target.value)} />
+        </MField>
+        <MField label="Issuing authority" htmlFor="m-pvc-auth" hint="For example the SSP / Commissioner office">
+          <MInput id="m-pvc-auth" maxLength={200} value={authority} onChange={(e) => setAuthority(e.target.value)} />
         </MField>
         <MField label="Police station" htmlFor="m-pvc-ps">
-          <MInput id="m-pvc-ps" value={station} onChange={(e) => setStation(e.target.value)} />
+          <MInput id="m-pvc-ps" maxLength={200} value={station} onChange={(e) => setStation(e.target.value)} />
         </MField>
-        <MField label="Issue date" required htmlFor="m-pvc-issue">
-          <MInput id="m-pvc-issue" type="date" value={issue} onChange={(e) => setIssue(e.target.value)} />
+        <MField label="Issue date" required htmlFor="m-pvc-issue" error={err.issue}>
+          <MInput
+            id="m-pvc-issue"
+            type="date"
+            max={todayIso()}
+            value={issue}
+            invalid={!!err.issue}
+            onChange={(e) => setIssue(e.target.value)}
+          />
         </MField>
-        <MField label="Expiry date" required htmlFor="m-pvc-exp">
-          <MInput id="m-pvc-exp" type="date" min={issue || undefined} value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+        <MField
+          label="Expiry date"
+          required
+          htmlFor="m-pvc-exp"
+          error={err.expiry}
+          hint="As printed on the certificate (no fixed one-year rule)"
+        >
+          <MInput
+            id="m-pvc-exp"
+            type="date"
+            min={issue || undefined}
+            value={expiry}
+            invalid={!!err.expiry}
+            onChange={(e) => setExpiry(e.target.value)}
+          />
+        </MField>
+        <MField label="Certificate file" required error={err.file}>
+          <MFilePick
+            file={file}
+            onPick={setFile}
+            onClear={() => setFile(null)}
+            accept={ACCEPT}
+            hint={FILE_HINT}
+            label="Choose the PVC certificate"
+          />
         </MField>
       </div>
     </MSheet>
@@ -503,6 +585,7 @@ function UploadSheet({
 function AddStaffSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const toast = useToast()
   const [name, setName] = useState('')
+  const [personType, setPersonType] = useState<'Employee' | 'Vendor'>('Employee')
   const [mobile, setMobile] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -512,9 +595,10 @@ function AddStaffSheet({ open, onClose, onDone }: { open: boolean; onClose: () =
     setBusy(true)
     setErr(null)
     try {
-      await post('/my/pvc/staff', { name: name.trim(), ...(mobile ? { mobile } : {}) })
+      await post('/my/pvc/staff', { name: name.trim(), personType, ...(mobile ? { mobile } : {}) })
       toast.success('Staff added')
       setName('')
+      setPersonType('Employee')
       setMobile('')
       onDone()
     } catch (e) {
@@ -536,8 +620,14 @@ function AddStaffSheet({ open, onClose, onDone }: { open: boolean; onClose: () =
     >
       <div className="space-y-3">
         {err ? <MBanner tone="error">{err}</MBanner> : null}
-        <MField label="Name" required htmlFor="m-st-name">
-          <MInput id="m-st-name" value={name} onChange={(e) => setName(e.target.value)} />
+        <MField label="Person type" required htmlFor="m-st-type">
+          <MSelect id="m-st-type" value={personType} onChange={(e) => setPersonType(e.target.value as 'Employee' | 'Vendor')}>
+            <option value="Employee">Employee</option>
+            <option value="Vendor">Vendor</option>
+          </MSelect>
+        </MField>
+        <MField label="Full name" required htmlFor="m-st-name">
+          <MInput id="m-st-name" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
         </MField>
         <MField label="Mobile" htmlFor="m-st-mob">
           <MInput

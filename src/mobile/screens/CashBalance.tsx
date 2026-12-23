@@ -1,7 +1,9 @@
 // Cash balance confirmation (v1 MobileCashBalanceScreen): the daily CBR of the franchise's Full-Funding ATMs,
 // system (expected) vs physical closing, plus "My submissions" (CBR / Cash Loading) with their workflow status.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, FileSpreadsheet, RefreshCw, Wallet, AlertTriangle } from 'lucide-react'
+import { dailyLoader, dailyStore } from '@/data/cbr'
+import { apiEnabled } from '@/lib/api'
 import { fmtDate } from '../data/mobileSession'
 import { useMobileNav } from '../nav'
 import {
@@ -28,17 +30,23 @@ export default function CashBalance() {
   const { cbrSites, mappedCount } = useCashBalanceSites()
   const [selected, setSelected] = useState('')
   const site = cbrSites.find((x) => x.siteId === selected) ?? cbrSites[0]
-  const [refreshKey, setRefreshKey] = useState(0)
+  // re-read whenever the daily CBR store changes (Refresh loads it again from the server)
+  const daily = dailyStore.use()
+  const { loading } = dailyLoader.use()
+  // a CBR entry sent from this phone fills the day on the server, so read it again each time the screen opens
+  useEffect(() => {
+    if (apiEnabled) void dailyLoader.reload()
+  }, [])
   const cur = useMemo(() => {
-    void refreshKey
+    void daily
     return site ? latestBalance(site.siteId) : undefined
-  }, [site, refreshKey])
+  }, [site, daily])
   const diff = cur?.diff ?? 0
 
   return (
     <MScreen>
       <FranchiseBar />
-      <MField label="ATM">
+      <MField label="ATM ID">
         <MSelect value={site?.siteId ?? ''} onChange={(e) => setSelected(e.target.value)} disabled={!cbrSites.length}>
           {cbrSites.length === 0 ? <option value="">No Full-Funding CBR ATM ({mappedCount} site(s) mapped)</option> : null}
           {cbrSites.map((x) => (
@@ -51,8 +59,9 @@ export default function CashBalance() {
       {site && cur ? (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <MStat label="System / expected (CBR)" value={inr(cur.switchCash)} tone="sky" />
-            <MStat label="Physical closing count" value={inr(cur.physicalCash)} tone="teal" />
+            <MStat label="Expected closing" value={inr(cur.switchCash)} tone="sky" />
+            <MStat label="Closing Balance" value={inr(cur.physicalCash)} tone="teal" />
+            <MStat label="Switch Counter" value={inr(cur.switchCounter)} tone="indigo" />
           </div>
           <MBanner
             tone={diff === 0 ? 'success' : 'error'}
@@ -60,8 +69,8 @@ export default function CashBalance() {
           >
             Last checked: {cur.lastChecked}
           </MBanner>
-          <MButton block variant="soft" icon={RefreshCw} onClick={() => setRefreshKey((k) => k + 1)}>
-            Refresh switch ledger
+          <MButton block variant="soft" icon={RefreshCw} loading={loading} onClick={() => void dailyLoader.reload()}>
+            Refresh
           </MButton>
         </>
       ) : (

@@ -18,13 +18,12 @@ import { type MobileUser } from '../data/mobileMockData'
 
 interface MobileLoginScreenProps {
   onLoginSuccess: (user: MobileUser) => void
-  onContactSupport: () => void
 }
 
 import { apiLogin, apiResend, apiVerify, loadFranchiseData, type ApiLoginResult, type OtpPurpose } from '../data/franchiseApi'
 import { mobileApiOtpStart } from '@/mobile/data/mobileSession'
 
-export function MobileLoginScreen({ onLoginSuccess, onContactSupport }: MobileLoginScreenProps) {
+export function MobileLoginScreen({ onLoginSuccess }: MobileLoginScreenProps) {
   // Active demo persona
   const [selectedRole] = useState<'admin' | 'franchise' | 'team_leader'>('franchise')
 
@@ -738,13 +737,10 @@ export function MobileLoginScreen({ onLoginSuccess, onContactSupport }: MobileLo
 
             <button
               type="button"
-              onClick={() => {
-                setShowSupportModal(false)
-                onContactSupport()
-              }}
+              onClick={() => setShowSupportModal(false)}
               className="w-full h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
             >
-              Open In-App Help Ticket Desk
+              Sign in to raise a ticket
             </button>
           </div>
         </div>

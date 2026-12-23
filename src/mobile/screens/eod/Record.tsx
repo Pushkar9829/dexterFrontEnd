@@ -3,11 +3,13 @@
 import { useState } from 'react'
 import { KeyRound, Lock, Plus, RotateCcw, Wallet } from 'lucide-react'
 import {
+  EOD_DATA_COLS,
   acknowledgeCashAsync,
   completeness,
   frUser,
   generateOtcAsync,
   ledgerOf,
+  purposeOf,
   resubmitEodAsync,
   useEod,
   type EodRecord,
@@ -26,13 +28,18 @@ import {
   MField,
   MFilePick,
   MInput,
+  MList,
   MPill,
+  MRow,
   MScreen,
   MSection,
   MSheet,
+  MTextarea,
   cx,
 } from '@/mobile/ui'
-import { AckBox, signed, type Lang } from '../ops/parts'
+import { apiEnabled } from '@/lib/api'
+import { openFile } from '../accounts/gstApi'
+import { AckBox, SumRow, signed, type Lang } from '../ops/parts'
 import { needsMe } from '../ops/data'
 import { stageTone } from './Lists'
 import { useActionAccess } from '@/mobile/nav'
@@ -44,6 +51,7 @@ export function EodRecordView({ id, onOpening }: { id: string | null; onOpening:
   const { records } = useEod()
   const r = records.find((x) => x.id === id)
   const [sheet, setSheet] = useState<Sheet>(null)
+  const toast = useToast()
   const can = useActionAccess()
   if (!r)
     return (
@@ -59,7 +67,7 @@ export function EodRecordView({ id, onOpening }: { id: string | null; onOpening:
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[12px] font-semibold text-slate-500">
-              {r.id} · {r.type}
+              {r.id} · {purposeOf(r)}
             </p>
             <p className="mt-0.5 text-[18px] font-bold text-slate-900">{r.atmId}</p>
             <p className="text-[12px] text-slate-500">
@@ -100,7 +108,7 @@ export function EodRecordView({ id, onOpening }: { id: string | null; onOpening:
                         : done
                           ? 'bg-emerald-500 text-white'
                           : i === current
-                            ? 'bg-[#1e3f95] text-white'
+                            ? 'bg-[#1453ca] text-white'
                             : 'bg-slate-100 text-slate-400',
                     )}
                   >
@@ -129,30 +137,137 @@ export function EodRecordView({ id, onOpening }: { id: string | null; onOpening:
       <MCard className="p-4">
         <MFacts
           items={[
-            { label: 'Counter slip', value: `${inr(r.counterSlip.amount)} · ${r.counterSlip.slipNo}` },
-            {
-              label: '₹40,000 rule',
-              value: r.rule.passed ? 'Passed' : `Failed${r.rule.decision ? ` · ${r.rule.decision}` : ' · under review'}`,
+            { label: 'ATM ID', value: r.atmId },
+            { label: 'Purpose', value: purposeOf(r) },
+            { label: 'Docket Number', value: r.docket?.no ?? 'Generated on verification' },
+            { label: 'Franchise', value: r.franchiseName },
+            { label: 'Mobile No.', value: r.mobileNo },
+            { label: 'EOD Date', value: fmtDate(r.eodDate) },
+            { label: 'Site Type', value: `${r.funding === 'Full Funding' ? 'FFM' : 'SF'} (${r.funding})` },
+            { label: 'EOD category', value: r.category ?? '' },
+            r.type === 'Cash Audit' && {
+              label: 'Cash audit reason',
+              value: `${r.auditReason ?? ''}${r.auditReasonOther ? `: ${r.auditReasonOther}` : ''}`,
             },
-            { label: 'Category', value: r.category ?? '' },
-            { label: 'Docket', value: r.docket?.no ?? '' },
-            { label: 'OTC', value: r.otc ? `${r.otc.code} (view only)` : '' },
-            { label: 'History', value: r.historyRef ? r.historyRef.ledger : ledgerOf(r.funding) },
-            { label: 'Declared cash', value: inr(r.declaredCash) },
-            r.cash ? { label: r.cash.mode, value: inr(r.cash.amount) } : null,
+            { label: 'History ledger', value: ledgerOf(r.funding) },
+            { label: 'Channel', value: r.channel },
+            { label: 'Remark', value: r.remark },
           ]}
         />
       </MCard>
 
+      {r.rule.skipped ? null : (
+        <MSection title="Counter slip and ₹40,000 rule">
+          <MCard className="p-4">
+            <MFacts
+              items={[
+                { label: 'Slip no.', value: r.counterSlip.slipNo },
+                { label: 'Slip date', value: fmtDate(r.counterSlip.slipDate) },
+                { label: 'Slip amount', value: inr(r.counterSlip.amount) },
+                { label: 'Declared cash', value: inr(r.declaredCash) },
+                { label: 'Rule', value: r.rule.passed ? 'Passed' : 'Failed' },
+                !r.rule.passed && {
+                  label: 'Exception decision',
+                  value: r.rule.decision ? `${r.rule.decision}${r.rule.remark ? `: ${r.rule.remark}` : ''}` : 'Pending',
+                },
+              ]}
+            />
+          </MCard>
+        </MSection>
+      )}
+
+      <MSection title="CBR - For Physical Cash Summary">
+        <MCard className="p-4 text-[13px] text-slate-700">
+          <p className="font-semibold text-slate-900">
+            {r.cbrRecord
+              ? `Available & Attached · ${r.cbrRecord.recordId} (${r.cbrRecord.status})`
+              : `No ${r.funding === 'Self Funding' ? 'cash loading' : 'CBR'} entry attached`}
+          </p>
+          {r.cbrSummary ? (
+            <p className="mt-1">
+              Physical: {inr(r.cbrSummary.physicalTotal)} · Replenished: {inr(r.cbrSummary.replenishTotal)} · Dispensed:{' '}
+              {inr(r.cbrSummary.dispensedTotal)} · Closing: {inr(r.cbrSummary.closingTotal)}
+              {r.cbrSummary.remarks ? ` · ${r.cbrSummary.remarks}` : ''}
+            </p>
+          ) : null}
+        </MCard>
+      </MSection>
+
+      {r.eodData ? (
+        <MSection title="EOD Data">
+          <MCard className="px-3.5 py-1">
+            {r.eodData.at ? <SumRow label="EOD Date & Time" value={fmtDayTime(r.eodData.at)} /> : null}
+            {EOD_DATA_COLS.map((c) => (
+              <SumRow
+                key={c.key}
+                label={
+                  <>
+                    {c.label}
+                    <span className="block text-[11px] text-slate-400">
+                      {r
+                        .eodData!.rows.filter((x) => x[c.key])
+                        .map((x) => `₹${x.denom}: ${inr(x[c.key])}`)
+                        .join(' · ')}
+                    </span>
+                  </>
+                }
+                value={inr(r.eodData!.totals[c.key])}
+              />
+            ))}
+          </MCard>
+        </MSection>
+      ) : null}
+
+      <MSection title="Files">
+        <MList>
+          {[
+            { label: 'Counter Slip', name: r.counterSlip.file, fileId: r.counterSlip.fileId },
+            r.counterFile && { label: 'Counter 1', name: r.counterFile.name, fileId: r.counterFile.fileId },
+            r.counter2File && { label: 'Counter 2', name: r.counter2File.name, fileId: r.counter2File.fileId },
+          ].map((x) =>
+            x ? (
+              <MRow
+                key={x.label}
+                tone="sky"
+                title={x.label}
+                subtitle={x.name || '—'}
+                onClick={
+                  apiEnabled && x.fileId
+                    ? () => void openFile(x.fileId!).catch((e: Error) => toast.error('Could not open the file', e.message))
+                    : undefined
+                }
+              />
+            ) : null,
+          )}
+        </MList>
+      </MSection>
+
+      {r.cash ? (
+        <MSection title="Cash acknowledgement">
+          <MCard className="p-4">
+            <MFacts
+              items={[
+                { label: 'Mode', value: r.cash.mode },
+                { label: 'Amount', value: inr(r.cash.amount) },
+                { label: 'Acknowledged by', value: `${r.cash.by} · ${fmtDayTime(r.cash.at)}` },
+                { label: 'Remarks', value: r.cash.remarks },
+              ]}
+            />
+          </MCard>
+        </MSection>
+      ) : null}
+
       {r.otc ? (
         <MCard className="flex items-center gap-3 p-4">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#eaf0fb] text-[#1e3f95]">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f2fc] text-[#1453ca]">
             <Lock size={19} />
           </span>
           <div className="min-w-0">
             <p className="font-mono text-[20px] font-bold tracking-wider text-slate-900">{r.otc.code}</p>
             <p className="text-[12px] text-slate-500">
-              by {r.otc.generatedBy} · {fmtDayTime(r.otc.generatedAt)}
+              OTC by {r.otc.generatedBy}
+              {r.otc.designation ? ` (${r.otc.designation})` : ''}
+              {r.otc.mobile ? ` · ${r.otc.mobile}` : ''} · {fmtDayTime(r.otc.generatedAt)}
             </p>
           </div>
         </MCard>
@@ -180,6 +295,10 @@ export function EodRecordView({ id, onOpening }: { id: string | null; onOpening:
                   {fmtDate(e.at.slice(0, 10))}
                   {e.verifiedBy ? ` · verified by ${e.verifiedBy}` : ''}
                 </p>
+                <p className="text-[12px] text-slate-500">
+                  Authorised by {e.authorizedBy} · cash counted by {e.countedBy}
+                </p>
+                {e.remarks ? <p className="text-[12px] text-slate-600">{e.remarks}</p> : null}
               </MCard>
             ))}
           </div>
@@ -268,14 +387,14 @@ function ResubmitSheet({ r, open, onClose }: { r: EodRecord; open: boolean; onCl
           setRaw(null)
           setRe((p) => ({ ...p, file: '' }))
         }}
-        accept="image/*,.pdf"
+        accept=".jpg,.jpeg,.png,.pdf"
         label="Corrected counter slip"
       />
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Slip no.">
+        <MField label="Slip no." required>
           <MInput value={re.slipNo} onChange={(e) => setRe((p) => ({ ...p, slipNo: e.target.value }))} />
         </MField>
-        <MField label="Slip amount ₹">
+        <MField label="Slip amount (₹)" required>
           <MInput type="number" inputMode="numeric" value={re.amount} onChange={(e) => setRe((p) => ({ ...p, amount: e.target.value }))} />
         </MField>
       </div>
@@ -309,19 +428,22 @@ function OtcSheet({ r, open, onClose }: { r: EodRecord; open: boolean; onClose: 
       }
     >
       <MBanner tone="info">Authorized user only. The OTC is generated once, linked to this EOD and shown view-only.</MBanner>
-      <MField label="Authorized user name">
+      <MField label="Authorised user name" required>
         <MInput value={otc.name} onChange={(e) => setOtc((p) => ({ ...p, name: e.target.value }))} />
       </MField>
-      <MField label="Designation">
+      <MField label="Designation" required>
         <MInput value={otc.designation} onChange={(e) => setOtc((p) => ({ ...p, designation: e.target.value }))} />
       </MField>
-      <MField label="Mobile (10 digits)">
+      <MField label="Registered mobile (10 digits)" required>
         <MInput
           inputMode="numeric"
           maxLength={10}
           value={otc.mobile}
           onChange={(e) => setOtc((p) => ({ ...p, mobile: e.target.value.replace(/\D/g, '') }))}
         />
+      </MField>
+      <MField label="Purpose" required>
+        <MInput maxLength={200} value={otc.purpose} onChange={(e) => setOtc((p) => ({ ...p, purpose: e.target.value }))} />
       </MField>
     </MSheet>
   )
@@ -330,6 +452,7 @@ function OtcSheet({ r, open, onClose }: { r: EodRecord; open: boolean; onClose: 
 function AckCashSheet({ r, open, onClose }: { r: EodRecord; open: boolean; onClose: () => void }) {
   const toast = useToast()
   const [cash, setCash] = useState('')
+  const [remarks, setRemarks] = useState('')
   const [lang, setLang] = useState<Lang>('Hindi')
   const [ack, setAck] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -337,7 +460,7 @@ function AckCashSheet({ r, open, onClose }: { r: EodRecord; open: boolean; onClo
   const ff = r.funding === 'Full Funding'
   const go = async () => {
     setBusy(true)
-    const e = await acknowledgeCashAsync(r.id, { amount: Number(cash), remarks: '', ackLang: lang, ackChecked: ack }, frUser(r.frId))
+    const e = await acknowledgeCashAsync(r.id, { amount: Number(cash), remarks, ackLang: lang, ackChecked: ack }, frUser(r.frId))
     setBusy(false)
     if (e) return toast.error('Not acknowledged', e)
     toast.success('Acknowledged', `${ledgerOf(r.funding)} updated`)
@@ -360,8 +483,11 @@ function AckCashSheet({ r, open, onClose }: { r: EodRecord; open: boolean; onClo
           {miss.join(', ')}
         </MBanner>
       ) : null}
-      <MField label={`${ff ? 'Replaced' : 'Loaded'} amount ₹`}>
+      <MField label={`${ff ? 'Replaced' : 'Loaded'} amount (₹)`} required>
         <MInput type="number" inputMode="numeric" value={cash} onChange={(e) => setCash(e.target.value)} />
+      </MField>
+      <MField label="Remarks">
+        <MTextarea rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
       </MField>
       <AckBox lang={lang} onLang={setLang} checked={ack} onChecked={setAck} />
     </MSheet>

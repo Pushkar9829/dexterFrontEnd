@@ -4,19 +4,21 @@ import { useState } from 'react'
 import { Building2, Coins, FileCheck, Landmark, PlusCircle } from 'lucide-react'
 import { useToast } from '@/ds/useToast'
 import { MActionBar, MBanner, MButton, MCard, MFacts, MHero, MPill, MRow, MList, MScreen, MSection, MSheet, cx } from '@/mobile/ui'
+import { openFile } from './gstApi'
 import { maskNo, type AccountsData, type AccountsNav } from './shared'
 
 export default function BankAccount({ d, type, nav }: { d: AccountsData; type: 'settlement' | 'payout'; nav: AccountsNav }) {
   const toast = useToast()
   const [doc, setDoc] = useState(false)
   const isS = type === 'settlement'
+  const live = d.live // server data only: no sample document, no name we do not have
   const s = d.settlementSite
   const p = d.payoutSite
   const docFile = d.dossier?.documents?.[3]?.file?.name
   const info = isS
     ? {
         title: 'Settlement account',
-        holder: s?.account?.holder ?? d.holderName,
+        holder: s?.account?.holder ?? (live ? '—' : d.holderName),
         bank: s?.account?.bank ?? 'Not mapped',
         accountNo: maskNo(s?.account?.accountNo),
         ifsc: s?.account?.ifsc ?? '—',
@@ -24,12 +26,12 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
         docName: docFile ?? 'Cancelled_cheque.pdf',
         docLabel: 'Cancelled cheque',
         previewTitle: `${s?.account?.bank ?? 'Bank'} - Cancelled cheque`,
-        status: s?.account ? `${s.account.approval} · settlement ${s.account.settlement}` : 'Pending',
+        status: s?.account ? `${s.atmId} · ${s.account.approval} · settlement ${s.account.settlement}` : 'Pending',
         ok: s?.account?.approval === 'Approved',
       }
     : {
         title: 'Payout account',
-        holder: d.holderName,
+        holder: p?.payout?.holder ?? (live ? 'Not available' : d.holderName),
         bank: p?.payout?.bank || 'Not mapped',
         accountNo: maskNo(p?.payout?.accountNo),
         ifsc: p?.payout?.ifsc || '—',
@@ -37,11 +39,15 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
         docName: docFile ?? 'Passbook.pdf',
         docLabel: 'Cancelled cheque / passbook',
         previewTitle: `${p?.payout?.bank || 'Bank'} - Passbook / cheque`,
-        status: p?.payout?.status ?? 'Pending',
+        status: p?.payout?.bank ? `${p.atmId} · ${p.payout.status}` : 'Not mapped',
         ok: p?.payout?.status === 'Mapped',
       }
   const pending = d.pendingRequests[type]
   const history = d.requestHistory(type)
+  const isLive = (atmId: string) => {
+    const x = d.sites.find((y) => y.atmId === atmId)
+    return isS ? x?.account?.approval === 'Approved' : x?.payout?.status === 'Mapped'
+  }
 
   return (
     <MScreen>
@@ -54,8 +60,9 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
       />
 
       {pending ? (
-        <MBanner tone="warning" title="Change request under verification">
-          You asked for <b>{pending.bankName}</b> ({pending.accountNo}) on {pending.date}. Dexter Finance will approve it.
+        <MBanner tone="warning" title="Change request waiting for approval">
+          You asked for <b>{pending.bankName}</b> ({pending.accountNo}) for {pending.atmId} on {pending.date}. Dexter Finance will approve
+          it.
         </MBanner>
       ) : null}
 
@@ -75,19 +82,65 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
         <MFacts cols={1} items={[{ label: 'Branch', value: info.branch }]} />
       </MCard>
 
-      <MSection title="Document on file">
-        <MList>
-          <MRow
-            icon={FileCheck}
-            tone="sky"
-            title={info.docLabel}
-            subtitle={docFile ?? 'On file with Dexter'}
-            onClick={() => setDoc(true)}
-            right={<span className="text-[13px] font-semibold text-[#1e3f95]">View</span>}
-            chevron={false}
-          />
-        </MList>
-      </MSection>
+      {d.sites.length > 1 ? (
+        <MSection title={`All ATMs · ${d.sites.length}`}>
+          <MList>
+            {d.sites.map((x) => {
+              const a = isS ? x.account : x.payout
+              const st = isS ? x.account?.approval : x.payout?.status
+              return (
+                <MRow
+                  key={x.atmId}
+                  icon={isS ? Landmark : Coins}
+                  title={x.atmId}
+                  subtitle={a?.bank ? `${a.bank} · ${maskNo(a.accountNo)} · ${a.ifsc || '—'}` : 'Not mapped'}
+                  right={
+                    a?.bank && st ? (
+                      <MPill tone={st === 'Approved' || st === 'Mapped' ? 'emerald' : 'amber'}>{st}</MPill>
+                    ) : (
+                      <MPill tone="slate">—</MPill>
+                    )
+                  }
+                />
+              )
+            })}
+          </MList>
+        </MSection>
+      ) : null}
+
+      {live && !isS && p?.payout?.documents?.length ? (
+        <MSection title="Document on file">
+          <MList>
+            {p.payout.documents.map((f) => (
+              <MRow
+                key={f.fileId}
+                icon={FileCheck}
+                tone="sky"
+                title={info.docLabel}
+                subtitle={f.name}
+                onClick={() => void openFile(f.fileId).catch((e: Error) => toast.error('Could not open the file', e.message))}
+                right={<span className="text-[13px] font-semibold text-[#1453ca]">View</span>}
+                chevron={false}
+              />
+            ))}
+          </MList>
+        </MSection>
+      ) : null}
+      {live ? null : (
+        <MSection title="Document on file">
+          <MList>
+            <MRow
+              icon={FileCheck}
+              tone="sky"
+              title={info.docLabel}
+              subtitle={docFile ?? 'On file with Dexter'}
+              onClick={() => setDoc(true)}
+              right={<span className="text-[13px] font-semibold text-[#1453ca]">View</span>}
+              chevron={false}
+            />
+          </MList>
+        </MSection>
+      )}
 
       {history.length ? (
         <MSection title={`My account requests · ${history.length}`}>
@@ -97,13 +150,15 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-[14px] font-bold text-slate-900">{r.bankName}</span>
                   <MPill tone={r.status === 'Approved' ? 'emerald' : r.status === 'Rejected' ? 'rose' : 'amber'}>
-                    {r.status === 'Pending' ? 'Pending' : r.status === 'Under Review' ? 'In verification' : r.status}
+                    {r.status === 'Under Review' ? 'Waiting for approval' : r.status}
                   </MPill>
                 </div>
                 <p className="mt-0.5 text-[12px] text-slate-500">
-                  {r.id} · <span className="font-mono">{r.accountNo}</span> · IFSC <span className="font-mono">{r.ifsc}</span> · {r.date}
+                  {r.id} · {r.atmId} · <span className="font-mono">{r.accountNo}</span> · IFSC <span className="font-mono">{r.ifsc}</span> ·{' '}
+                  {r.date}
                 </p>
-                <ReqSteps status={r.status} mapped={info.ok && r.status === 'Approved'} />
+                {r.reason ? <p className="mt-0.5 text-[12px] text-slate-600">Reason: {r.reason}</p> : null}
+                <ReqSteps status={r.status} reason={r.rejectReason} mapped={r.status === 'Approved' && isLive(r.atmId)} />
               </div>
             ))}
           </MList>
@@ -121,7 +176,7 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
       </MActionBar>
 
       <MSheet
-        open={doc}
+        open={doc && !live}
         title={info.previewTitle}
         subtitle={info.docName}
         onClose={() => setDoc(false)}
@@ -136,10 +191,10 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
           </>
         }
       >
-        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-[#eaf0fb] p-4">
+        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-[#e8f2fc] p-4">
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <span className="flex items-center gap-1.5 text-[13px] font-bold text-slate-900 uppercase">
-              <Building2 size={16} className="text-[#1e3f95]" />
+              <Building2 size={16} className="text-[#1453ca]" />
               {(isS ? s?.account?.bank : p?.payout?.bank) || '—'}
             </span>
             <MPill tone="emerald">Verified</MPill>
@@ -167,12 +222,12 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
   )
 }
 
-/** Pending → In verification (Dexter Finance) → Approved (Admin) → Mapped as the live account. */
-function ReqSteps({ status, mapped }: { status: string; mapped: boolean }) {
+/** Sent → Waiting for approval (Dexter Finance) → Approved → Mapped as the live account. */
+function ReqSteps({ status, reason, mapped }: { status: string; reason?: string; mapped: boolean }) {
   if (status === 'Rejected')
-    return <p className="mt-1.5 text-[12px] font-semibold text-rose-600">Rejected by Dexter — see the e-mail for the reason.</p>
+    return <p className="mt-1.5 text-[12px] font-semibold text-rose-600">{reason ? `Rejected: ${reason}` : 'Rejected by Dexter.'}</p>
   const at = mapped ? 4 : status === 'Approved' ? 3 : status === 'Under Review' ? 2 : 1
-  const steps = ['Pending', 'In verification', 'Approved', 'Mapped']
+  const steps = ['Sent', 'Waiting', 'Approved', 'Mapped']
   return (
     <ol className="mt-2 grid grid-cols-4 gap-1">
       {steps.map((t, i) => (

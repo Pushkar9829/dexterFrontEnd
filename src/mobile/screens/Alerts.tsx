@@ -22,7 +22,7 @@ function AlertRow({ a, onOpen }: { a: MobileAlert; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className={cx('flex min-h-[68px] w-full items-start gap-3 px-3.5 py-3 text-left active:bg-slate-50', !a.read && 'bg-[#f5f8fe]')}
+      className={cx('flex min-h-[68px] w-full items-start gap-3 px-3.5 py-3 text-left active:bg-slate-50', !a.read && 'bg-[#f8fbff]')}
     >
       <span className={cx('mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl', TONE[k.tone].soft)}>
         <k.icon size={19} />

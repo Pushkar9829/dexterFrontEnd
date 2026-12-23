@@ -42,7 +42,7 @@ export default function GstReadyPopup({ d, nav }: { d: AccountsData; nav: Accoun
             title={`${monthLabel(i.data.month)} · ${i.atmId ?? ''}`}
             subtitle={
               i.status === 'Rejected'
-                ? `Returned: ${i.rejectReason ?? 'see the invoice'}`
+                ? `Rejected: ${i.rejectReason ?? 'see the invoice'}`
                 : `Invoice ${i.recordId} · serial ${i.data.billingSerial ?? i.data.invoiceNumber ?? '—'}`
             }
             right={<span className="text-[13px] font-bold tabular-nums text-slate-900">{rs((i.data.invoiceAmount ?? 0) / 100)}</span>}

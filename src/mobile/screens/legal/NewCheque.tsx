@@ -25,6 +25,7 @@ import {
 } from '@/mobile/ui'
 import { useBanks } from '@/mobile/banks'
 import { useMasterOptions } from '@/lib/masters'
+import { ACCEPT, FILE_HINT, fileProblem } from './files'
 import type { LegalData } from './useLegalData'
 import { todayIso } from '@/lib/format'
 
@@ -61,8 +62,10 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
     if (bank.trim().length < 2) e.bank = 'Pick or type the bank.'
     if (!/^\d{9,18}$/.test(acc.trim())) e.acc = 'Account number: 9 to 18 digits (usually 15).'
     if (purpose.trim().length < 2) e.purpose = 'Enter the purpose.'
-    if (docket.trim().length < 3) e.docket = 'Enter the POD / docket number.'
-    if (!sentOn) e.sentOn = 'Enter the dispatch date.'
+    if (docket.trim().length < 3) e.docket = 'Enter the POD Number (at least 3 characters).'
+    if (file && fileProblem(file)) e.file = fileProblem(file)!
+    if (receipt && fileProblem(receipt)) e.receipt = fileProblem(receipt)!
+    if (!sentOn) e.sentOn = 'Enter the POD Date.'
     setErr(e)
     if (!Object.keys(e).length) setAsk(true)
   }
@@ -120,6 +123,7 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
       accountNumber: acc.trim(),
       chequeNumber: num.trim(),
       allottedTo: allotted,
+      purpose: purpose.trim(),
     }
     const rec = data.chequeRecords.find((r) => r.siteId === site.siteId)
     if (rec)
@@ -128,6 +132,7 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
         documents: [...rec.documents, ...doc],
         frPod: docket.trim(),
         frPodDate: sentOn,
+        courierName: courier,
         acknowledgement: 'Pending',
         remark: note,
       })
@@ -142,6 +147,7 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
         frBankName: bank.trim(),
         frPod: docket.trim(),
         frPodDate: sentOn,
+        courierName: courier,
         hitachiChequeNumber: allotted === 'Hitachi' || allotted === 'Both' ? num.trim() : '',
         dexterChequeNumber: allotted === 'Dexter' || allotted === 'Both' ? num.trim() : '',
         podToBank: '',
@@ -177,18 +183,7 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
             ))}
           </MSelect>
         </MField>
-        <MField label="Cheque number" required htmlFor="chq-no" error={err.num}>
-          <MInput
-            id="chq-no"
-            inputMode="numeric"
-            className="font-mono"
-            value={num}
-            invalid={!!err.num}
-            onChange={(e) => setNum(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="e.g. 449105"
-          />
-        </MField>
-        <MField label="Bank name" required htmlFor="chq-bank" error={err.bank}>
+        <MField label="FR Bank Name" required htmlFor="chq-bank" error={err.bank}>
           <MSearchSelect
             id="chq-bank"
             value={bank}
@@ -198,7 +193,13 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
             invalid={!!err.bank}
           />
         </MField>
-        <MField label="Account No" required htmlFor="chq-acc" error={err.acc} hint="The account the cheque is drawn on (usually 15 digits)">
+        <MField
+          label="Account Number"
+          required
+          htmlFor="chq-acc"
+          error={err.acc}
+          hint="The account the cheque is drawn on (usually 15 digits)"
+        >
           <MInput
             id="chq-acc"
             inputMode="numeric"
@@ -207,6 +208,17 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
             invalid={!!err.acc}
             onChange={(e) => setAcc(e.target.value.replace(/\D/g, '').slice(0, 18))}
             placeholder="e.g. 918020087654321"
+          />
+        </MField>
+        <MField label="Cheque Number" required htmlFor="chq-no" error={err.num}>
+          <MInput
+            id="chq-no"
+            inputMode="numeric"
+            className="font-mono"
+            value={num}
+            invalid={!!err.num}
+            onChange={(e) => setNum(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            placeholder="e.g. 449105"
           />
         </MField>
         <MField label="Allotted to" htmlFor="chq-to">
@@ -222,22 +234,30 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
           <MInput id="chq-amt" value="0" readOnly disabled />
         </MField>
         <MField label="Purpose" required htmlFor="chq-purpose" error={err.purpose}>
-          <MInput id="chq-purpose" value={purpose} invalid={!!err.purpose} onChange={(e) => setPurpose(e.target.value)} />
+          <MInput id="chq-purpose" maxLength={200} value={purpose} invalid={!!err.purpose} onChange={(e) => setPurpose(e.target.value)} />
         </MField>
-        <MField label="Upload Cheque Copy Document (PDF / Image)">
-          <MFilePick
-            file={file}
-            onPick={setFile}
-            onClear={() => setFile(null)}
-            accept="application/pdf,image/*"
-            hint="PDF or photo of the cheque"
-          />
+        <MField label="Upload Cheque Copy Document (PDF / Image)" error={err.file}>
+          <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept={ACCEPT} hint={FILE_HINT} />
         </MField>
       </MCard>
 
       <MSection title="Dispatch to Dexter India">
         <MCard className="space-y-4 p-4">
-          <MField label="Sent by (courier / Speed Post)" required htmlFor="chq-courier">
+          <MField label="POD Date" required htmlFor="chq-sent" error={err.sentOn}>
+            <MInput id="chq-sent" type="date" max={todayIso()} value={sentOn} onChange={(e) => setSentOn(e.target.value)} />
+          </MField>
+          <MField label="POD Number" required htmlFor="chq-docket" error={err.docket}>
+            <MInput
+              id="chq-docket"
+              className="font-mono uppercase"
+              value={docket}
+              maxLength={40}
+              invalid={!!err.docket}
+              onChange={(e) => setDocket(e.target.value.toUpperCase())}
+              placeholder="e.g. EK123456789IN"
+            />
+          </MField>
+          <MField label="Postal Service Name" required htmlFor="chq-courier">
             <MSelect id="chq-courier" value={courier} onChange={(e) => setCourier(e.target.value)}>
               {[...couriers, ...(couriers.some((c) => c.value === courier) ? [] : [{ value: courier, label: courier }])].map((c) => (
                 <option key={c.value} value={c.value}>
@@ -246,26 +266,13 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
               ))}
             </MSelect>
           </MField>
-          <MField label="POD / docket number" required htmlFor="chq-docket" error={err.docket}>
-            <MInput
-              id="chq-docket"
-              className="font-mono uppercase"
-              value={docket}
-              invalid={!!err.docket}
-              onChange={(e) => setDocket(e.target.value.toUpperCase())}
-              placeholder="e.g. EK123456789IN"
-            />
-          </MField>
-          <MField label="Dispatch date" required htmlFor="chq-sent" error={err.sentOn}>
-            <MInput id="chq-sent" type="date" max={todayIso()} value={sentOn} onChange={(e) => setSentOn(e.target.value)} />
-          </MField>
-          <MField label="Courier receipt photo">
+          <MField label="Courier receipt photo" error={err.receipt}>
             <MFilePick
               file={receipt}
               onPick={setReceipt}
               onClear={() => setReceipt(null)}
-              accept="image/*,application/pdf"
-              hint="Photo of the courier / Speed Post receipt"
+              accept={ACCEPT}
+              hint={FILE_HINT}
               label="Take or choose a photo"
             />
           </MField>

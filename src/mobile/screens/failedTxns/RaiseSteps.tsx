@@ -1,4 +1,6 @@
+// Field names and their order follow the CRM form (modules/service/disputes/FtdForm).
 // Steps of "Raise a failed-transaction dispute": ATM & transaction → customer & what happened → review.
+import { useState } from 'react'
 import { FTD_TXN_TYPES, type FtdInput } from '@/data/failedTxnDisputes'
 import { atmInfo } from '@/modules/operations/recon/atmDirectory'
 import { resolveSite } from '@/lib/siteRef'
@@ -7,6 +9,7 @@ import { fmtDate } from '@/mobile/data/mobileSession'
 import { MBanner, MFacts, MField, MFilePick, MInput, MSelect, MTextarea } from '@/mobile/ui'
 import { MBlock } from '../complaints/parts'
 import { useMasterOptions } from '@/lib/masters'
+import { todayIso } from '@/lib/format'
 
 type P = { f: FtdInput; set: <K extends keyof FtdInput>(k: K, v: FtdInput[K]) => void; errors: Record<string, string> }
 
@@ -14,7 +17,7 @@ type P = { f: FtdInput; set: <K extends keyof FtdInput>(k: K, v: FtdInput[K]) =>
 export const machineTypeOf = (f: FtdInput) => resolveSite(f.atmId)?.machineType || f.machineType
 
 /** validateFtd keys checked on each step. */
-export const STEP_KEYS = { txn: ['atmId', 'txnDate', 'rrn', 'amount'], customer: ['customerName', 'bankName', 'remarks'] } as const
+export const STEP_KEYS = { txn: ['atmId', 'txnDate'], customer: ['customerName', 'bankName', 'rrn', 'amount', 'remarks'] } as const
 
 export function TxnStep({ f, set, errors, atms }: P & { atms: string[] }) {
   const info = atmInfo(f.atmId)
@@ -44,7 +47,7 @@ export function TxnStep({ f, set, errors, atms }: P & { atms: string[] }) {
           <MInput id="ftd-machine" readOnly value={machineTypeOf(f)} className="bg-slate-50" />
         </MField>
       </div>
-      <MField label="TXN Type" htmlFor="ftd-type">
+      <MField label="TXN Type" required htmlFor="ftd-type">
         <MSelect id="ftd-type" value={f.txnType} onChange={(e) => set('txnType', e.target.value)}>
           {txnTypes.map((t) => (
             <option key={t.value} value={t.value}>
@@ -53,36 +56,23 @@ export function TxnStep({ f, set, errors, atms }: P & { atms: string[] }) {
           ))}
         </MSelect>
       </MField>
-      <MField label="Amount (₹)" required htmlFor="ftd-amt" error={errors.amount}>
-        <MInput
-          id="ftd-amt"
-          inputMode="numeric"
-          invalid={!!errors.amount}
-          value={f.amount ? String(f.amount) : ''}
-          onChange={(e) => set('amount', Number(e.target.value.replace(/\D/g, '')))}
-          placeholder="0"
-        />
-      </MField>
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Date" required htmlFor="ftd-date" error={errors.txnDate}>
-          <MInput id="ftd-date" type="date" invalid={!!errors.txnDate} value={f.txnDate} onChange={(e) => set('txnDate', e.target.value)} />
+        <MField label="TXN Date" required htmlFor="ftd-date" error={errors.txnDate}>
+          <MInput
+            id="ftd-date"
+            type="date"
+            max={todayIso()}
+            invalid={!!errors.txnDate}
+            value={f.txnDate}
+            onChange={(e) => set('txnDate', e.target.value)}
+          />
         </MField>
-        <MField label="Time" htmlFor="ftd-time">
+        <MField label="TXN Time" htmlFor="ftd-time">
           <MInput id="ftd-time" type="time" value={f.txnTime} onChange={(e) => set('txnTime', e.target.value)} />
         </MField>
       </div>
-      <MField label="RRN" required htmlFor="ftd-rrn" error={errors.rrn} hint="12 digits, printed on the customer's slip">
-        <MInput
-          id="ftd-rrn"
-          inputMode="numeric"
-          maxLength={12}
-          invalid={!!errors.rrn}
-          value={f.rrn}
-          onChange={(e) => set('rrn', e.target.value.replace(/\D/g, ''))}
-        />
-      </MField>
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Txn ID" htmlFor="ftd-txnid">
+        <MField label="TXN ID" htmlFor="ftd-txnid">
           <MInput id="ftd-txnid" value={f.txnId} onChange={(e) => set('txnId', e.target.value)} />
         </MField>
         <MField label="UTR" htmlFor="ftd-utr">
@@ -93,10 +83,11 @@ export function TxnStep({ f, set, errors, atms }: P & { atms: string[] }) {
   )
 }
 
-export function CustomerStep({ f, set, errors }: P) {
+export function CustomerStep({ f, set, errors, onSlip }: P & { onSlip: (file: File | null) => void }) {
+  const [amount, setAmount] = useState(f.amount ? String(f.amount) : '')
   return (
     <>
-      <MField label="Customer name" required htmlFor="ftd-name" error={errors.customerName}>
+      <MField label="Name" required htmlFor="ftd-name" error={errors.customerName}>
         <MInput
           id="ftd-name"
           invalid={!!errors.customerName}
@@ -107,27 +98,63 @@ export function CustomerStep({ f, set, errors }: P) {
       <MField label="Customer mobile" htmlFor="ftd-mob">
         <MInput id="ftd-mob" inputMode="tel" value={f.customerMobile} onChange={(e) => set('customerMobile', e.target.value)} />
       </MField>
-      <MField label="Customer's bank" required htmlFor="ftd-bank" error={errors.bankName}>
+      <MField label="Account No" htmlFor="ftd-acc">
+        <MInput id="ftd-acc" value={f.accountNo} onChange={(e) => set('accountNo', e.target.value)} />
+      </MField>
+      <MField label="Bank Name" required htmlFor="ftd-bank" error={errors.bankName}>
         <MInput id="ftd-bank" invalid={!!errors.bankName} value={f.bankName} onChange={(e) => set('bankName', e.target.value)} />
       </MField>
-      <MField label="Branch Name" htmlFor="ftd-branch">
-        <MInput id="ftd-branch" value={f.branch} onChange={(e) => set('branch', e.target.value)} />
-      </MField>
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Account No" htmlFor="ftd-acc">
-          <MInput id="ftd-acc" value={f.accountNo} onChange={(e) => set('accountNo', e.target.value)} />
+        <MField label="IFSC Code" htmlFor="ftd-ifsc">
+          <MInput id="ftd-ifsc" value={f.ifscCode} onChange={(e) => set('ifscCode', e.target.value.toUpperCase())} />
         </MField>
-        <MField label="Card Last 4 Digits" htmlFor="ftd-card">
+        <MField label="Card Details" htmlFor="ftd-card">
           <MInput
             id="ftd-card"
             inputMode="numeric"
             maxLength={4}
+            placeholder="Last 4 digits"
             value={f.cardDetails}
             onChange={(e) => set('cardDetails', e.target.value.replace(/\D/g, '').slice(0, 4))}
           />
         </MField>
       </div>
-      <MField label="What happened?" required htmlFor="ftd-rem" error={errors.remarks}>
+      <MField label="Branch" htmlFor="ftd-branch">
+        <MInput id="ftd-branch" value={f.branch} onChange={(e) => set('branch', e.target.value)} />
+      </MField>
+      <MField label="RRN" required htmlFor="ftd-rrn" error={errors.rrn} hint="12 digits, printed on the customer's slip">
+        <MInput
+          id="ftd-rrn"
+          inputMode="numeric"
+          maxLength={12}
+          invalid={!!errors.rrn}
+          value={f.rrn}
+          onChange={(e) => set('rrn', e.target.value.replace(/\D/g, ''))}
+        />
+      </MField>
+      <MField label="Amount (₹)" required htmlFor="ftd-amt" error={errors.amount}>
+        <MInput
+          id="ftd-amt"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="0.01"
+          invalid={!!errors.amount}
+          value={amount}
+          onChange={(e) => (setAmount(e.target.value), set('amount', Math.round((Number(e.target.value) || 0) * 100) / 100))}
+          placeholder="0"
+        />
+      </MField>
+      <MField label="TXN Slip">
+        <MFilePick
+          file={f.txnSlipName ? { name: f.txnSlipName } : null}
+          accept="image/*,.pdf"
+          label="Attach slip or receipt"
+          onPick={onSlip}
+          onClear={() => onSlip(null)}
+        />
+      </MField>
+      <MField label="Remarks" required htmlFor="ftd-rem" error={errors.remarks}>
         <MTextarea
           id="ftd-rem"
           rows={3}
@@ -135,15 +162,6 @@ export function CustomerStep({ f, set, errors }: P) {
           value={f.remarks}
           onChange={(e) => set('remarks', e.target.value)}
           placeholder="e.g. Card debited ₹2,000 but no cash came out"
-        />
-      </MField>
-      <MField label="Txn slip / customer receipt">
-        <MFilePick
-          file={f.txnSlipName ? { name: f.txnSlipName } : null}
-          accept="image/*,.pdf"
-          label="Attach slip or receipt"
-          onPick={(x) => set('txnSlipName', x.name)}
-          onClear={() => set('txnSlipName', undefined)}
         />
       </MField>
     </>
@@ -162,10 +180,8 @@ export function ReviewStep({ f, errors }: { f: FtdInput; errors: Record<string, 
             { label: 'Site ID', value: `${info.siteId} · ${info.funding}` },
             { label: 'Machine Type', value: machineTypeOf(f) },
             { label: 'TXN Type', value: f.txnType },
-            { label: 'Amount', value: rupees(f.amount) },
-            { label: 'Date', value: `${fmtDate(f.txnDate)}${f.txnTime ? ` ${f.txnTime}` : ''}` },
-            { label: 'RRN', value: f.rrn },
-            { label: 'Txn ID', value: f.txnId },
+            { label: 'TXN Date & Time', value: `${fmtDate(f.txnDate)}${f.txnTime ? ` ${f.txnTime}` : ''}` },
+            { label: 'TXN ID', value: f.txnId },
             { label: 'UTR', value: f.utr },
           ]}
         />
@@ -175,21 +191,24 @@ export function ReviewStep({ f, errors }: { f: FtdInput; errors: Record<string, 
           items={[
             { label: 'Name', value: f.customerName },
             { label: 'Mobile', value: f.customerMobile },
-            { label: 'Bank', value: f.bankName },
-            { label: 'Branch Name', value: f.branch },
             { label: 'Account No', value: f.accountNo },
-            { label: 'Card Last 4 Digits', value: f.cardDetails },
-            { label: 'Slip', value: f.txnSlipName ?? 'None' },
+            { label: 'Bank Name', value: f.bankName },
+            { label: 'IFSC Code', value: f.ifscCode },
+            { label: 'Card Details', value: f.cardDetails },
+            { label: 'Branch', value: f.branch },
+            { label: 'RRN', value: f.rrn },
+            { label: 'Amount (₹)', value: rupees(f.amount) },
+            { label: 'TXN Slip', value: f.txnSlipName ?? 'None' },
           ]}
         />
-        <p className="mt-3 text-[11px] font-medium text-slate-500">What happened</p>
+        <p className="mt-3 text-[11px] font-medium text-slate-500">Remarks</p>
         <p className="mt-0.5 text-[14px] whitespace-pre-line text-slate-800">{f.remarks}</p>
       </MBlock>
       <MBlock title="Communication & Remark">
         <MFacts
           items={[
-            { label: 'Complaint Number', value: 'Generated on submit' },
-            { label: 'Complaint Status', value: 'Pending Verification' },
+            { label: 'Ticket Number', value: 'Generated on submit' },
+            { label: 'Status', value: 'Pending Verification' },
           ]}
         />
       </MBlock>

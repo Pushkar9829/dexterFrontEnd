@@ -13,7 +13,9 @@ import { useMasterOptions } from '@/lib/masters'
 import {
   MBanner,
   MButton,
+  MCard,
   MEmpty,
+  MFacts,
   MField,
   MHero,
   MInput,
@@ -29,7 +31,7 @@ import {
   inr,
 } from '../ui'
 import { FranchiseBar } from './ops/parts'
-import { useActionAccess } from '../nav'
+import { useActionAccess, useView } from '../nav'
 import { todayIso } from '@/lib/format'
 
 /** Daily indent / withdrawal (/my/cash-submissions): the server takes View Own / Create on either cash register. */
@@ -52,6 +54,15 @@ type AlfRow = {
   approvedAmountPaise?: number
   purpose: string
   status: string
+  siteId?: string
+  atmLocation?: string
+  remarks?: string
+  rejectReason?: string
+  disbursementDate?: string
+  disbursementRef?: string
+  expectedRecoveryDate?: string
+  actualRecoveryDate?: string
+  recoveries?: { recoveryId: string; date: string; amountPaise: number; mode: string; remarks?: string }[]
 }
 type SubRow = { submissionId: string; atmId: string; date: string; dailyIndentPaise: number; cashWithdrawalPaise: number; usedBy?: string }
 type Page<T> = { items: T[] }
@@ -76,7 +87,7 @@ export default function Alf() {
     <MScreen>
       <FranchiseBar />
       <MHero
-        tone="emerald"
+        tone="brand"
         icon={HandCoins}
         eyebrow="Cash requests"
         title={tab === 'alf' ? 'ALF request' : 'Daily indent & withdrawal'}
@@ -109,6 +120,70 @@ export default function Alf() {
   )
 }
 
+/** One request: the same facts as the CRM record (AlfRegister), read-only. */
+function AlfRecord({ r }: { r: AlfRow }) {
+  const recovered = (r.recoveries ?? []).reduce((a, x) => a + x.amountPaise, 0)
+  const day = (d?: string) => (d ? fmtDate(d) : undefined)
+  return (
+    <>
+      <MCard className="p-3.5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="text-[16px] font-bold text-slate-900">{r.alfId}</span>
+          <MPill tone={TONE[r.status] ?? 'slate'}>{r.status}</MPill>
+        </div>
+        <MFacts
+          items={[
+            { label: 'Request date', value: fmtDate(r.requestDate) },
+            { label: 'Site ID / ATM ID', value: [r.siteId, r.atmId].filter(Boolean).join(' / ') },
+            { label: 'Requested amount', value: inr(r.requestedAmountPaise / 100) },
+            { label: 'Purpose / reason', value: r.purpose },
+            { label: 'ATM location', value: r.atmLocation },
+            { label: 'Remarks', value: r.remarks },
+          ]}
+        />
+      </MCard>
+      {r.rejectReason && r.status === 'Rejected' ? (
+        <MBanner tone="error" title="Request rejected">
+          {r.rejectReason}
+        </MBanner>
+      ) : null}
+      <MSection title="Disbursement, recovery and outstanding">
+        <MCard className="p-3.5">
+          <MFacts
+            items={[
+              { label: 'Approved amount', value: r.approvedAmountPaise != null ? inr(r.approvedAmountPaise / 100) : undefined },
+              { label: 'Disbursement date', value: day(r.disbursementDate) },
+              { label: 'Disbursement ref', value: r.disbursementRef },
+              { label: 'Expected recovery date', value: day(r.expectedRecoveryDate) },
+              { label: 'Actual recovery date', value: day(r.actualRecoveryDate) },
+              { label: 'Recovered / adjusted', value: inr(recovered / 100) },
+              {
+                label: 'Outstanding amount',
+                value: inr(r.approvedAmountPaise == null ? 0 : Math.max(0, r.approvedAmountPaise - recovered) / 100),
+              },
+            ]}
+          />
+        </MCard>
+      </MSection>
+      {r.recoveries?.length ? (
+        <MSection title="Recovery / adjustment entries">
+          <MList>
+            {r.recoveries.map((x) => (
+              <MRow
+                key={x.recoveryId}
+                icon={HandCoins}
+                tone="emerald"
+                title={`${x.mode} · ${inr(x.amountPaise / 100)}`}
+                subtitle={[fmtDate(x.date), x.remarks].filter(Boolean).join(' · ')}
+              />
+            ))}
+          </MList>
+        </MSection>
+      ) : null}
+    </>
+  )
+}
+
 function AlfTab() {
   const scope = useMyScope()
   const toast = useToast()
@@ -116,10 +191,11 @@ function AlfTab() {
   const list = useApi(() => get<Page<AlfRow>>('/my/alf/records', { limit: 50 }), [])
   const canRequest = useActionAccess()('ops.alf', 'Request', true) // POST /my/alf/records: ALF · Request
   const [atmId, setAtm] = useState('')
+  const [date, setDate] = useState(todayIso())
   const [amount, setAmount] = useState('')
   const purposes = useMasterOptions('alfPurposes', { fallback: PURPOSES }).options
   const [picked, setPurpose] = useState('')
-  const purpose = picked || purposes[0]?.value || ''
+  const purpose = picked
   const [remarks, setRemarks] = useState('')
   const [busy, setBusy] = useState(false)
   const atm = atmId || sfSites[0]?.atmId || ''
@@ -129,7 +205,7 @@ function AlfTab() {
     try {
       const r = await post<AlfRow>('/my/alf/records', {
         atmId: atm,
-        requestDate: todayIso(),
+        requestDate: date,
         requestedAmountPaise: toPaise(amount),
         purpose,
         remarks: remarks.trim() || undefined,
@@ -137,6 +213,7 @@ function AlfTab() {
       })
       toast.success('ALF request sent', `${r.alfId} is with CRM for verification.`)
       setAmount('')
+      setPurpose('')
       setRemarks('')
       list.reload()
     } catch (e) {
@@ -145,6 +222,9 @@ function AlfTab() {
       setBusy(false)
     }
   }
+  const v = useView<'list' | 'record'>('list')
+  const rec = v.view === 'record' ? list.data?.items.find((r) => r.alfId === v.id) : undefined
+  if (rec) return <AlfRecord r={rec} />
   return (
     <>
       {canRequest ? (
@@ -160,7 +240,10 @@ function AlfTab() {
                   ))}
                 </MSelect>
               </MField>
-              <MField label="Amount (₹)" required error={amountErr}>
+              <MField label="Request date" required>
+                <MInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </MField>
+              <MField label="Requested amount (₹)" required error={amountErr}>
                 <MInput
                   type="number"
                   inputMode="decimal"
@@ -171,8 +254,9 @@ function AlfTab() {
                   placeholder="e.g. 200000"
                 />
               </MField>
-              <MField label="Purpose" required>
+              <MField label="Purpose / reason" required>
                 <MSelect value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+                  <option value="">Select</option>
                   {purposes.map((p) => (
                     <option key={p.value} value={p.value}>
                       {p.label}
@@ -183,7 +267,13 @@ function AlfTab() {
               <MField label="Remarks">
                 <MTextarea rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={1000} />
               </MField>
-              <MButton icon={Send} block loading={busy} disabled={!atm || !(Number(amount) > 0)} onClick={() => void send()}>
+              <MButton
+                icon={Send}
+                block
+                loading={busy}
+                disabled={!atm || !date || !purpose || !(Number(amount) > 0)}
+                onClick={() => void send()}
+              >
                 Send ALF request
               </MButton>
             </div>
@@ -207,7 +297,8 @@ function AlfTab() {
                 icon={ClipboardList}
                 tone={TONE[r.status] ?? 'slate'}
                 title={`${r.alfId} · ${r.atmId}`}
-                subtitle={`${fmtDate(r.requestDate)} · ${inr((r.approvedAmountPaise ?? r.requestedAmountPaise) / 100)} · ${r.purpose}`}
+                subtitle={`${fmtDate(r.requestDate)} · ${inr(r.requestedAmountPaise / 100)} requested${r.approvedAmountPaise != null ? ` · ${inr(r.approvedAmountPaise / 100)} approved` : ''} · ${r.purpose}`}
+                onClick={() => v.open('record', r.alfId)}
                 right={<MPill tone={TONE[r.status] ?? 'slate'}>{r.status}</MPill>}
               />
             ))}

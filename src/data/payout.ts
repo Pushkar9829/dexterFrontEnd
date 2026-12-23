@@ -458,6 +458,8 @@ export type PayoutLine = {
   taxPct: number
   taxAmt: Paise
   withoutTds: Paise
+  /** Franchise app: corrections added after the calculation; `net` there already includes them. */
+  adjTotal?: Paise
   net: Paise
   pan: string
   releaseDate?: string

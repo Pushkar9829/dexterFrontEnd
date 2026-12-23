@@ -6,12 +6,13 @@ import { dossierFor } from '@/data/franchises'
 import { LEGAL_SEQUENCE, type LegalDocKey } from '@/data/network'
 import { useLegal, useLegalLoad, legalLoader, type DocKind, type LegalDoc } from '@/data/legal'
 import { usePvcRecords } from '@/data/legalPvc'
-import { useChequeRecords } from '@/data/legalCheques'
-import { useOtherDocRecords } from '@/data/legalOtherDocs'
+import { chequesLoader, useChequeRecords, type ChequeEntry, type ChequeRecord } from '@/data/legalCheques'
+import { useOtherDocRecords, type OtherDocRecord } from '@/data/legalOtherDocs'
 import { legalIsFranchisee } from '@/data/legalApi'
 import { useWorkflow } from '@/data/workflow'
 import { kycUploadStore } from '@/mobile/data/mobileFeeds'
 import { apiEnabled } from '@/lib/api'
+import { todayIso } from '@/lib/format'
 import { useFranchiseUploads } from '@/data/franchiseUploads'
 import { fmtDate, fmtDateTime, useMobileUser, useMyScope } from '@/mobile/data/mobileSession'
 
@@ -40,41 +41,29 @@ export type KycDoc = {
   docType: string
   docNumber: string
   fileName: string
+  fileId?: string
   fileSizeKb: number
   uploadedAt: string
-  status: 'Verified' | 'Under Verification' | 'Uploaded' | 'Pending Review'
+  /** Same words as the admin review page; 'Uploaded' = demo mode only, still on this phone. */
+  status: 'Approved' | 'To review' | 'Rejected' | 'Uploaded'
+  decidedAt?: string
   rejected?: boolean
   verificationBadge?: string
   isMandatory?: boolean
   notes?: string
 }
 
-export type ChequeItem = {
-  id: string
-  siteId?: string
-  atmId?: string
-  courier?: string
-  docket?: string
-  receivedBy?: string
-  custody?: string
-  sn: number
-  recId: string
-  chequeNumber: string
-  bankName: string
-  accountNumber: string
-  allottedTo: 'Hitachi' | 'Dexter' | 'Bank' | 'Both'
-  status: 'Collected' | 'Under Clearing' | 'Verified' | 'Pending'
-  purpose: string
-  copyDocName?: string
-  copyDocSize?: string
-}
-export type ChequeCopy = { id: string; name: string; sizeKb: number; chequeNumber: string; uploadedAt: string; type: string }
+/** One cheque with the collection record (site) it belongs to. */
+export type ChequeItem = { id: string; entry: ChequeEntry; rec: ChequeRecord }
+/** A scan is stored on the collection record, not on one cheque, so it is never tied to a cheque number here. */
+export type ChequeCopy = { id: string; name: string; sizeKb: number; type: string; fileId?: string; rec: ChequeRecord }
+export type Notice = OtherDocRecord & { overdue: boolean }
 
 export type StepState = 'done' | 'waiting' | 'rejected' | 'todo' | 'not-started'
 export type Step = { key: LegalDocKey; state: StepState; note: string }
 
-const ackToStatus = (a: string): ChequeItem['status'] =>
-  a === 'Acknowledged' ? 'Verified' : a === 'Received' ? 'Collected' : a === 'Rejected' ? 'Under Clearing' : 'Pending'
+/** dd/mm/yyyy (legal stores) → yyyy-mm-dd, for comparing. */
+const slashToIso = (s?: string) => (s && /^\d{2}\/\d{2}\/\d{4}$/.test(s) ? s.split('/').reverse().join('-') : (s ?? ''))
 
 export function useLegalData() {
   const user = useMobileUser()
@@ -90,7 +79,8 @@ export function useLegalData() {
 
   return useMemo(() => {
     const isFranchisee = legalIsFranchisee()
-    const dossier = franchise ? dossierFor(franchise) : undefined
+    // the onboarding dossier is demo data: never shown as real when the app runs on the server
+    const dossier = franchise && !apiEnabled ? dossierFor(franchise) : undefined
     const legalSites = legal.sites.filter((x) => x.franchiseId === frId)
     const legalSiteIds = new Set(legalSites.map((x) => x.id))
     const legalDocs = legal.docs.filter((d) => legalSiteIds.has(d.siteId))
@@ -103,8 +93,9 @@ export function useLegalData() {
       bankName: acc?.bank ?? dossier?.bankName ?? '—',
       accountNumber: maskNo(acc?.accountNo ?? dossier?.accountNumber),
       ifsc: acc?.ifsc ?? dossier?.ifsc ?? '—',
-      accountType: acc ? `${acc.type} settlement · ${acc.approval}` : 'Not mapped',
-      beneficiary: acc?.holder ?? dossier?.nameOnCheque ?? franchise?.name ?? '—',
+      accountType: acc ? `${acc.type} settlement` : 'Not mapped',
+      approval: acc?.approval as string | undefined,
+      beneficiary: acc?.holder ?? dossier?.nameOnCheque ?? (apiEnabled ? undefined : franchise?.name) ?? '—',
       branch: acc?.branch ?? dossier?.branchName ?? '—',
     }
     const address = {
@@ -116,20 +107,19 @@ export function useLegalData() {
     const kycStatus = franchise?.kyc ?? 'Pending'
 
     const serverKyc = apiEnabled ? serverUploads.filter((u) => u.kind === 'KYC') : []
-    const st: KycDoc['status'] =
-      franchise?.kyc === 'Verified' ? 'Verified' : franchise?.kyc === 'In review' ? 'Under Verification' : 'Pending Review'
+    const st: KycDoc['status'] = franchise?.kyc === 'Verified' ? 'Approved' : 'To review'
     const fromDossier: KycDoc[] = (dossier?.documents ?? []).flatMap((d, i) =>
       d.status === 'Yes' && d.file
         ? [
             {
               id: `dossier-${i}`,
               docType: DOCUMENTS[i] ?? 'Document',
-              docNumber: d.file.name.replace(/\.[a-z]+$/i, ''),
+              docNumber: '—',
               fileName: d.file.name,
               fileSizeKb: Math.round(d.file.size / 1024),
               uploadedAt: fmtDate(franchise?.updatedAt),
               status: st,
-              verificationBadge: st === 'Verified' ? 'Verified by CRM (Franchise KYC)' : 'With CRM for verification',
+              verificationBadge: st === 'Approved' ? 'Verified by CRM (Franchise KYC)' : 'With CRM for verification',
               isMandatory: i >= 1 && i <= 3,
               notes: 'From the franchise onboarding dossier',
             },
@@ -142,13 +132,15 @@ export function useLegalData() {
           docType: k.docType,
           docNumber: k.docNumber || '—',
           fileName: k.file.name,
+          fileId: k.file.fileId,
           fileSizeKb: Math.max(1, Math.round(k.file.size / 1024)),
           uploadedAt: fmtDateTime(k.uploadedAt),
-          status: k.status === 'Approved' ? 'Verified' : 'Pending Review',
+          status: k.status === 'Pending Verification' ? ('To review' as const) : k.status,
+          decidedAt: k.reviewedAt ? fmtDateTime(k.reviewedAt) : undefined,
           rejected: k.status === 'Rejected',
           verificationBadge:
             k.status === 'Approved'
-              ? `Verified by ${k.reviewedByName ?? 'CRM'}`
+              ? `Approved by ${k.reviewedByName ?? 'CRM'}${k.reviewRemark ? ` — ${k.reviewRemark}` : ''}`
               : k.status === 'Rejected'
                 ? `Rejected by CRM${k.reviewRemark ? ` — ${k.reviewRemark}` : ''} • upload again`
                 : 'Uploaded by Franchise • Pending CRM review',
@@ -177,48 +169,14 @@ export function useLegalData() {
 
     // ── Cheques (Legal › Cheques register) ──
     const chequeRecords = chequeAll.filter((r) => siteIds.has(r.siteId))
-    const courierOf = (r?: { courierName?: string; frPod: string }) =>
-      r ? (r as { courierName?: string }).courierName || (r.frPod ? 'Courier / Speed Post' : 'Hand delivery') : '—'
-    const cheques: ChequeItem[] = chequeRecords.flatMap((r) =>
-      r.chequeEntries.map((c, i) => ({
-        id: `${r.id}-${c.id}`,
-        sn: c.sn,
-        recId: r.id,
-        chequeNumber: c.chequeNumber,
-        bankName: c.bankName,
-        accountNumber: c.accountNumber,
-        allottedTo: c.allottedTo,
-        status: ackToStatus(r.acknowledgement),
-        purpose: `${r.type} · ${r.atmId}${r.remark ? ` · ${r.remark}` : ''}`,
-        siteId: r.siteId,
-        atmId: r.atmId,
-        courier: courierOf(r),
-        docket: r.frPod || '',
-        receivedBy: r.receivedBy || '',
-        custody: r.handoverStaff || '',
-        copyDocName: r.documents[i]?.name,
-        copyDocSize: r.documents[i] ? `${r.documents[i].sizeKb} KB` : undefined,
-      })),
+    const cheques: ChequeItem[] = chequeRecords.flatMap((rec) =>
+      rec.chequeEntries.map((entry, i) => ({ id: `${rec.id}-${entry.id}-${i}`, entry, rec })),
     )
-    const chequeCopies: ChequeCopy[] = chequeRecords.flatMap((r) =>
-      r.documents.map((d, i) => ({
-        id: `${r.id}-doc-${i}`,
-        name: d.name,
-        sizeKb: d.sizeKb,
-        chequeNumber: r.chequeEntries[i]?.chequeNumber ?? r.chequeEntries[0]?.chequeNumber ?? '—',
-        uploadedAt: fmtDate(r.updatedAt),
-        type: d.type,
-      })),
+    const chequeCopies: ChequeCopy[] = chequeRecords.flatMap((rec) =>
+      rec.documents.map((d, i) => ({ id: `${rec.id}-doc-${i}`, name: d.name, sizeKb: d.sizeKb, type: d.type, fileId: d.fileId, rec })),
     )
-    const latestChq = chequeRecords[0]
-    const dispatch = {
-      postalMethod: courierOf(latestChq),
-      receivedBy: latestChq?.receivedBy || '—',
-      custody: latestChq?.handoverStaff || '—',
-      docketNo: latestChq?.frPod || '—',
-      podStatus: latestChq ? latestChq.acknowledgement : 'No cheques submitted',
-      podDate: latestChq?.frPodDate || '—',
-    }
+    const acks = [...new Set(chequeRecords.map((x) => x.acknowledgement))]
+    const chequeAck = acks.length > 1 ? `${chequeRecords.filter((x) => x.acknowledgement === 'Pending').length} pending` : acks[0]
 
     // API mode + Franchisee: other documents come from /my/legal/other-docs (own franchise only)
     const otherDocsMine = otherDocsAll.filter((r) => siteIds.has(r.siteId) || isFranchisee)
@@ -226,27 +184,14 @@ export function useLegalData() {
 
     // ── Notices (UAT 04.12.2026): ONLY the official legal notices the Legal team uploads (Other documents register,
     // category "Legal Notice"). Reminders / alerts / workflow notices stay in Notifications, not here.
-    const notices = otherDocs
+    const notices: Notice[] = otherDocs
       .filter((r) => r.category === 'Legal Notice')
-      .map((r) => ({
-        id: r.id,
-        at: r.createdAt || '',
-        title: r.docTitle || 'Legal notice',
-        text: [
-          r.noticeType,
-          r.issueDate ? `Dated ${r.issueDate}` : '',
-          r.replyDueDate ? `Reply by ${r.replyDueDate}` : '',
-          r.docRefNumber,
-          r.issuingAuthority,
-          r.remark,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        files: r.documents,
-        status: r.status,
-        atmId: r.atmId,
-      }))
-      .sort((x, y) => String(y.at).localeCompare(String(x.at)))
+      .map((r) => {
+        const due = slashToIso(r.replyDueDate)
+        // same rule as the admin notice list
+        return { ...r, overdue: !!due && due < todayIso() && !['Verified', 'Archived'].includes(r.status) }
+      })
+      .sort((x, y) => slashToIso(y.issueDate).localeCompare(slashToIso(x.issueDate)))
 
     // ── Progress through the legal sequence (LOI → Affidavit → Agreement → KYC → PVC) ──
     const docsOf = (kind: DocKind) => legalDocs.filter((d) => d.kind === kind)
@@ -303,7 +248,8 @@ export function useLegalData() {
       sites,
       legal,
       load,
-      reload: () => legalLoader.reload(),
+      // cheques have their own list: without it a cheque just sent would not show
+      reload: () => Promise.all([legalLoader.reload(), chequesLoader.reload()]),
       isFranchisee,
       legalSites,
       legalDocs,
@@ -318,7 +264,7 @@ export function useLegalData() {
       chequeRecords,
       cheques,
       chequeCopies,
-      dispatch,
+      chequeAck,
       otherDocs,
       notices,
       steps,

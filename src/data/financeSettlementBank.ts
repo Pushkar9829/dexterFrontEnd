@@ -308,6 +308,7 @@ export const acChangeCfg: FinCfg<AcChangeRequestRecord> = {
     hasPayoutChange: Boolean(r.data.hasPayoutChange),
     documents: ((r.data.documentFileIds as string[]) ?? []).map((id) => ({ id, docType: 'Document', fileName: id, uploadedOn: '' })),
     actionDate: (r as { approvedAt?: string }).approvedAt?.slice(0, 10),
+    actionRemarks: r.rejectReason,
   }),
   toExtra: (f) => ({
     hasSettlementChange: Boolean(partOut(f.settlementNew)),

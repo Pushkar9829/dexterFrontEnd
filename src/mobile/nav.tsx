@@ -31,6 +31,7 @@ import {
   TrendingUp,
   ScrollText,
   Database,
+  Route,
 } from 'lucide-react'
 import type { Tone } from './ui'
 import { useAccess, type Legacy } from '@/lib/access'
@@ -38,6 +39,7 @@ import { useAccess, type Legacy } from '@/lib/access'
 export type ScreenId =
   | 'home'
   | 'sites'
+  | 'journey'
   | 'operations'
   | 'payout'
   | 'more'
@@ -88,6 +90,14 @@ export const SCREENS: Record<ScreenId, ScreenMeta> = {
     tab: 'sites',
     keywords: 'project site status installation',
     load: L(() => import('./screens/Sites')),
+  },
+  journey: {
+    title: 'Site journey',
+    icon: Route,
+    tone: 'brand',
+    tab: 'sites',
+    keywords: 'progress steps timeline registration kyc loi installation apna app handover',
+    load: L(() => import('./screens/Journey')),
   },
   operations: {
     title: 'ATM operations',

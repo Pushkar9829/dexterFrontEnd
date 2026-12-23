@@ -24,7 +24,7 @@ export class ScreenBoundary extends Component<Props, { error: Error | null }> {
           <button
             type="button"
             onClick={() => this.setState({ error: null })}
-            className="h-11 rounded-xl bg-[#1e3f95] px-4 text-[14px] font-semibold text-white"
+            className="h-11 rounded-xl bg-[#1453ca] px-4 text-[14px] font-semibold text-white"
           >
             Try again
           </button>

@@ -5,7 +5,7 @@
 import { apiEnabled, get } from '@/lib/api'
 import { siteStore, toSite, type Site } from '@/data/network'
 
-type MyAccount = { siteId: string; account: Site['account'] | null; payout: Site['payout'] | null }
+type MyAccount = { siteId: string; account: Site['account'] | null; payout: Site['payout'] | null; hpy?: Site['hpy']; sd?: Site['sd'] }
 
 const FACTS = [
   'atmId',
@@ -13,6 +13,7 @@ const FACTS = [
   'frId',
   'siteType',
   'machineType',
+  'modelNo',
   'location',
   'address',
   'state',
@@ -43,6 +44,8 @@ export async function syncMySites() {
       const a = accounts.get(x.siteId)
       next.account = a?.account ?? undefined
       next.payout = a?.payout ?? undefined
+      next.hpy = a?.hpy
+      next.sd = a?.sd
     }
     return next as unknown as Site
   })

@@ -6,6 +6,9 @@ import { MBlock, MTimeline } from '../complaints/parts'
 import { fmtDate } from '@/mobile/data/mobileSession'
 import { fmtDayTime } from '@/lib/format'
 
+/** Mail dates: ISO from the date picker; older cases hold typed text, shown as it is. */
+const mailDay = (v?: string) => (!v ? '—' : /^\d{4}-\d\d-\d\d$/.test(v) ? fmtDate(v) : v)
+
 export function CaseStatus({ r, now }: { r: ChargeBackDisputeRecord; now: number }) {
   const status = cbStatus(r, now)
   return (
@@ -24,6 +27,8 @@ export function CaseStatus({ r, now }: { r: ChargeBackDisputeRecord; now: number
           <MFacts
             items={[
               { label: 'ATM ID', value: r.atmId },
+              { label: 'Funding Type', value: r.fundingModel },
+              r.caseRef ? { label: 'MSP reference No', value: r.caseRef } : null,
               r.natureOfIncident ? { label: 'Nature of Incident', value: r.natureOfIncident } : null,
               { label: 'Card No', value: r.cardNumber || '—' },
               { label: 'RRN Number', value: r.rrn },
@@ -54,13 +59,16 @@ export function CaseStatus({ r, now }: { r: ChargeBackDisputeRecord; now: number
         <MBlock title="Your evidence">
           <MFacts
             items={[
-              { label: 'Transaction', value: r.evidence.txnConfirmation },
-              { label: 'Sent on', value: fmtDayTime(r.evidence.submittedAt) },
+              { label: 'Transaction confirmation', value: r.evidence.txnConfirmation },
+              { label: 'Submitted', value: fmtDayTime(r.evidence.submittedAt) },
               { label: 'Files', value: r.evidence.files.length ? r.evidence.files.map((f) => f.name).join(', ') : 'None' },
               r.evidenceCheck ? { label: 'CRM check', value: `${r.evidenceCheck.result} vs ${r.evidenceCheck.against}` } : null,
             ]}
           />
-          {r.evidence.eodDetails ? <p className="mt-3 text-[13px] whitespace-pre-line text-slate-700">{r.evidence.eodDetails}</p> : null}
+          <p className="mt-3 text-[11px] font-medium text-slate-500">EOD details</p>
+          <p className="mt-0.5 text-[13px] whitespace-pre-line text-slate-700">{r.evidence.eodDetails || '—'}</p>
+          <p className="mt-3 text-[11px] font-medium text-slate-500">Remarks</p>
+          <p className="mt-0.5 text-[13px] whitespace-pre-line text-slate-700">{r.evidence.remarks || '—'}</p>
         </MBlock>
       ) : null}
 
@@ -68,10 +76,10 @@ export function CaseStatus({ r, now }: { r: ChargeBackDisputeRecord; now: number
         <MBlock title="Communication & Remarks">
           <MFacts
             items={[
-              { label: 'Email Received Date', value: r.hitachiEmailDate || '—' },
-              { label: 'Email Response Date', value: r.emailResponseDate || '—' },
-              { label: 'FR Remark', value: r.frRemark || '—' },
               { label: 'WLAO Remark', value: r.wlaoRemark || '—' },
+              { label: 'Email Received Date', value: mailDay(r.hitachiEmailDate) },
+              { label: 'Email Response Date', value: mailDay(r.emailResponseDate) },
+              { label: 'FR Remark', value: r.frRemark || '—' },
             ]}
           />
         </MBlock>

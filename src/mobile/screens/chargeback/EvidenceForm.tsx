@@ -18,7 +18,7 @@ import { MActionBar, MBanner, MButton, MConfirm, MFacts, MField, MInput, MScreen
 import { MBlock } from '../complaints/parts'
 import { fmtDate } from '@/mobile/data/mobileSession'
 import { useMasterOptions } from '@/lib/masters'
-import { fmtDayTime } from '@/lib/format'
+import { fmtDayTime, todayIso } from '@/lib/format'
 
 type Picked = { key: string; name: string; size: number; kind: EvidenceKind; file?: File }
 const KIND_ICON: Record<EvidenceKind, typeof FileText> = {
@@ -68,6 +68,9 @@ function KindPick({ kind, count, onAdd }: { kind: EvidenceKind; count: number; o
   )
 }
 
+/** Mail dates typed as dd-mm-yyyy before the date picker existed. */
+const isoDay = (v?: string) => (v ?? '').trim().replace(/^(\d\d)[-/.](\d\d)[-/.](\d{4})$/, '$3-$2-$1')
+
 export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; now: number; onDone: () => void }) {
   const [confirmTxn, setConfirmTxn] = useState('')
   const [eod, setEod] = useState('')
@@ -81,8 +84,8 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
   )
   const txnConfirmations = useMasterOptions('cbTxnConfirmations', { fallback: TXN_CONFIRMATIONS }).options
   const [adjusted, setAdjusted] = useState(r.adjustedAmount !== undefined ? String(r.adjustedAmount) : '0')
-  const [hitachiEmailDate, setHitachiEmailDate] = useState(r.hitachiEmailDate ?? '')
-  const [emailResponseDate, setEmailResponseDate] = useState(r.emailResponseDate ?? '')
+  const [hitachiEmailDate, setHitachiEmailDate] = useState(isoDay(r.hitachiEmailDate))
+  const [emailResponseDate, setEmailResponseDate] = useState(isoDay(r.emailResponseDate))
   const [frRemark, setFrRemark] = useState(r.frRemark ?? '')
   const [wlaoRemark, setWlaoRemark] = useState(r.wlaoRemark ?? '')
   const comms = (): CbCommunication => ({
@@ -106,7 +109,7 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
     if (!/^\d*(\.\d{0,2})?$/.test(adjusted.trim())) return 'Adjusted Amt must be a number'
     if ((Number(adjusted) || 0) > r.txnAmount) return 'Adjusted Amt cannot exceed the TXN Amt'
     if (!confirmTxn) return 'Confirm the transaction status'
-    if (!eod.trim()) return 'EOD details are required'
+    if (eod.trim().length < 2) return 'EOD details are required'
     if (!files.some((f) => f.kind === 'Transaction confirmation' || f.kind === 'EOD details'))
       return 'Upload at least the transaction confirmation or EOD proof'
     return ''
@@ -153,7 +156,7 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
       <section
         className={cx(
           'rounded-2xl p-4 text-white shadow-md',
-          left < 0 ? 'bg-rose-600' : left < 4 * 3600_000 ? 'bg-amber-500' : 'bg-[#1e3f95]',
+          left < 0 ? 'bg-rose-600' : left < 4 * 3600_000 ? 'bg-amber-500' : 'bg-[#1453ca]',
         )}
       >
         <p className="flex items-center gap-2 text-[16px] font-bold tabular-nums">
@@ -168,7 +171,8 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
         <MFacts
           items={[
             { label: 'ATM ID', value: r.atmId },
-            { label: 'Funding', value: r.fundingModel },
+            { label: 'Funding Type', value: r.fundingModel },
+            r.caseRef ? { label: 'MSP reference No', value: r.caseRef } : null,
             { label: 'Card No', value: r.cardNumber || '—' },
             { label: 'RRN Number', value: r.rrn },
             { label: 'TXN Date', value: fmtDate(r.txnDate) },
@@ -229,6 +233,7 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
             <MTextarea
               id="cb-eod"
               rows={3}
+              maxLength={2000}
               value={eod}
               onChange={(e) => setEod(e.target.value)}
               placeholder="EOD counters, cash in cassettes, overage / shortage on the txn date…"
@@ -276,31 +281,31 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
 
       <MBlock title="Communication & Remarks">
         <div className="space-y-4">
+          <MField label="WLAO Remark" htmlFor="cb-wlao-remark">
+            <MInput id="cb-wlao-remark" maxLength={500} value={wlaoRemark} onChange={(e) => setWlaoRemark(e.target.value)} />
+          </MField>
           <div className="grid grid-cols-2 gap-3">
             <MField label="Email Received Date" htmlFor="cb-hitachi">
               <MInput
                 id="cb-hitachi"
-                maxLength={20}
+                type="date"
+                max={todayIso()}
                 value={hitachiEmailDate}
                 onChange={(e) => setHitachiEmailDate(e.target.value)}
-                placeholder="03-10-2026"
               />
             </MField>
             <MField label="Email Response Date" htmlFor="cb-email-resp">
               <MInput
                 id="cb-email-resp"
-                maxLength={20}
+                type="date"
+                max={todayIso()}
                 value={emailResponseDate}
                 onChange={(e) => setEmailResponseDate(e.target.value)}
-                placeholder="05-10-2026"
               />
             </MField>
           </div>
           <MField label="FR Remark" htmlFor="cb-fr-remark">
             <MInput id="cb-fr-remark" maxLength={500} value={frRemark} onChange={(e) => setFrRemark(e.target.value)} />
-          </MField>
-          <MField label="WLAO Remark" htmlFor="cb-wlao-remark">
-            <MInput id="cb-wlao-remark" maxLength={500} value={wlaoRemark} onChange={(e) => setWlaoRemark(e.target.value)} />
           </MField>
           <MField label="Remarks" htmlFor="cb-remarks" hint={`${remarks.length} / 500`}>
             <MTextarea id="cb-remarks" rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} />

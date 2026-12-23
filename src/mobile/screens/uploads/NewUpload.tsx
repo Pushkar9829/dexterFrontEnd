@@ -37,7 +37,7 @@ const MAX_MB = 10
 const ICONS: Record<string, typeof Camera> = { Camera, FileText, Wrench, Building, LayoutGrid }
 /** Category cards = the admin-editable 'mobileUploadCategories' master (hint / icon / tone from each option's meta);
  *  CATEGORIES is the offline fallback and supplies the look of the seeded values. */
-function useCategories() {
+export function useCategories() {
   const { options } = useMasterOptions('mobileUploadCategories', { fallback: CATEGORIES.map((c) => ({ value: c.id, label: c.id })) })
   return options.map((o) => {
     const base = CATEGORIES.find((c) => c.id === o.value)
@@ -61,7 +61,7 @@ function Steps({ step }: { step: number }) {
           <span
             className={cx(
               'grid h-7 w-7 shrink-0 place-items-center rounded-full text-[12px] font-bold',
-              i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-[#1e3f95] text-white' : 'bg-slate-200 text-slate-500',
+              i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-[#1453ca] text-white' : 'bg-slate-200 text-slate-500',
             )}
           >
             {i < step ? <Check size={14} strokeWidth={3} /> : i + 1}
@@ -81,19 +81,21 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
   const monthTag = new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
   const [step, setStep] = useState(0)
   const categories = useCategories()
-  const [category, setCategory] = useState('Monthly Site Photographs')
+  const [picked, setCategory] = useState('')
+  const category = picked || (categories[0]?.id ?? '')
+  const typeLabel = categories.find((c) => c.id === category)?.label ?? category
   const [siteId, setSiteId] = useState(() => sites[0]?.siteId ?? '')
   const site = sites.find((x) => x.siteId === siteId) ?? sites[0]
-  const [title, setTitle] = useState(`Monthly Site Photographs – ${monthTag}`)
+  const [title, setTitle] = useState('')
   const [remarks, setRemarks] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [err, setErr] = useState('')
   const [ask, setAsk] = useState(false)
   const [sending, setSending] = useState(false)
 
-  const pickCategory = (c: string) => {
-    setCategory(c)
-    setTitle(`${c} – ${monthTag}`)
+  const pickCategory = (c: { id: string; label: string }) => {
+    setCategory(c.id)
+    setTitle(`${c.label} – ${monthTag}`)
     setStep(1)
   }
   const toFile = () => {
@@ -103,6 +105,8 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
     setStep(2)
   }
   const pick = (f: File) => {
+    if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(f.type) && !/\.(jpe?g|png|pdf)$/i.test(f.name))
+      return setErr('Choose a JPG or PNG photo, or a PDF.')
     if (f.size > MAX_MB * 1024 * 1024) return setErr(`This file is larger than ${MAX_MB} MB. Choose a smaller file or take a new photo.`)
     setErr('')
     setFile(f)
@@ -116,7 +120,7 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
   }
   const finish = () => {
     setAsk(false)
-    toast.success('Uploaded', `${category} for ${site?.atmId} is waiting for CRM verification.`)
+    toast.success('Uploaded', `${typeLabel} for ${site?.atmId || site?.siteId} is waiting for CRM verification.`)
     onDone()
   }
   const send = () => {
@@ -175,15 +179,15 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
       {step === 0 ? (
         <section className="space-y-2.5">
           <h2 className="text-[17px] font-bold text-slate-900">
-            Select Upload Category <span className="text-rose-600">*</span>
+            Type <span className="text-rose-600">*</span>
           </h2>
           {categories.map((c) => (
             <MCard
               key={c.id}
-              onClick={() => pickCategory(c.id)}
+              onClick={() => pickCategory(c)}
               className={cx(
                 'flex min-h-[64px] items-center gap-3 px-3.5 py-3',
-                c.id === category && 'border-[#1e3f95] ring-2 ring-[#1e3f95]/15',
+                c.id === category && 'border-[#1453ca] ring-2 ring-[#1453ca]/15',
               )}
             >
               <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', TONE[c.tone].soft)}>
@@ -193,7 +197,7 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
                 <span className="block text-[14px] font-semibold text-slate-900">{c.label}</span>
                 <span className="block text-[12px] text-slate-500">{c.hint}</span>
               </span>
-              {c.id === category ? <Check size={18} className="text-[#1e3f95]" /> : null}
+              {c.id === category ? <Check size={18} className="text-[#1453ca]" /> : null}
             </MCard>
           ))}
         </section>
@@ -206,7 +210,7 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
             <MBanner tone="warning">No site is mapped to your franchise yet. Ask your CRM to map your site first.</MBanner>
           ) : null}
           <MCard className="space-y-4 p-4">
-            <MField label="Site ID" required htmlFor="up-site" hint={site ? `ATM ${site.atmId}` : undefined}>
+            <MField label="Site ID" required htmlFor="up-site" hint={site?.atmId ? `ATM ${site.atmId}` : undefined}>
               <MSelect id="up-site" value={site?.siteId ?? ''} onChange={(e) => setSiteId(e.target.value)}>
                 {!sites.length ? <option value="">No site mapped</option> : null}
                 {sites.map((x) => (
@@ -216,11 +220,17 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
                 ))}
               </MSelect>
             </MField>
-            <MField label="Document Title" required htmlFor="up-title">
-              <MInput id="up-title" value={title} onChange={(e) => setTitle(e.target.value)} invalid={!title.trim() && !!err} />
+            <MField label="Title" required htmlFor="up-title">
+              <MInput
+                id="up-title"
+                maxLength={200}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                invalid={!title.trim() && !!err}
+              />
             </MField>
             <MField label="Remarks" htmlFor="up-remarks" hint="Optional, e.g. front view, back panel">
-              <MTextarea id="up-remarks" rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+              <MTextarea id="up-remarks" rows={2} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
             </MField>
           </MCard>
         </section>
@@ -233,7 +243,7 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
             file={file}
             onPick={pick}
             onClear={() => setFile(null)}
-            accept="image/*,application/pdf"
+            accept="image/jpeg,image/png,application/pdf"
             hint={`JPG, PNG or PDF, up to ${MAX_MB} MB`}
             label="Take a photo or choose a file"
           />
@@ -241,8 +251,8 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
           <MCard className="p-4">
             <MFacts
               items={[
-                { label: 'Category', value: category },
-                { label: 'Site / ATM', value: site ? `${site.siteId} · ${site.atmId}` : '—' },
+                { label: 'Site / ATM', value: site ? [site.siteId, site.atmId].filter(Boolean).join(' · ') : '—' },
+                { label: 'Type', value: typeLabel },
                 { label: 'Title', value: title.trim() },
                 remarks.trim() ? { label: 'Remarks', value: remarks.trim() } : null,
               ]}
@@ -274,7 +284,7 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
         open={ask}
         busy={sending}
         title="Upload this file?"
-        text={`“${file?.name}” (${category}, ${site?.atmId}) goes to your CRM for verification.`}
+        text={`“${file?.name}” (${typeLabel}, ${site?.atmId || site?.siteId}) goes to your CRM for verification.`}
         confirmLabel="Upload"
         onConfirm={send}
         onClose={() => setAsk(false)}

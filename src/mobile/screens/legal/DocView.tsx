@@ -1,9 +1,10 @@
 // One legal document kind (LOI / Affidavit / Agreement, and KYC / PVC originals in API mode): per site the status,
-// what to do, versions, signed uploads, download, and upload / re-upload of the signed copy.
+// what to do, versions, signed uploads, viewing the file, and upload / re-upload of the signed copy.
 import { useState } from 'react'
-import { Download, FileSignature, History, UploadCloud } from 'lucide-react'
+import { Eye, FileSignature, History, UploadCloud } from 'lucide-react'
 import { DOC_META, cardNote, currentVersion, recordAccess, submitSignedUpload, type DocKind, type LegalDoc } from '@/data/legal'
 import { LEGAL_SEQUENCE, type LegalDocKey } from '@/data/network'
+import { apiEnabled } from '@/lib/api'
 import { fmtDate, fmtDateTime } from '@/mobile/data/mobileSession'
 import { useToast } from '@/ds/useToast'
 import {
@@ -22,6 +23,7 @@ import {
   cx,
   toneOfStatus,
 } from '@/mobile/ui'
+import { ACCEPT, FILE_HINT, fileProblem, useViewFile } from './files'
 import type { LegalData } from './useLegalData'
 
 const KIND_KEY: Partial<Record<DocKind, LegalDocKey>> = { LOI: 'LOI', AFF: 'Affidavit', AGR: 'Agreement', KYC: 'KYC', PVC: 'PVC' }
@@ -29,10 +31,11 @@ const KIND_KEY: Partial<Record<DocKind, LegalDocKey>> = { LOI: 'LOI', AFF: 'Affi
 /** Plain-words status for the franchisee. */
 export const docStatusLabel = (s: string) =>
   s === 'Action Required' ? 'Sign and upload' : s === 'Resubmission Required' ? 'Rejected — upload again' : s
-const statusTone = (s: string) => (s === 'Action Required' ? 'brand' : toneOfStatus(s))
+export const docTone = (s: string) => (s === 'Action Required' ? 'brand' : toneOfStatus(s))
 
 export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
   const toast = useToast()
+  const viewFile = useViewFile()
   const m = DOC_META[d.kind]
   const v = currentVersion(d)
   // UAT 04.12.2026: the franchisee only e-signs the agreement through the eSigner link (OTP); the back office / CRM /
@@ -44,14 +47,15 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
   const [err, setErr] = useState('')
   const who = { name: data.user?.name ?? 'Franchisee', role: 'Franchisee' }
 
-  const download = () => {
-    recordAccess(d.id, 'Downloaded', 'Mobile app', who, `${m.short} · ${d.version}.pdf`)
-    toast.success(`${v?.file ?? `${m.short} ${d.version}`}`, `${v?.pages ?? m.pages} pages — download logged in the Legal audit trail.`)
+  // client 14.12.2026: view only. Opens the stored file.
+  const view = () => {
+    if (!apiEnabled || v?.fileId) recordAccess(d.id, 'Viewed', 'Mobile app', who, `${m.short} · ${d.version}.pdf`)
+    viewFile({ fileId: v?.fileId, name: v?.file })
   }
   const pick = (f: File) => {
-    setErr('')
-    if (f.type && f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return setErr('Upload the signed copy as a PDF.')
-    setFile(f)
+    const bad = fileProblem(f)
+    setErr(bad ?? '')
+    if (!bad) setFile(f)
   }
   const send = () => {
     if (!file) return
@@ -78,7 +82,7 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
             {d.siteId}
           </p>
         </div>
-        <MPill tone={statusTone(d.status)}>{docStatusLabel(d.status)}</MPill>
+        <MPill tone={docTone(d.status)}>{docStatusLabel(d.status)}</MPill>
       </div>
 
       {d.status === 'Resubmission Required' ? (
@@ -92,24 +96,31 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
       <MFacts
         items={[
           { label: 'Version', value: d.version },
-          { label: 'Due by', value: fmtDate(d.dueDate) },
+          d.status === 'Approved' ? null : { label: 'Signed copy due', value: fmtDate(d.dueDate) },
           { label: 'File', value: v?.file ?? '—' },
-          { label: 'Size', value: v ? `${v.pages} pages · ${v.sizeMb.toFixed(1)} MB` : '—' },
+          // the server does not send the page count / size of the original, so they are shown in demo mode only
+          apiEnabled ? null : { label: 'Size', value: v ? `${v.pages} pages · ${v.sizeMb.toFixed(1)} MB` : '—' },
           v?.sharedAt ? { label: 'Shared on', value: fmtDate(v.sharedAt) } : null,
+          d.esign
+            ? { label: 'e-Sign', value: d.esign.signedAt ? `${d.esign.status} · ${fmtDate(d.esign.signedAt)}` : d.esign.status }
+            : null,
+          d.status === 'Approved' && d.approvedAt ? { label: 'Approved on', value: fmtDate(d.approvedAt) } : null,
         ]}
       />
 
       {d.kind === 'AGR' ? <AgreementStages d={d} /> : null}
-      {d.kind === 'AFF' ? <HardCopy d={d} /> : null}
+      {d.instructions ? <MBanner title="Instructions from the Legal team">{d.instructions}</MBanner> : null}
+      {d.kind === 'AFF' && d.status !== 'Approved' ? <AffidavitCaution /> : null}
+      <Couriers d={d} />
 
-      <MButton block variant="secondary" icon={Download} onClick={download} disabled={d.kind === 'AGR' && d.status !== 'Approved'}>
+      <MButton block variant="secondary" icon={Eye} onClick={view} disabled={d.kind === 'AGR' && d.status !== 'Approved'}>
         {d.kind === 'AGR'
           ? d.status === 'Approved'
-            ? 'Download approved agreement'
-            : 'Download after approval'
+            ? `View agreement ${d.version}`
+            : 'View after approval'
           : d.kind === 'AFF' && d.status !== 'Approved'
-            ? 'Download affidavit format'
-            : `Download ${m.short} ${d.version}`}
+            ? 'View affidavit format'
+            : `View ${m.short} ${d.version}`}
       </MButton>
 
       {canUpload ? (
@@ -118,18 +129,17 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
             {d.status === 'Resubmission Required' ? 'Upload the signed copy again' : 'Upload the signed copy'}
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-600">
-            <li>Download and print the {m.short}.</li>
+            <li>Open and print the {m.short}.</li>
             <li>{m.sign}</li>
-            {d.instructions ? <li>{d.instructions}</li> : null}
-            <li>Scan it as one PDF and upload it here.</li>
+            <li>Scan it (one PDF is best) and upload it here.</li>
           </ol>
           <MFilePick
             file={file}
             onPick={pick}
             onClear={() => setFile(null)}
-            accept="application/pdf"
-            hint="Signed PDF only"
-            label="Choose the signed PDF"
+            accept={ACCEPT}
+            hint={FILE_HINT}
+            label="Choose the signed copy"
           />
           {err ? <MBanner tone="error">{err}</MBanner> : null}
           <MButton block icon={UploadCloud} disabled={!file} onClick={() => setAsk(true)}>
@@ -140,7 +150,7 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
 
       {d.versions.length > 1 || d.uploads.length ? (
         <details className="group">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[13px] font-semibold text-[#1e3f95]">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[13px] font-semibold text-[#1453ca]">
             <History size={16} /> History ({d.versions.length} version{d.versions.length === 1 ? '' : 's'}, {d.uploads.length} upload
             {d.uploads.length === 1 ? '' : 's'})
           </summary>
@@ -162,12 +172,17 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
                   <span className="truncate font-semibold text-slate-800">
                     Signed {u.version} · {u.file}
                   </span>
-                  <MPill>{u.decision ?? 'Under Review'}</MPill>
+                  <MPill>{u.decision ?? 'Awaiting review'}</MPill>
                 </span>
                 <span className="block text-slate-500">
                   {fmtDateTime(u.uploadedAt)} · {u.by}
                   {u.reason ? ` · ${u.reason}` : ''}
                 </span>
+                {u.fileId ? (
+                  <MButton size="md" variant="ghost" icon={Eye} onClick={() => viewFile({ fileId: u.fileId, name: u.file })}>
+                    Open
+                  </MButton>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -217,7 +232,7 @@ export function SiteTracks({ data, kind }: { data: LegalData; kind: DocKind }) {
 
 export default function DocView({ data, kind }: { data: LegalData; kind: DocKind }) {
   const m = DOC_META[kind]
-  const docs = data.legalDocs.filter((d) => d.kind === kind).sort((a, b) => rank(a) - rank(b))
+  const docs = data.legalDocs.filter((d) => d.kind === kind).sort((a, b) => rankDoc(a) - rankDoc(b))
   return (
     <MScreen>
       <div className="flex items-center gap-3 px-0.5">
@@ -245,11 +260,11 @@ export default function DocView({ data, kind }: { data: LegalData; kind: DocKind
   )
 }
 const RANK: Record<string, number> = { 'Resubmission Required': 0, 'Action Required': 1, 'Under Review': 2, Approved: 3 }
-const rank = (d: LegalDoc) => RANK[d.status] ?? 4
+export const rankDoc = (d: LegalDoc) => RANK[d.status] ?? 4
 
 /**
  * Agreement stages for one site: Link shared → signing (one side / both sides pending) → Submitted (signed copy
- * uploaded by Dexter) → Approved by Admin (then the franchisee can download it any time).
+ * uploaded by Dexter) → Approved by Admin (then the franchisee can view it any time).
  */
 function AgreementStages({ d }: { d: LegalDoc }) {
   const shared = d.versions.some((v) => v.sharedAt) || d.versions.length > 0
@@ -278,7 +293,7 @@ function AgreementStages({ d }: { d: LegalDoc }) {
       </ol>
       {d.status !== 'Approved' ? (
         <p className="mt-2 text-[12px] text-slate-500">
-          Sign with the eSign link (OTP) Dexter sent you. The Legal team uploads the signed agreement; you can download it here once Admin
+          Sign with the eSign link (OTP) Dexter sent you. The Legal team uploads the signed agreement; you can view it here once Admin
           approves it.
         </p>
       ) : null}
@@ -286,28 +301,69 @@ function AgreementStages({ d }: { d: LegalDoc }) {
   )
 }
 
-/** Affidavit hard copy: must be sent to Dexter India; the CRM records the Speed Post / docket number. */
-function HardCopy({ d }: { d: LegalDoc }) {
-  const sent = (d.couriers ?? []).filter((c) => c.direction === 'From Franchise')
+/** client 13.12.2026: the same caution the admin upload shows for an affidavit. */
+const CAUTION: [string, string][] = [
+  ['शपथ-पत्र (Affidavit): ₹100 के स्टाम्प पेपर पर नोटरी करवाएं।', 'Get the Affidavit notarized on a ₹100 stamp paper.'],
+  [
+    'फ़ोटो एवं आधार कार्ड: इसके साथ एक रंगीन पासपोर्ट साइज़ फ़ोटो और आधार कार्ड की फ़ोटोकॉपी संलग्न करें।',
+    'Attach one colour passport-size photograph and a photocopy of your Aadhaar Card.',
+  ],
+  [
+    'दस्तावेज़ अपलोड करने से पहले अपने Dexter India Representative से पहले बात कर लें।',
+    'Before uploading the documents, please speak with your Dexter India Representative.',
+  ],
+  [
+    'महत्वपूर्ण निर्देश: किसी भी प्रकार की गलती होने पर दस्तावेज़ दोबारा तैयार करवाने होंगे।',
+    'In case of any errors, the documents will have to be prepared again.',
+  ],
+]
+function AffidavitCaution() {
+  return (
+    <MBanner tone="warning" title="महत्वपूर्ण सावधानी (Important Caution)">
+      <ul className="mt-1 list-disc space-y-1.5 pl-4">
+        {CAUTION.map(([hi, en]) => (
+          <li key={en}>
+            {hi}
+            <br />
+            {en}
+          </li>
+        ))}
+      </ul>
+    </MBanner>
+  )
+}
+
+/** Courier records of the originals, both directions. The affidavit hard copy must be sent to Dexter India. */
+function Couriers({ d }: { d: LegalDoc }) {
+  const list = d.couriers ?? []
+  const needsCopy = d.kind === 'AFF' && !list.some((c) => c.direction === 'From Franchise')
+  if (!list.length && !needsCopy) return null
   return (
     <div className="rounded-xl bg-slate-50 p-3 text-[13px]">
-      <p className="text-[12px] font-bold text-slate-700">Hard copy to Dexter India</p>
-      {sent.length ? (
-        <ul className="mt-1.5 space-y-1">
-          {sent.map((c) => (
-            <li key={c.awb} className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate text-slate-700">
-                {c.courier} · <span className="font-mono">{c.awb}</span>
+      <p className="text-[12px] font-bold text-slate-700">{list.length ? 'Courier records' : 'Hard copy to Dexter India'}</p>
+      {list.length ? (
+        <ul className="mt-1.5 space-y-2">
+          {list.map((c, i) => (
+            <li key={`${c.awb}-${i}`} className="flex items-start justify-between gap-2">
+              <span className="min-w-0 text-slate-700">
+                <span className="block font-semibold">{c.direction}</span>
+                <span className="block break-words">
+                  {c.courier} · <span className="font-mono">{c.awb}</span>
+                </span>
+                <span className="block text-[12px] text-slate-500">
+                  Dispatched {c.dispatchedAt ? fmtDate(c.dispatchedAt) : '—'} · Delivered {c.deliveredAt ? fmtDate(c.deliveredAt) : '—'}
+                </span>
               </span>
               <MPill>{c.status}</MPill>
             </li>
           ))}
         </ul>
-      ) : (
+      ) : null}
+      {needsCopy ? (
         <p className="mt-1 text-slate-500">
           Send the signed hard copy by Speed Post / courier. Your CRM records the docket number here so you can track it.
         </p>
-      )}
+      ) : null}
     </div>
   )
 }

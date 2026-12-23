@@ -1,7 +1,7 @@
 // My sites: the franchise's assigned site installation projects (same store, stages and rules as the CRM Site
 // Installation module, as in v1 MobileSitesScreen). List → site record → stage, kept in the URL via useView().
 import { useMemo } from 'react'
-import { AlertTriangle, Calendar, CheckCircle2, ChevronRight, Clock, Mail, MapPin, Phone } from 'lucide-react'
+import { AlertTriangle, Calendar, CheckCircle2, ChevronRight, Clock, Mail, MapPin, Phone, Route } from 'lucide-react'
 import { useChecklists } from '@/data/workflow'
 import { useFranchises } from '@/data/franchises'
 import { useSites } from '@/data/network'
@@ -17,7 +17,7 @@ import {
   type StageKey,
 } from '@/data/siteInstallation'
 import { useMobileNav, useView } from '../nav'
-import { MBanner, MButton, MCard, MEmpty, MField, MHero, MPill, MScreen, MSection, MSelect, MSkeleton, MStat } from '../ui'
+import { MBanner, MButton, MCard, MEmpty, MField, MHero, MList, MPill, MRow, MScreen, MSection, MSelect, MSkeleton, MStat } from '../ui'
 import { SiteRecord } from './sites/SiteRecord'
 import { StageView } from './sites/StageView'
 import { Progress, StepDot, frStatus, urgency } from './sites/shared'
@@ -34,7 +34,7 @@ export default function Sites() {
   useChecklists()
   const user = useMobileUser()
   const { frId } = useMyScope()
-  const { setParams } = useMobileNav()
+  const { go, setParams } = useMobileNav()
   const { view, id, open } = useView<View>('list')
 
   const franchiseIds = useMemo(() => [...new Set(inst.records.map((r) => r.frId))], [inst.records])
@@ -112,6 +112,10 @@ export default function Sites() {
         <MStat label="To correct" value={fix} icon={AlertTriangle} tone={fix ? 'rose' : 'slate'} />
       </div>
 
+      <MList>
+        <MRow icon={Route} title="Site journey" subtitle="Every step from registration to handover" onClick={() => go('journey')} />
+      </MList>
+
       {load.error ? (
         <MBanner
           tone="error"
@@ -166,7 +170,7 @@ export default function Sites() {
                       <AlertTriangle size={14} /> {rejected} photo{rejected > 1 ? 's' : ''} rejected — upload again
                     </p>
                   ) : null}
-                  <p className="flex items-center justify-between text-[13px] font-semibold text-[#1e3f95]">
+                  <p className="flex items-center justify-between text-[13px] font-semibold text-[#1453ca]">
                     {r.locked ? 'View approved details' : 'Update status & photos'}
                     <ChevronRight size={17} />
                   </p>
