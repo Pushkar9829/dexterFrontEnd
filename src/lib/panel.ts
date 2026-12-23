@@ -32,8 +32,13 @@ export function setShowing(s: Showing | null) {
   window.location.reload()
 }
 
-export function panelHeaders(): Record<string, string> {
-  if (onPhoneApp()) return {}
+export function panelHeaders(path = ''): Record<string, string> {
   const s = getShowing()
+  if (onPhoneApp()) {
+    // My team and My network are the CRM's own endpoints; everything else on the phone is one franchise's records:
+    // the login's own, or those of the member picked in "Showing"
+    if (/^\/organisation(\/|$)/.test(path)) return { 'X-Panel': 'crm' }
+    return s ? { 'X-Showing': s.id } : {}
+  }
   return { 'X-Panel': 'crm', ...(s ? { 'X-Showing': s.id } : {}) }
 }

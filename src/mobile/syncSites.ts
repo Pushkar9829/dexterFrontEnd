@@ -4,6 +4,7 @@
 // A plain replace (loadMySites) would drop the bank mappings, so we merge both into the site records.
 import { apiEnabled, get } from '@/lib/api'
 import { siteStore, toSite, type Site } from '@/data/network'
+import { ownPapersClosed } from '@/lib/access'
 
 type MyAccount = { siteId: string; account: Site['account'] | null; payout: Site['payout'] | null; hpy?: Site['hpy']; sd?: Site['sd'] }
 
@@ -28,7 +29,8 @@ export async function syncMySites() {
   if (!apiEnabled) return
   const [r, acc] = await Promise.all([
     get<{ items: Site[] } | Site[]>('/my/sites', { limit: 200 }),
-    get<{ items: MyAccount[] }>('/my/accounts').catch(() => null), // older API without the route: keep what we have
+    // older API without the route, or accounts closed to this person: keep what we have
+    ownPapersClosed().then((closed) => (closed ? null : get<{ items: MyAccount[] }>('/my/accounts').catch(() => null))),
   ])
   const items = Array.isArray(r) ? r : r.items
   if (!items.length) return

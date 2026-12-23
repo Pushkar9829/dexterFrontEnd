@@ -5,6 +5,7 @@ import { SCREENS, useMobileNav, useScreenAccess, type ScreenId } from '../nav'
 import { MEmpty, MList, MRow, MScreen, MSearch, MSection, MTile } from '../ui'
 
 const GROUPS: { title: string; ids: ScreenId[] }[] = [
+  { title: 'My organisation', ids: ['network', 'team'] },
   {
     title: 'ATM operations',
     ids: ['journey', 'operations', 'cbr', 'eod', 'alf', 'cash-balance', 'indent-confirmation', 'sf-forecast', 'rp-rolls'],

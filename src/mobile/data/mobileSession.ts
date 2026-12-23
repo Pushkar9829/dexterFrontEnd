@@ -5,6 +5,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { createStore } from '@/lib/store'
 import { apiEnabled, ApiError, api, deviceId, setTokens } from '@/lib/api'
 import { getSession, signInAs, signOut } from '@/lib/auth'
+import { getShowing } from '@/lib/panel'
 import {
   findAccount,
   logSecurity,
@@ -72,6 +73,8 @@ export type MobileUser = {
   frId: string
   franchise?: Franchise
   franchiseCode: string
+  /** SMF / MF: the member whose records are on screen; not set = the own records. */
+  showing?: { id: string; name: string }
   loginAt?: string
   prevLoginAt?: string
 }
@@ -83,7 +86,8 @@ function buildUser(): MobileUser | null {
   if (apiEnabled && meta?.api && meta.api.name === s.name) {
     const u = meta.api
     const isPrev = isPreviewRole(u.role)
-    const fr = isPrev ? mobileFrStore.get() : u.frId
+    const showing = isPrev ? null : getShowing(s.userId)
+    const fr = isPrev ? mobileFrStore.get() : (showing?.id ?? u.frId)
     return {
       accountId: u.userId,
       name: u.name,
@@ -94,6 +98,7 @@ function buildUser(): MobileUser | null {
       email: u.email ?? '—',
       isPreview: isPrev,
       frId: fr,
+      ...(showing ? { showing: { id: showing.id, name: showing.name } } : {}),
       franchise: franchiseStore.get().find((x) => x.id === fr),
       franchiseCode: networkStore.get().nodes[fr]?.code ?? fr,
       loginAt: meta.loginAt,

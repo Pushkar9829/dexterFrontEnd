@@ -7,6 +7,7 @@ import { apiEnabled, get, post, uploadFile } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { apiCall, createLoader, fetchAll } from './bizApi'
 import { legalIsFranchisee } from './legalApi'
+import { ownPapersClosed } from '@/lib/access'
 
 // ───────────────────────── Types ─────────────────────────
 
@@ -1173,6 +1174,7 @@ function groupBy(docs: ApiLegalDoc[]) {
 }
 
 async function hydrateLegal() {
+  if (await ownPapersClosed()) return
   if (legalIsFranchisee()) {
     const [docs, sites] = await Promise.all([get<{ items: ApiLegalDoc[] }>('/my/legal/docs'), fetchAll<ApiSiteInfo>('/my/sites')])
     const bySite = groupBy(docs.items)

@@ -74,7 +74,7 @@ export default function Profile() {
             <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">
               <BadgeCheck size={12} /> {user.roleTitle}
             </span>
-            <p className="mt-1.5 truncate text-[13px] text-white/85">{franchise?.name ?? frId}</p>
+            <p className="mt-1.5 truncate text-[13px] text-white/85">{user.showing?.name ?? franchise?.name ?? frId}</p>
             <p className="truncate text-[12px] text-white/70">
               {frId} · {user.franchiseCode}
               {franchise ? ` · ${franchise.tier}` : ''}

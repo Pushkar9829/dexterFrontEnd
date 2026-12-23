@@ -32,9 +32,12 @@ import {
   ScrollText,
   Database,
   Route,
+  Network,
+  Users,
 } from 'lucide-react'
 import type { Tone } from './ui'
 import { useAccess, type Legacy } from '@/lib/access'
+import { getShowing } from '@/lib/panel'
 
 export type ScreenId =
   | 'home'
@@ -65,6 +68,8 @@ export type ScreenId =
   | 'sf-forecast'
   | 'rp-rolls'
   | 'dms'
+  | 'network'
+  | 'team'
 
 export type TabId = 'home' | 'sites' | 'operations' | 'payout' | 'more'
 type Ic = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>
@@ -82,6 +87,22 @@ const L = (f: () => Promise<{ default: ComponentType }>) => lazy(f)
 
 /** `tab` = which bottom tab is lit while the screen is open. Screens that are tabs themselves have tab === id. */
 export const SCREENS: Record<ScreenId, ScreenMeta> = {
+  network: {
+    title: 'My network',
+    icon: Network,
+    tone: 'violet',
+    tab: 'more',
+    keywords: 'members master franchise franchises showing',
+    load: L(() => import('./screens/Network')),
+  },
+  team: {
+    title: 'My team',
+    icon: Users,
+    tone: 'indigo',
+    tab: 'more',
+    keywords: 'person login role staff password',
+    load: L(() => import('./screens/Team')),
+  },
   home: { title: 'Home', icon: Home, tone: 'brand', tab: 'home', load: L(() => import('./screens/Home')) },
   sites: {
     title: 'My sites',
@@ -314,6 +335,10 @@ export const SCREEN_ACCESS: Partial<Record<ScreenId, string | string[]>> = {
   'failed-txns': 'ops.field-dispute',
   transactions: 'ops.txn-data',
 }
+/** Money and legal papers of a franchise: only its own super admin opens them on the phone. */
+const OWN_ONLY: ScreenId[] = ['payout', 'accounts', 'legal', 'uploads', 'downloads']
+/** Screens without a key above that a team member, or the SMF / MF of a member, opens only with this right. */
+const LIMITED_ACCESS: Partial<Record<ScreenId, string>> = { sites: 'projects.site-master', journey: 'franchise.master' }
 /** Accounts inner views governed by an Operations key (the rest of Accounts is /my/finance, always open). */
 export const ACCOUNTS_ACCESS: Record<string, string> = { wla: 'ops.wla-statement', tds: 'ops.tds-letter' }
 const keysOf = (k: string | string[]) => (Array.isArray(k) ? k : [k])
@@ -321,7 +346,14 @@ const keysOf = (k: string | string[]) => (Array.isArray(k) ? k : [k])
 /** `const allowed = useScreenAccess(); allowed('cbr')` — same useAccess() check as the web menu. */
 export function useScreenAccess() {
   const access = useAccess()
+  const org = access.perms?.organisation
+  // a team member, or an SMF / MF looking at a member: only what the network permissions cover
+  const limited = !!getShowing() || (!!org && !org.superAdmin)
   return (id: ScreenId) => {
+    if (id === 'network') return !!org?.members
+    if (id === 'team') return !!org?.superAdmin
+    if (limited && OWN_ONLY.includes(id)) return false
+    if (limited && LIMITED_ACCESS[id] && !access.canAny(LIMITED_ACCESS[id], ['View', 'View Own'], false)) return false
     const key = SCREEN_ACCESS[id]
     return !key || keysOf(key).some((k) => access.canAny(k, ['View', 'View Own'], true))
   }

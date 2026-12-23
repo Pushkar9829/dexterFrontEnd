@@ -25,6 +25,7 @@ import type { MobileAlert } from '../data/mobileFeeds'
 import { fmtDateTime, greeting, relTime, useMobileUser } from '../data/mobileSession'
 import { SCREENS, isScreen, useMobileNav, useScreenAccess } from '../nav'
 import { MBanner, MButton, MList, MPill, MRow, MScreen, MSection, MStat, MTile, cx, type Tone } from '../ui'
+import { NetworkCard } from '../Showing'
 import { PromoBanner } from './home/PromoBanner'
 import { useHomeData } from './home/useHomeData'
 
@@ -49,7 +50,7 @@ export default function Home() {
   const todo = attention.filter((a) => allowed(a.to))
   const txnOk = allowed('transactions')
   if (!user) return null
-  const frName = user.isPreview ? user.roleTitle : (user.franchise?.name ?? user.roleTitle)
+  const frName = user.isPreview ? user.roleTitle : (user.showing?.name ?? user.franchise?.name ?? user.roleTitle)
 
   return (
     <MScreen>
@@ -75,6 +76,7 @@ export default function Home() {
       {user.isPreview ? <MobileFrBar /> : null}
 
       <PromoBanner />
+      <NetworkCard />
 
       {/* Search shortcut (all services) */}
       <button
@@ -93,7 +95,12 @@ export default function Home() {
           My business overview · {monthLabel(overview.month)}
         </p>
         <div className="relative mt-3 grid grid-cols-3 gap-2">
-          <button type="button" onClick={() => go('payout')} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
+          <button
+            type="button"
+            onClick={() => go('payout')}
+            disabled={!allowed('payout')}
+            className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20"
+          >
             <span className="block text-[11px] leading-tight text-white/90">Last month payout</span>
             <span className="mt-1 block text-[16px] font-bold tabular-nums">
               {overview.payout !== null ? inrP(overview.payout, 0) : '—'}
@@ -193,7 +200,7 @@ export default function Home() {
           {allowed('complaints') ? (
             <MTile icon={AlertTriangle} tone="rose" label="Raise complaint" onClick={() => go('complaints')} />
           ) : null}
-          <MTile icon={UploadCloud} tone="sky" label="Upload docs" onClick={() => go('uploads')} />
+          {allowed('uploads') ? <MTile icon={UploadCloud} tone="sky" label="Upload docs" onClick={() => go('uploads')} /> : null}
           {allowed('eod') ? <MTile icon={CalendarClock} tone="indigo" label="EOD" onClick={() => go('eod')} /> : null}
         </div>
       </MSection>

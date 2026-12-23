@@ -4,6 +4,7 @@ import { onLiveChange } from '@/lib/live'
 import { useEffect, useSyncExternalStore } from 'react'
 import { apiEnabled, ApiError, get, isPendingApproval } from '@/lib/api'
 import { toast } from '@/lib/toast'
+import { ownPapersClosed } from '@/lib/access'
 
 export { apiEnabled }
 
@@ -94,7 +95,10 @@ export function createLoader(name: string, fn: () => Promise<void>) {
     set({ loading: true, error: null })
     inflight = fn()
       .then(() => set({ loading: false, loaded: true, error: null }))
-      .catch((e) => {
+      .catch(async (e) => {
+        // phone app: a box the person's role (or the member picked) does not include is simply empty, not an error
+        if (e instanceof ApiError && e.status === 403 && (await ownPapersClosed()))
+          return set({ loading: false, loaded: true, error: null })
         set({ loading: false, error: toastError(e, `Could not load ${name}`) })
       })
       .finally(() => {

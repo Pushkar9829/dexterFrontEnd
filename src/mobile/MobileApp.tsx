@@ -13,6 +13,7 @@ import { clearAccessMe, loadAccessMe } from '@/lib/access'
 import { FRAME_ID, MButton, MSkeleton, cx } from './ui'
 import { ScreenBoundary } from './ScreenBoundary'
 import { Splash } from './Splash'
+import { ShowingBar } from './Showing'
 import { ChargebackAlert } from './ChargebackAlert'
 
 const Login = lazy(() => import('./screens/Login'))
@@ -117,13 +118,16 @@ function TopBar({ name }: { name: string }) {
 
 function BottomTabs() {
   const { screen, go } = useMobileNav()
+  const allowed = useScreenAccess()
+  const tabs = TABS.filter(allowed)
   const lit = SCREENS[screen].tab
   return (
     <nav
       aria-label="Main"
-      className="relative z-20 grid shrink-0 grid-cols-4 border-t border-slate-200/70 bg-white/95 px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] backdrop-blur"
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      className="relative z-20 grid shrink-0 border-t border-slate-200/70 bg-white/95 px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] backdrop-blur"
     >
-      {TABS.map((t) => {
+      {tabs.map((t) => {
         const m = SCREENS[t]
         const on = lit === t
         return (
@@ -284,6 +288,7 @@ export default function MobileApp() {
         {user ? (
           <>
             <TopBar name={user.name} />
+            <ShowingBar />
             <Body />
             <BottomTabs />
             {/* charge-back evidence pop-up + vibration: on app open and every 3 h while a case awaits the franchise */}

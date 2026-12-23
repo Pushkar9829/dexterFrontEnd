@@ -156,7 +156,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
       ).toString()
     : ''
   const doFetch = () => {
-    const headers: Record<string, string> = { 'X-Device-Id': deviceId(), ...panelHeaders() }
+    const headers: Record<string, string> = { 'X-Device-Id': deviceId(), ...panelHeaders(path) }
     if (!opts.form) headers['Content-Type'] = 'application/json'
     if (opts.auth !== false && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`
     return fetch(`${API_URL}${path}${q === '?' ? '' : q}`, {

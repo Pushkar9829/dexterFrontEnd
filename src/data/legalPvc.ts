@@ -3,6 +3,7 @@ import { apiEnabled } from '@/lib/api'
 import { createLoader, fetchAll } from './bizApi'
 import { isoToSlash, legalIsFranchisee, snOf } from './legalApi'
 import { franchiseNameOf, siteAt } from '@/lib/sites'
+import { ownPapersClosed } from '@/lib/access'
 
 export type PvcStatus = 'Active' | 'Pending' | 'Not Generated' | 'Signature Pending'
 
@@ -216,6 +217,7 @@ const pvcFromApi = (p: ApiPvc): PvcRecord => ({
 
 /** Hydration: staff GET /legal/pvc; Franchisee GET /my/legal/pvc (own franchise, read-only, deleted hidden). */
 export const pvcLoader = createLoader('PVC records', async () => {
+  if (await ownPapersClosed()) return
   const items = await fetchAll<ApiPvc>(legalIsFranchisee() ? '/my/legal/pvc' : '/legal/pvc')
   pvcStore.set({ records: items.map(pvcFromApi) })
 })

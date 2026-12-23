@@ -16,6 +16,7 @@ import { cbrMaster } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import { useWorkflow, wfStore, type Notice } from '@/data/workflow'
 import { mobileAuthStore, useMobileUser, useMyScope } from './mobileSession'
+import { ownPapersClosed } from '@/lib/access'
 
 // ── app-only persisted state ─────────────────────────────────────────────
 /** Offline demo and staff preview only: accountId → broadcastId → acknowledged at (ISO). Live: the server keeps it. */
@@ -194,6 +195,7 @@ type SelfLine = {
 }
 const selfPayoutStore = createStore<SelfLine[]>('dexter.mobile.selfPayout.api', () => [])
 const selfPayoutLoader = createLoader('your payout statements', async () => {
+  if (await ownPapersClosed()) return
   const r = await get<{ items: SelfLine[] }>('/payout/self/payouts')
   selfPayoutStore.set(r.items)
 })
