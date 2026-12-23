@@ -202,7 +202,7 @@ export type EmailTemplate = {
   event: WfEvent
   subject: string
   body: string
-  to: 'Assigned Employee' | 'Hierarchy L1' | 'Hierarchy L2' | 'Hierarchy L3' | 'Approver' | 'Franchise'
+  to: 'Assigned Employee' | 'Hierarchy L1' | 'Hierarchy L2' | 'Hierarchy L3' | 'Approver' | 'Franchise' | 'Master above'
   cc: string[]
   bcc: string[]
   escalationLevel: HierarchyLevel
@@ -327,7 +327,10 @@ export type WfTask = {
   siteId?: string
   atmId?: string
   title: string
-  assignedTo: string // employee id
+  assignedTo: string // employee id; user id for a task of an SMF / MF / franchise (orgId)
+  orgId?: string
+  orgName?: string
+  assignedToName?: string
   assignedBy: string
   createdAt: string
   dueAt: string
@@ -337,7 +340,7 @@ export type WfTask = {
   remarks?: string
   completedAt?: string
   emailRefs: string[]
-  history: { at: string; by: string; text: string }[]
+  history: { at: string; by: string; text: string; status?: string; comment?: string; files?: { fileId: string; name: string }[] }[]
 }
 export type EmailLog = {
   id: string
@@ -791,7 +794,7 @@ export type TaskSummary = {
   overdue: number
   escalated: number
   completed: number
-  assignees: { id: string; open: number }[]
+  assignees: { id: string; open: number; name?: string }[]
 }
 export const toTask = (t: ApiTask): WfTask => ({
   ...t,

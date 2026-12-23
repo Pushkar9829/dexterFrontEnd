@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { getServerRights, useRole } from '@/lib/rbac'
 import { routeGate } from '@/shell/access'
-import { getSession } from '@/lib/auth'
+import { getSession, isNetworkCrm } from '@/lib/auth'
+import { accessCan } from '@/lib/access'
 import { StatusBadge } from '@/ds/StatusBadge'
 import {
   Badge,
@@ -56,7 +57,8 @@ const TABS = [
 const MODULES = Object.keys(MODULE_SCREEN).filter((m) => m !== 'Uploads')
 const FILTERS = ['tab', 'q', 'module', 'everyone'] as const
 
-const right = (action: string) => (getServerRights()?.modules?.Tasks ?? []).includes(action as never)
+const right = (action: string) =>
+  isNetworkCrm() ? accessCan('comm.tasks', action, false) : (getServerRights()?.modules?.Tasks ?? []).includes(action as never)
 
 export default function MyWork() {
   const toast = useToast()

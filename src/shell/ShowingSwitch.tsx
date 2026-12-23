@@ -7,7 +7,7 @@ import { getShowing, setShowing } from '@/lib/panel'
 import { useApi } from '@/lib/useApi'
 import { useAccessMe } from '@/modules/admin/access/api'
 import { Popover } from '@/ds/Popover'
-import { Badge, SearchInput } from '@/ds/ui'
+import { Alert, Badge, SearchInput } from '@/ds/ui'
 import { cx } from '@/ds/cx'
 
 type Member = { frId: string; name: string; tier: string; status: string }
@@ -29,6 +29,18 @@ export function ShowingSwitch() {
     <Popover label={`Showing: ${picked?.name ?? 'Whole network'}`} icon="layers" active={!!picked} width={320} align="right">
       {(close) => <Members orgId={org.orgId} user={user} picked={picked?.id} close={close} />}
     </Popover>
+  )
+}
+
+/** Above every page while one member is picked: whose data this is, and that the member hears of each change. */
+export function WorkingFor() {
+  const org = useAccessMe()?.organisation
+  const picked = getShowing(getSession()?.userId ?? '')
+  if (!org || !picked || picked.id === org.orgId) return null
+  return (
+    <Alert tone="info" className="relative z-40 mb-3 shrink-0">
+      You are working for {picked.name}. It will be told about any change you make.
+    </Alert>
   )
 }
 

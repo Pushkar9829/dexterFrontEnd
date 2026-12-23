@@ -4,6 +4,9 @@ import { allows, type AccessMeData } from '@/lib/access'
 
 const PAGES: [string, string][] = [
   ['/notifications', 'comm.notifications'],
+  ['/work-management/workflow-tasks', 'comm.tasks'],
+  ['/my-work', 'comm.tasks'],
+  ['/mis-and-reports/kpi-kra', 'mis.kpi-kra'],
   ['/onboarding/applications', 'franchise.registrations'],
   ['/franchise/registrations', 'franchise.registrations'],
   ['/franchise/master-data', 'franchise.master'],

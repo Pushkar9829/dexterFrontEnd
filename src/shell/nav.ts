@@ -66,6 +66,7 @@ export const NAV: NavGroup[] = [
     tile: 'bg-brand-600',
     links: [
       c('/reports', 'Reports', 'chart', 'mis export'),
+      c('/mis-and-reports/kpi-kra', 'KPI and KRA', 'checkCircle', 'kpi kra target result performance role team month'),
       {
         ...c('/operations/mis', 'Operations MIS & AI', 'sparkles', 'mis reports operations ai overview insights rules escalation'),
         also: ['/operations/ai-overview'],

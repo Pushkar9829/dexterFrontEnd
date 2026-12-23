@@ -5,6 +5,7 @@
 import { lazy } from 'react'
 import { Navigate, Route, useLocation } from 'react-router-dom'
 
+const KpiKra = lazy(() => import('@/modules/organisation/KpiKra'))
 const MonthlyTxns = lazy(() => import('./MonthlyTxns'))
 const MonthlyCbrMis = lazy(() => import('./MonthlyCbrMis'))
 // client UAT 15.12.2026: the stored CBR entries, denomination-wise, view + download only
@@ -24,6 +25,7 @@ function FinancialIndex() {
 
 export const routes = (
   <>
+    <Route path="/mis-and-reports/kpi-kra" element={<KpiKra />} />
     <Route path="/reports/monthly-txns" element={<MonthlyTxns key="monthly-txns" />} />
     <Route path="/reports/txn-data-report" element={<MonthlyTxns key="txn-data-report" />} />
     <Route path="/reports/monthly-cbr" element={<MonthlyCbrMis key="monthly-cbr" />} />

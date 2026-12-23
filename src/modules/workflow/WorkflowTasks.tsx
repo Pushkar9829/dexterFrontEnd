@@ -11,7 +11,7 @@
 // Filters live in the URL (?q, module, status, priority, who, level, page, limit).
 import { PRIORITY_TONE, errMsg } from '@/lib/helpers'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, patch as apiPatch, post as apiPost } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { can, useRole } from '@/lib/rbac'
@@ -67,6 +67,11 @@ import {
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '@/lib/listState'
 import { screenFor } from '@/lib/modules'
 import { useApi, type Page } from '@/lib/useApi'
+import { useAccess } from '@/lib/access'
+import { isNetworkCrm } from '@/lib/auth'
+import { Tabs } from '@/ds/kit'
+import { TaskRules } from './TaskRules'
+import { taskPerson } from './person'
 import { useColumns } from '@/ds/columns'
 import { FilterField, FiltersButton, ListBar } from '@/ds/ListBar'
 import { fmtDayTime } from '@/lib/format'
@@ -112,11 +117,30 @@ function checkNow(auto: boolean): Check {
   return { at: nowIso(), escalated, auto }
 }
 
+const VIEWS = [
+  { value: 'tasks', label: 'Tasks' },
+  { value: 'rules', label: 'Rules' },
+]
 export default function WorkflowTasks() {
+  const [params] = useSearchParams()
+  const net = isNetworkCrm()
+  // the Rules tab reads the server's rules, so it is not there in demo mode
+  const tabs = apiEnabled ? <Tabs chips className="!mb-0" param="view" tabs={VIEWS} /> : null
+  if (!apiEnabled || params.get('view') !== 'rules') return <TaskList tabs={tabs} net={net} />
+  return (
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
+      <PageHeader title="Workflow tasks" singleLine actions={tabs} />
+      <TaskRules network={net} />
+    </div>
+  )
+}
+
+function TaskList({ tabs, net }: { tabs: React.ReactNode; net: boolean }) {
   const role = useRole()
-  const canEdit = can('Edit', role)
+  const access = useAccess()
+  const canEdit = net ? access.can('comm.tasks', 'Edit', false) : can('Edit', role)
   const { tasks, emails } = useWorkflow()
-  const people = useWorkflowLoad(['hierarchy']) // API mode: /employees
+  const people = useWorkflowLoad(net ? [] : ['hierarchy']) // API mode: /employees
   const h = useHierarchy()
   const { values: f, page, update, clear } = useUrlFilters(FILTERS)
   const search = useDebouncedSearch(f.q, (text) => update({ q: text }, { replace: true }))
@@ -175,14 +199,14 @@ export default function WorkflowTasks() {
   const summary = useApi(() => (apiEnabled ? get<TaskSummary>('/workflow/tasks/summary') : Promise.resolve(null)))
   const holders = summary.data?.assignees
   const assignees = useMemo(
-    () => [...new Set((holders?.map((a) => a.id) ?? tasks.map((t) => t.assignedTo)).map((id) => empLabel(id)))].sort(),
+    () => [...new Set(holders ? holders.map((a) => a.name ?? empLabel(a.id)) : tasks.map((t) => taskPerson(t)))].sort(),
     [holders, tasks, h], // eslint-disable-line react-hooks/exhaustive-deps -- h: names arrive with the employees
   )
   // the address keeps the assignee's label; the server filters on the employee IDs behind it
   const waitWho = apiEnabled && !!f.who && (summary.loading || people.loading)
   const whoIds = f.who
     ? (holders ?? [])
-        .filter((a) => empLabel(a.id) === f.who)
+        .filter((a) => (a.name ?? empLabel(a.id)) === f.who)
         .map((a) => a.id)
         .join(',') || f.who
     : undefined
@@ -241,7 +265,7 @@ export default function WorkflowTasks() {
       : tasks.find((t) => t.id === sel)
   const mails = useApi<EmailLog[]>(
     () =>
-      apiEnabled && sel
+      apiEnabled && sel && !net
         ? get<Page<ApiEmail>>('/workflow/emails', { taskId: sel, limit: 200 }).then((r) => r.items.map(toEmail))
         : Promise.resolve([]),
     [sel],
@@ -290,7 +314,7 @@ export default function WorkflowTasks() {
         t.refId,
         t.siteId ?? '',
         t.title,
-        empLabel(t.assignedTo),
+        taskPerson(t),
         t.assignedBy,
         fmtDayTime(t.createdAt),
         fmtDayTime(t.dueAt),
@@ -323,8 +347,8 @@ export default function WorkflowTasks() {
       key: 'to',
       header: 'Assigned to',
       cell: (t: WfTask) => (
-        <span className="block max-w-48 truncate" title={empLabel(t.assignedTo)}>
-          {empLabel(t.assignedTo)}
+        <span className="block max-w-48 truncate" title={taskPerson(t)}>
+          {taskPerson(t)}
         </span>
       ),
     },
@@ -400,16 +424,19 @@ export default function WorkflowTasks() {
         }
         actions={
           <>
-            {canEdit ? (
+            {tabs}
+            {canEdit && !net ? (
               <Button variant="secondary" size="sm" icon="zap" onClick={() => setSim(true)}>
                 Simulate module event
               </Button>
             ) : null}
-            <span title={checkHint}>
-              <Button size="sm" icon="refresh" loading={running} onClick={runManual}>
-                Run escalation check
-              </Button>
-            </span>
+            {net ? null : (
+              <span title={checkHint}>
+                <Button size="sm" icon="refresh" loading={running} onClick={runManual}>
+                  Run escalation check
+                </Button>
+              </span>
+            )}
           </>
         }
       />
@@ -491,6 +518,7 @@ export default function WorkflowTasks() {
           emails={apiEnabled ? (mails.data ?? []) : emails}
           h={h}
           canEdit={canEdit}
+          net={net}
           onChanged={() => (one.reload(), mails.reload(), reload())}
           onClose={() => setSel(null)}
         />
@@ -531,6 +559,7 @@ function TaskDialog({
   emails,
   h,
   canEdit,
+  net,
   onChanged,
   onClose,
 }: {
@@ -538,6 +567,7 @@ function TaskDialog({
   emails: EmailLog[]
   h: HierarchyState
   canEdit: boolean
+  net: boolean
   onChanged: () => void
   onClose: () => void
 }) {
@@ -550,7 +580,17 @@ function TaskDialog({
   const [mail, setMail] = useState<EmailLog | null>(null)
   const linked = emails.filter((e) => task.emailRefs.includes(e.id) || e.taskId === task.id)
   const open = isOpen(task)
-  const options = h.employees.filter((e) => e.status === 'Active' && e.id !== task.assignedTo)
+  // a task of an SMF / MF / franchise stays in its own team; Dexter's goes to an employee
+  const team = useApi(
+    () =>
+      task.orgId
+        ? get<{ items: { id: string; name: string; designation: string }[] }>(`/workflow/tasks/${encodeURIComponent(task.id)}/people`)
+        : Promise.resolve({ items: [] }),
+    [task.id, task.orgId],
+  )
+  const options = task.orgId ? (team.data?.items ?? []) : h.employees.filter((e) => e.status === 'Active' && e.id !== task.assignedTo)
+  const access = useAccess()
+  const canAssign = !net || access.can('comm.tasks', 'Assign', false)
 
   const patchLocal = (fn: (t: WfTask) => WfTask) =>
     wfStore.set((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === task.id ? fn(t) : t)) }))
@@ -598,7 +638,7 @@ function TaskDialog({
     if (remark.trim().length < 3) e.remark = 'Give a reason for reassignment.'
     setErr(e)
     if (Object.keys(e).length) return
-    const emp = h.employees.find((x) => x.id === to)
+    const emp = options.find((x) => x.id === to) as { name: string; email?: string } | undefined
     if (apiEnabled) {
       // POST /workflow/tasks/:id/assign { assignedTo, reason } (reason required: the server records it in the task history and audit)
       if (
@@ -624,7 +664,7 @@ function TaskDialog({
             {
               id: wid('NTF'),
               at: nowIso(),
-              to: emp.email,
+              to: emp.email ?? '',
               channel: 'In-app' as const,
               module: task.module,
               refId: task.refId,
@@ -690,9 +730,11 @@ function TaskDialog({
                   Start
                 </Button>
               ) : null}
-              <Button variant="edit-outline" icon="user" disabled={busy} onClick={() => switchMode('reassign')}>
-                Reassign
-              </Button>
+              {canAssign ? (
+                <Button variant="edit-outline" icon="user" disabled={busy} onClick={() => switchMode('reassign')}>
+                  Reassign
+                </Button>
+              ) : null}
               <Button icon="checkCircle" disabled={busy} onClick={() => switchMode('complete')}>
                 Complete
               </Button>
@@ -726,7 +768,7 @@ function TaskDialog({
                     setErr((x) => ({ ...x, to: undefined }))
                   }}
                 >
-                  <option value="">Select employee</option>
+                  <option value="">{task.orgId ? 'Select person' : 'Select employee'}</option>
                   {options.map((e) => (
                     <option key={e.id} value={e.id}>{`${e.name} — ${e.designation}`}</option>
                   ))}
@@ -780,13 +822,18 @@ function TaskDialog({
             <LinkButton to={screenFor(task.module)} variant="brand-outline" size="sm" iconRight="externalLink">
               Open {task.module}
             </LinkButton>
+            {apiEnabled ? (
+              <LinkButton to={`/communication-hub/workflow-tasks/${encodeURIComponent(task.id)}`} variant="brand-outline" size="sm">
+                Full history
+              </LinkButton>
+            ) : null}
           </div>
           <DetailList
             items={[
               { label: 'Module', value: task.module },
               { label: 'Reference', value: task.refId },
               { label: 'Site / ATM', value: [task.siteId, task.atmId].filter(Boolean).join(' / ') || '—' },
-              { label: 'Assigned to', value: empLabel(task.assignedTo) },
+              { label: 'Assigned to', value: taskPerson(task) },
               { label: 'Assigned by', value: task.assignedBy },
               { label: 'Created', value: fmtDayTime(task.createdAt) },
               { label: 'Due', value: fmtDayTime(task.dueAt) },
@@ -796,7 +843,7 @@ function TaskDialog({
               { label: 'Remarks', value: task.remarks ?? '—' },
             ]}
           />
-          <div>
+          <div className={net ? 'hidden' : undefined}>
             <p className="mb-2 text-body font-semibold text-ink">Linked emails ({linked.length})</p>
             {linked.length === 0 ? (
               <p className="text-xs text-muted">No emails linked to this task.</p>
@@ -823,9 +870,9 @@ function TaskDialog({
           </div>
           <div>
             <p className="mb-2 text-body font-semibold text-ink">History</p>
-            <Timeline oldestFirst items={task.history} />
+            <Timeline oldestFirst items={task.history.map((x) => ({ at: x.at, by: x.by, text: x.text, detail: x.comment }))} />
           </div>
-          <p className="text-caption text-muted">
+          <p className={net ? 'hidden' : 'text-caption text-muted'}>
             Full activity:{' '}
             <Link to="/system-configuration/workflow-audit" className="font-semibold text-brand-700 hover:underline">
               Workflow audit log

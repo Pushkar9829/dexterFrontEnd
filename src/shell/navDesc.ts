@@ -5,6 +5,7 @@ export const NAV_DESC: Record<string, string> = {
   '/communication-hub/my-work': 'Tasks and approvals assigned to you',
   '/communication-hub/notifications': 'Alerts and notices for you',
   '/reports': 'Registers, data reports and exports',
+  '/mis-and-reports/kpi-kra': 'Targets for each role, and results',
   '/identity-and-access/atm-audit-trail': 'Every ATM with a downloadable audit-trail PDF',
   '/operations/mis': 'MIS reports, AI insights and escalation rules',
   '/operations/hamp-report': 'HAMP compliance by site and month',

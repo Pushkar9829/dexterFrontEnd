@@ -456,6 +456,7 @@ export function AuditPage() {
       filters={[
         { key: 'action', label: 'Action', options: load.actions, get: (r) => r.action, width: 'w-48' },
         { key: 'actor', label: 'User', options: load.people, get: (r) => r.actor, width: 'w-44' },
+        ...(load.orgs.length ? [{ key: 'org', label: 'Organisation', options: load.orgs, get: () => '', width: 'w-56' }] : []),
       ]}
       dateOf={(r) => r.at}
       exportName="security-audit-trail"

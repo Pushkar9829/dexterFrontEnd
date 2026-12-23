@@ -42,10 +42,14 @@ const REPORTS: [string, string, ('only' | 'page')?][] = [
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`)
 const longest = <T>(xs: T[], len: (x: T) => number) => xs.reduce<T | undefined>((a, b) => (!a || len(b) > len(a) ? b : a), undefined)
 
+/** A page of its own, not a report of a register: targets are set there. */
+const KPI = '/mis-and-reports/kpi-kra'
+
 type Address = { pathname: string; search: string }
 
 /** Report address → the register address the pages know (null: not a report address). */
 export function toRegister({ pathname, search }: Address): Address | null {
+  if (under(pathname, KPI)) return null
   const hit = longest(
     REPORTS.filter(([report]) => under(pathname, report)),
     (r) => r[0].length,

@@ -16,7 +16,7 @@ import { accessFailed, engineActive } from '@/lib/access'
 import { opsMeLoader } from '@/modules/operations/eod/access'
 import { opsMeStore, usePermState } from '@/modules/operations/intel/opsPerms'
 import { NAV } from './nav'
-import { ShowingSwitch, TIER_SHORT } from './ShowingSwitch'
+import { ShowingSwitch, TIER_SHORT, WorkingFor } from './ShowingSwitch'
 import { HeaderExtraContext } from '@/lib/headerExtra'
 import { NavGroupsContext } from './navContext'
 import { refreshUnread, useUnread } from '@/lib/unread'
@@ -193,6 +193,7 @@ export function AppShell() {
                 <PageBoundary key={`${pathname}|${enforced ? 'new' : 'legacy'}|${isReportView() ? 'report' : ''}`}>
                   <HeaderExtraContext.Provider value={org ? <ShowingSwitch /> : null}>
                     <ReportLinks>
+                      <WorkingFor />
                       <Outlet />
                     </ReportLinks>
                   </HeaderExtraContext.Provider>

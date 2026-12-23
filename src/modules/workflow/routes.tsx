@@ -5,10 +5,12 @@ import { MovedRedirect } from '@/lib/MovedRedirect'
 import type { ModuleNav } from '@/modules'
 
 const WorkflowTasks = lazy(() => import('./WorkflowTasks'))
+const TaskHistory = lazy(() => import('./TaskHistory'))
 
 export const routes = (
   <>
     <Route path="/communication-hub/workflow-tasks" element={<WorkflowTasks />} />
+    <Route path="/communication-hub/workflow-tasks/:taskId" element={<TaskHistory />} />
     <Route path="/work-management/workflow-tasks" element={<MovedRedirect />} />
   </>
 )

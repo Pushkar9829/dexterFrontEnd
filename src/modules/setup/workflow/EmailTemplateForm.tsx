@@ -63,7 +63,15 @@ type Form = Omit<EmailTemplate, 'version' | 'history' | 'module' | 'event' | 're
 }
 type Errors = Partial<Record<keyof Form | 'activation', string>>
 
-const TO_OPTIONS: EmailTemplate['to'][] = ['Assigned Employee', 'Hierarchy L1', 'Hierarchy L2', 'Hierarchy L3', 'Approver', 'Franchise']
+const TO_OPTIONS: EmailTemplate['to'][] = [
+  'Assigned Employee',
+  'Hierarchy L1',
+  'Hierarchy L2',
+  'Hierarchy L3',
+  'Approver',
+  'Franchise',
+  'Master above',
+]
 /** CC / BCC are hierarchy roles too (spec §8.3: no hard-coded email IDs). */
 const COPY_OPTIONS = [
   'Module Owner',

@@ -154,18 +154,26 @@ export function useAuditList() {
     path: '/audit',
     slice: 'audit',
     map: toAudit,
-    filters: { action: 'action', actor: 'byName' },
+    filters: { action: 'action', actor: 'byName', org: 'org' },
     query: { category: 'security' },
     sort: '-at',
   })
   const f = useApi(
-    () => (apiEnabled ? get<{ people: string[]; actions?: string[] }>('/audit/filters', { category: 'security' }) : Promise.resolve(null)),
+    () =>
+      apiEnabled
+        ? get<{ people: string[]; actions?: string[]; orgs?: string[] }>('/audit/filters', { category: 'security' })
+        : Promise.resolve(null),
     [],
     { live: false },
   )
   const uniq = (xs: string[]) => [...new Set(xs)].sort()
   const rows = list.rows ?? []
-  return { ...list, actions: f.data?.actions ?? uniq(rows.map((r) => r.action)), people: f.data?.people ?? uniq(rows.map((r) => r.actor)) }
+  return {
+    ...list,
+    actions: f.data?.actions ?? uniq(rows.map((r) => r.action)),
+    people: f.data?.people ?? uniq(rows.map((r) => r.actor)),
+    orgs: f.data?.orgs ?? [],
+  }
 }
 
 type ApiUser = { userId: string; employeeId?: string; franchiseId?: string }
