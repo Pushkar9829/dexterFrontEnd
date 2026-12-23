@@ -4,7 +4,7 @@
 // caller's own franchise. The records are adapted with the register configs (financeApi.fromApi) and written into the
 // same frontend stores the screen already reads, so the list views stay unchanged. Mock mode: nothing here runs.
 import { apiEnabled, get, post, uploadFile } from '@/lib/api'
-import { getSession } from '@/lib/auth'
+import { isFranchiseSession } from '@/lib/auth'
 import { createLoader, fetchAll } from './opsApi'
 import { fromApi, type BRec } from './financeApi'
 import { gstCfg } from './financeGst'
@@ -19,7 +19,7 @@ export type MyFinanceSummary = {
 }
 
 /** API mode with a Franchisee session → /my/finance is the source; preview roles (Admins) keep the local path. */
-export const myFinanceApiOn = () => apiEnabled && getSession()?.role === 'Franchisee'
+export const myFinanceApiOn = () => apiEnabled && isFranchiseSession()
 
 let summary: MyFinanceSummary | null = null
 export const myFinanceSummary = () => summary

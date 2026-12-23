@@ -2,12 +2,12 @@
 // (backend /cbr, /cash-loading, /cbr/daily, /my/cbr, /my/cash-loading). Only used when apiEnabled.
 // Type-only imports from ./cbr keep this module free of a runtime import cycle.
 import { api, get, isPendingApproval, patch, post, put, uploadFile } from '@/lib/api'
-import { getSession } from '@/lib/auth'
+import { isFranchiseSession } from '@/lib/auth'
 import { fromPaise, toPaise, errMsg, fetchAll } from './opsApi'
 import type { CashDoc, CashInput, CashKind, CashRecord, CorrectableKey, CounterClear, DailyCbr, GroupKey, Qty, Result } from './cbr'
 import type { FundingModel, OpsStatus } from './workflow'
 
-export const isFranchiseeSession = () => getSession()?.role === 'Franchisee'
+export const isFranchiseeSession = () => isFranchiseSession()
 
 /** Staff register or franchise self-service prefix for a master. */
 export const cashBase = (kind: CashKind) => {

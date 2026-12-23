@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { createStore } from '@/lib/store'
 import { onLiveChange } from '@/lib/live'
 import { getSession } from '@/lib/auth'
+import { onPhoneApp } from '@/lib/panel'
 import { ApiError, apiEnabled, get, patch as apiPatch, post, put } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { franchiseStore, STATE_CODE, type Franchise, type Tier } from './franchises'
@@ -1397,16 +1398,18 @@ type MasterSlice = 'sites' | 'network' | 'categories'
 const BACKGROUND_MS = 5000
 let masterUser: string | null = null
 let masterRole = ''
+/** Phone app of a franchise: its own sites from /my. In the CRM the server limits the same lists as staff read. */
+const ownOnly = () => masterRole === 'Franchisee' && onPhoneApp()
 const used = new Set<MasterSlice>() // shown on screen before the profile arrived
 const asked = new Set<MasterSlice>()
 const firstLoad: Record<MasterSlice, () => Promise<unknown>> = {
   sites: () =>
-    masterRole === 'Franchisee'
+    ownOnly()
       ? loadMySites()
       : loadSites()
           .then((ok) => (ok ? undefined : loadSiteDirectory()))
           .catch(() => loadSiteDirectory()),
-  network: () => (masterRole === 'Franchisee' ? Promise.resolve() : loadNetwork()),
+  network: () => (ownOnly() ? Promise.resolve() : loadNetwork()),
   categories: loadCategories,
 }
 function need(slice: MasterSlice) {

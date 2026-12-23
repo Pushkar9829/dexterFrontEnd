@@ -1,4 +1,5 @@
 // Shared helpers for the Service module (complaints, disputes, franchise uploads, postal & courier).
+import { isNetworkLogin } from '@/lib/auth'
 import { useEffect, useSyncExternalStore } from 'react'
 import { get } from '@/lib/api'
 import { downloadAuthed } from '@/data/docsApi'
@@ -231,7 +232,9 @@ export const useComplaintMeta = cached(() => get<ComplaintMeta>('/complaints/met
 
 export type Person = { employeeId: string; name: string; designation?: string; department?: string }
 /** Active employees for assignment (same picker the task screens use). */
-export const useEmployees = cached(() => get<{ items: Person[] }>('/employees/picker', { limit: 500 }).then((r) => r.items))
+export const useEmployees = cached(() =>
+  isNetworkLogin() ? Promise.resolve<Person[]>([]) : get<{ items: Person[] }>('/employees/picker', { limit: 500 }).then((r) => r.items),
+)
 
 /* ------------------------------------------------------------------------------- misc */
 

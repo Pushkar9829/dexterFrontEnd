@@ -7,6 +7,7 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { getSiteById, loadSite, projectStatusOf, useSites } from '@/data/network'
 import { refreshProject } from '@/data/projects'
 import { apiEnabled } from '@/lib/api'
+import { isNetworkCrm } from '@/lib/auth'
 import { can, currentRole, masterAccess, usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/lib/useReportMode'
 import { canEditTab, visibleTabs } from './masterdata/sites/siteData'
@@ -111,12 +112,18 @@ function RecordView({
   const site = row.site
   const master = access !== 'none'
   const vis = visibleTabs(access)
+  const net = isNetworkCrm()
   // Master Data › Site master is view-only (status of every step, no edits); the same page opened from Projects keeps the actions.
   const readOnly = entry === 'sites'
   const edit = (t: Parameters<typeof canEditTab>[1]) => !readOnly && !isReport && canEditTab(access, t)
 
   const tabs = useMemo(() => {
     const list: { value: TabKey; label: string }[] = []
+    // SMF / MF / franchise: the site's own data; the other tabs read Dexter's registers
+    if (net) {
+      list.push({ value: 'details', label: 'Site details' }, { value: 'tis', label: 'TIS' }, { value: 'people', label: 'Engineer details' })
+      return list
+    }
     // Client 10.12.2026, Master Data › Site master: Full Report | Site Details (site & ATM details + project) | TIS | Assets |
     // Installation | Live Status | Engineer Details | Audit History. Step status folds into the Full report.
     if (readOnly && apiEnabled) {
@@ -143,8 +150,8 @@ function RecordView({
     // The Full report's status history covers every module, so Master Data has no separate History tab.
     if (!(readOnly && apiEnabled)) list.push({ value: 'activity', label: 'History' })
     return list
-  }, [vis, readOnly])
-  const fallback: TabKey = entry === 'projects' || !master ? 'project' : readOnly && apiEnabled ? 'report' : 'details'
+  }, [vis, readOnly, net])
+  const fallback: TabKey = net ? 'details' : entry === 'projects' || !master ? 'project' : readOnly && apiEnabled ? 'report' : 'details'
   // old Master Data links: Project and Step status now live in Site details and the Full report
   const rawAsked = sp.get('tab') as TabKey | null
   const asked: TabKey | null =
@@ -199,26 +206,28 @@ function RecordView({
           </>
         }
         actions={
-          <>
-            <Button
-              variant="brand-outline"
-              size="sm"
-              icon="history"
-              onClick={() => setParam({ tab: readOnly && apiEnabled ? null : 'activity', view: null, edit: null })}
-            >
-              History
-            </Button>
-            {row.install ? (
-              <LinkButton
-                to={withReport(`/projects/installation/${enc(row.install.id)}`, isReport || readOnly)}
+          net ? null : (
+            <>
+              <Button
                 variant="brand-outline"
                 size="sm"
-                icon="wrench"
+                icon="history"
+                onClick={() => setParam({ tab: readOnly && apiEnabled ? null : 'activity', view: null, edit: null })}
               >
-                Installation
-              </LinkButton>
-            ) : null}
-          </>
+                History
+              </Button>
+              {row.install ? (
+                <LinkButton
+                  to={withReport(`/projects/installation/${enc(row.install.id)}`, isReport || readOnly)}
+                  variant="brand-outline"
+                  size="sm"
+                  icon="wrench"
+                >
+                  Installation
+                </LinkButton>
+              ) : null}
+            </>
+          )
         }
       />
 
@@ -273,7 +282,7 @@ function RecordView({
         {tab === 'details' && readOnly ? (
           <div className="space-y-4">
             <SiteDetailsView row={row} />
-            {apiEnabled ? (
+            {apiEnabled && !net ? (
               <ProjectTab
                 siteView
                 row={row}

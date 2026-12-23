@@ -1,6 +1,7 @@
 // Franchise › Master data › record (09.12.2026): read-only report pieces — journey stages, one card per site / ATM with
 // the status of each step up to the handover to Operations, and the merged status history.
 // Data: GET /franchises/:frId/report (one call, nothing is written).
+import { isNetworkLogin } from '@/lib/auth'
 import { textOrNone as str } from '@/lib/helpers'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -561,7 +562,15 @@ export function StatusHistory({ timeline: all, fileName, limit }: { timeline: Ti
 }
 
 /** GET /franchises/:frId/report — one call for the whole record page. */
-export const useFranchiseReport = (frId: string) => useApi(() => get<Report>(`/franchises/${encodeURIComponent(frId)}/report`), [frId])
+export const useFranchiseReport = (frId: string) =>
+  useApi(
+    // the report joins Dexter's own registers, so it stays closed to an SMF, MF or franchise; the record shows its own data
+    () =>
+      isNetworkLogin()
+        ? Promise.reject(new Error('Not open to your organisation'))
+        : get<Report>(`/franchises/${encodeURIComponent(frId)}/report`),
+    [frId],
+  )
 
 /** Done when every site is done, Pending when none has started, otherwise In Progress. */
 const agg = (cells: (Cell | undefined)[]): Cell | undefined => {

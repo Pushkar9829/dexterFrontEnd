@@ -5,6 +5,7 @@
 // Workflow: franchise updates checklist + photos → CRM verifies / requests correction → CRM submits the
 // verified record → Admin approves / rejects → approved data is locked, versioned and synced to the
 // Site Master (siteStore) → task / email / notification via the central workflow engine.
+import { isNetworkCrm } from '@/lib/auth'
 import { isReportView } from '@/lib/reportView'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createStore } from '@/lib/store'
@@ -1544,6 +1545,7 @@ function remote(id: string, fn: () => Promise<unknown>) {
 }
 
 export const installLoader = createLoader('site installations', async () => {
+  if (isNetworkCrm()) return // installations are not open to the network
   const franchisee = currentRole() === 'Franchisee'
   const [items, cfg] = await Promise.all([
     franchisee ? get<{ items: ApiInstall[] }>('/my/installations').then((r) => r.items) : fetchAll<ApiInstall>('/installations'),

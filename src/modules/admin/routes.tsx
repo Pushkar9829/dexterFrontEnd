@@ -9,6 +9,7 @@ import { KeyedBy } from '@/modules/common/KeyedBy'
 
 const UsersList = lazy(() => import('./Users').then((m) => ({ default: m.UsersList })))
 const UserRecord = lazy(() => import('./Users').then((m) => ({ default: m.UserRecord })))
+const NetworkPermissionsPage = lazy(() => import('@/modules/organisation/NetworkPermissions'))
 const AccessControlPage = lazy(() => import('./AccessControl'))
 const SecurityPolicy = lazy(() => import('./SecurityPolicy'))
 const DevicesPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.DevicesPage })))
@@ -54,6 +55,7 @@ export const routes = (
     <Route path="/governance/roles" element={<Navigate to="/identity-and-access/access-control" replace />} />
     <Route path="/identity-and-access/access-control" element={<AccessControlPage />} />
     <Route path="/governance/access" element={<Moved />} />
+    <Route path="/identity-and-access/network-permissions" element={<NetworkPermissionsPage />} />
     <Route path="/operations/permissions" element={<OpsPermissions />} />
     <Route path="/identity-and-access/devices" element={<DevicesPage />} />
     <Route path="/governance/devices" element={<Moved />} />
@@ -101,6 +103,13 @@ export const nav = [
     group: 'Access control',
     keywords:
       'super admin roles permissions grid hierarchy custom role user access overrides expiry view as history version rollback transfer engine catalogue',
+  },
+  {
+    path: '/identity-and-access/network-permissions',
+    label: 'Network permissions',
+    icon: 'layers',
+    group: 'Access control',
+    keywords: 'smf mf franchise super master maximum limit boxes actions approve logins network',
   },
   {
     path: '/governance/privacy/grievances',

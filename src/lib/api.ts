@@ -3,6 +3,8 @@
 // so the static demo deployment keeps working. Use `apiEnabled` to branch.
 // Tokens: short-lived access token in memory + localStorage, rotating refresh token in localStorage.
 
+import { panelHeaders } from './panel'
+
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 export const apiEnabled = API_URL !== ''
 
@@ -154,7 +156,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
       ).toString()
     : ''
   const doFetch = () => {
-    const headers: Record<string, string> = { 'X-Device-Id': deviceId() }
+    const headers: Record<string, string> = { 'X-Device-Id': deviceId(), ...panelHeaders() }
     if (!opts.form) headers['Content-Type'] = 'application/json'
     if (opts.auth !== false && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`
     return fetch(`${API_URL}${path}${q === '?' ? '' : q}`, {

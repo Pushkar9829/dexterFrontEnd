@@ -2,7 +2,7 @@
 // user makes. Screens never get data from it — they re-read through their own API (useApi, store loaders), so every
 // panel shows the same, current record without a manual reload. Also refreshes when the tab becomes visible again.
 import { api, apiEnabled, forgetReads, hasTokens } from './api'
-import { getSession, isFranchiseSession } from './auth'
+import { getSession, isNetworkLogin } from './auth'
 
 export type LiveChange = { id: number; at: string; method: string; area: string; path: string; by?: string; byName?: string }
 type Listener = (changes: LiveChange[]) => void
@@ -55,7 +55,7 @@ async function streamLoop() {
   let wait = 1000
   for (;;) {
     // the stream is staff-only (blockFranchisee): franchise users never open it
-    if (!hasTokens() || isFranchiseSession() || (refusedFor !== null && refusedFor === who())) {
+    if (!hasTokens() || isNetworkLogin() || (refusedFor !== null && refusedFor === who())) {
       setConnected(false)
       await sleep(3000)
       continue

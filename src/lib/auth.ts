@@ -2,6 +2,7 @@
 // API mode (VITE_API_URL set): the same object is filled from the backend login / GET /auth/me response
 // (name, role, franchiseId …) and the tokens live in lib/api.ts.
 import { apiEnabled, hasTokens, post, setTokens } from './api'
+import { clearShowing, onPhoneApp } from './panel'
 
 const KEY = 'dexter.session'
 /** Fired on every change of the stored session, so mounted UI (avatar, account menu) follows a sign-in / switch. */
@@ -47,11 +48,12 @@ export type Session = {
   watermark?: string | null
 }
 
-/**
- * Franchise (own-franchise) user signed in — the franchise app. Staff-only endpoints (GET /live/stream, import
- * batches …) refuse them with 403, so shared loaders skip those calls. Staff sessions → false (unchanged).
- */
-export const isFranchiseSession = (s: Session | null = getSession()) => s?.role === 'Franchisee'
+/** Login of an SMF, MF or franchise (its super admin or a team member). */
+export const isNetworkLogin = (s: Session | null = getSession()) => s?.role === 'Franchisee'
+/** That login in the phone app: own-franchise endpoints (/my/…). */
+export const isFranchiseSession = (s: Session | null = getSession()) => isNetworkLogin(s) && onPhoneApp()
+/** That login in the CRM: the same endpoints as staff, limited by the server to its own network (user hierarchy). */
+export const isNetworkCrm = (s: Session | null = getSession()) => isNetworkLogin(s) && !onPhoneApp()
 
 export function getSession(): Session | null {
   try {
@@ -100,6 +102,7 @@ export function setSessionRole(role: string) {
 
 /** Sign out. API mode: ends the server session (POST /auth/logout) and drops the tokens. */
 export function signOut() {
+  clearShowing()
   if (apiEnabled && hasTokens()) {
     // The request captures the bearer token synchronously, so the tokens can be dropped right after.
     post('/auth/logout').catch(() => undefined)

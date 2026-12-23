@@ -11,6 +11,7 @@ import { dueIn, fmtDateTime, greeting, rupees, timeAgo } from '@/lib/dates'
 import { screenFor } from '@/lib/modules'
 import type { WfTask } from './MyWork'
 import { PRIORITY_TONE } from '@/lib/helpers'
+import { TIER_SHORT, useRoleLabel } from '@/shell/ShowingSwitch'
 
 type Summary = {
   kpis?: { key: string; title: string; value: number | null; trendPct?: number; caption: string }[]
@@ -27,6 +28,8 @@ type Summary = {
   finance?: { label: string; amountPaise: number | null }[]
   activities?: { at: string; activity: string; module: string; by?: string; status: string }[]
   asOf?: string
+  /** SMF / MF in the CRM: the members below it */
+  members?: Member[]
   // franchisee shape
   franchise?: { name?: string; tier?: string } | null
   sites?: number
@@ -34,6 +37,16 @@ type Summary = {
   legalActionsPending?: number
   installationsInProgress?: number
   unreadBroadcasts?: number
+}
+type Member = {
+  frId: string
+  name: string
+  tier: string
+  status: string
+  below: number
+  sites: number
+  live: number
+  cbrToday: number | null
 }
 type Notice = { id: string; at: string; title: string; details: string; module?: string; read: boolean }
 
@@ -68,7 +81,7 @@ const nf = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleStri
 
 export default function Dashboard() {
   const session = getSession()
-  const role = useRole()
+  const roleLabel = useRoleLabel(useRole())
   const summary = useApi(() => get<Summary>('/dashboard/summary'))
   // Mine first; people without assigned work (e.g. administrators) see the team's most urgent tasks instead.
   const tasks = useApi(async () => {
@@ -95,7 +108,7 @@ export default function Dashboard() {
     <>
       <PageHeader
         title={`${greeting()}${first ? `, ${first}` : ''}`}
-        meta={<Badge>{role}</Badge>}
+        meta={<Badge>{roleLabel}</Badge>}
         actions={
           s?.asOf ? (
             <span className="text-xs text-muted">
@@ -269,37 +282,79 @@ export default function Dashboard() {
           )}
         </Card>
 
-        {/* Approvals waiting, by type */}
-        <Card>
-          <CardHeader title="Waiting for approval" icon="checkCircle" tone="warning" />
-          {s?.approvals ? (
-            <ul className="divide-y divide-line">
-              {APPROVALS.map((a) => (
-                <li key={a.key}>
-                  <Link to={a.to} className="flex items-center justify-between px-4 py-2 text-body hover:bg-canvas">
-                    <span className="text-ink-soft">{a.label}</span>
-                    <span className="flex items-center gap-2">
-                      {(s.approvals![a.key] ?? 0) > 0 ? (
-                        <Badge tone="warning">{nf(s.approvals![a.key])}</Badge>
-                      ) : (
-                        <span className="text-subtle">0</span>
-                      )}
-                      <Icon name="chevronRight" size={13} className="text-subtle" />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : summary.loading ? (
-            <div className="space-y-2 p-4">
-              {Array.from({ length: 5 }, (_, i) => (
-                <Skeleton key={i} className="h-5 w-full" />
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon="checkCircle" title="No approvals for your role" />
-          )}
-        </Card>
+        {/* Approvals waiting, by type (Dexter's own approvals) */}
+        {s?.members ? null : (
+          <Card>
+            <CardHeader title="Waiting for approval" icon="checkCircle" tone="warning" />
+            {s?.approvals ? (
+              <ul className="divide-y divide-line">
+                {APPROVALS.map((a) => (
+                  <li key={a.key}>
+                    <Link to={a.to} className="flex items-center justify-between px-4 py-2 text-body hover:bg-canvas">
+                      <span className="text-ink-soft">{a.label}</span>
+                      <span className="flex items-center gap-2">
+                        {(s.approvals![a.key] ?? 0) > 0 ? (
+                          <Badge tone="warning">{nf(s.approvals![a.key])}</Badge>
+                        ) : (
+                          <span className="text-subtle">0</span>
+                        )}
+                        <Icon name="chevronRight" size={13} className="text-subtle" />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : summary.loading ? (
+              <div className="space-y-2 p-4">
+                {Array.from({ length: 5 }, (_, i) => (
+                  <Skeleton key={i} className="h-5 w-full" />
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon="checkCircle" title="No approvals for your role" />
+            )}
+          </Card>
+        )}
+
+        {/* An SMF's or MF's own network */}
+        {s?.members?.length ? (
+          <Card className="xl:col-span-3">
+            <CardHeader title="My network" description="Every member below you, with its own members added up" icon="building" />
+            <DataTable
+              minWidth={760}
+              rows={s.members}
+              rowKey={(m: Member) => m.frId}
+              columns={[
+                {
+                  key: 'name',
+                  header: 'Member',
+                  cell: (m: Member) => (
+                    <Link to={`/franchise/master-data/${encodeURIComponent(m.frId)}`} className="font-medium text-ink hover:text-brand-700">
+                      {m.name}
+                    </Link>
+                  ),
+                },
+                { key: 'tier', header: 'Type', cell: (m: Member) => <span className="text-ink-soft">{TIER_SHORT[m.tier] ?? m.tier}</span> },
+                {
+                  key: 'below',
+                  header: 'Members',
+                  align: 'right',
+                  cell: (m: Member) => <span className="tabular-nums">{nf(m.below)}</span>,
+                },
+                { key: 'sites', header: 'Sites', align: 'right', cell: (m: Member) => <span className="tabular-nums">{nf(m.sites)}</span> },
+                {
+                  key: 'cbr',
+                  header: 'CBR today',
+                  align: 'right',
+                  cell: (m: Member) => (
+                    <span className="tabular-nums">{m.cbrToday == null ? '—' : `${nf(m.cbrToday)} of ${nf(m.live)}`}</span>
+                  ),
+                },
+                { key: 'status', header: 'Status', cell: (m: Member) => <StatusBadge value={m.status} /> },
+              ]}
+            />
+          </Card>
+        ) : null}
 
         {/* Open work queues */}
         {s?.tickets?.length ? (

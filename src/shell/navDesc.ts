@@ -86,6 +86,7 @@ export const NAV_DESC: Record<string, string> = {
   // Access control
   '/identity-and-access/users-access': 'Block, unlock and reset users',
   '/identity-and-access/access-control': 'Roles, permissions, user access and approval chains',
+  '/identity-and-access/network-permissions': 'The most an SMF, MF or franchise may open and do',
   '/identity-and-access/devices': 'Approve sign-in devices',
   '/identity-and-access/sessions': 'Who is signed in now, sign-outs and past sign-ins',
   '/identity-and-access/alerts': 'Suspicious activity',

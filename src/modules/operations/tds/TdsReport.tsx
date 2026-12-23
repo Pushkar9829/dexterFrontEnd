@@ -1,12 +1,12 @@
 // MIS & Reports › TDS letters & compliance (`/operations/tds-letters/report`), client 14.12.2026 and 23.12.2026: every TDS
 // letter ever uploaded, all months and versions, with its checks, review and access log. View only: no upload, review,
 // replace or withdraw here; the letter opens read-only.
+import { isFranchiseSession } from '@/lib/auth'
 import { openTdsAsync, tdsLoader, useTdsLetters, type TdsDoc } from '@/data/tdsLetters'
 import { periodLabel } from '@/data/wlaStatements'
 import { StatusBadge } from '@/ds/StatusBadge'
 import { Button } from '@/ds/ui'
 import { fmtSize } from '@/lib/format'
-import { useRole } from '@/lib/rbac'
 import { countOf, distinct } from '@/modules/reports/ReportAnalytics'
 import { MisReport, at, count, money, onDay, percent, type MisColumn } from '@/modules/reports/MisReport'
 import { useEodRights } from '../eod/common'
@@ -21,11 +21,10 @@ const stateOf = (d: TdsDoc) => siteInfo(d.atmId).state
 export default function TdsReport() {
   const docs = useTdsLetters()
   const load = tdsLoader.use()
-  const role = useRole()
   const rights = useEodRights('TDS Letter')
   const contacts = useFranchiseContacts()
   const viewFile = useViewFile()
-  if (!rights.view || role === 'Franchisee') return <NoAccess what="the TDS letters report" />
+  if (!rights.view || isFranchiseSession()) return <NoAccess what="the TDS letters report" />
 
   /** The report's own columns first, under their own names, then the rest of the letter. */
   const columns: MisColumn<TdsDoc>[] = [

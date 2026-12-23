@@ -1,6 +1,7 @@
 // Operations pages whose access comes from the operations permission matrix (per role and per user), not from the
 // route rule (routeBlock) the menu uses. Without this the menu showed these boxes to roles that then got "No access"
 // on the page. Each check is the same one the page itself makes, so menu and page always agree.
+import { isFranchiseSession } from '@/lib/auth'
 import type { Role } from '@/lib/rbac'
 import { toAccessPath } from '@/lib/pathAlias'
 import { rightsFor } from '@/modules/operations/eod/access'
@@ -19,7 +20,7 @@ const GATES: { prefix: string; can: (role: Role) => boolean }[] = [
   { prefix: '/operations/alf', can: (r) => opsCan('ALF', 'View', undefined, r) },
   { prefix: '/operations/bm-cash-forecast', can: (r) => opsCan('Forecasting', 'View', undefined, r) },
   { prefix: '/operations/wla-statement', can: (r) => rightsFor('WLA Statement', r).view },
-  { prefix: '/operations/tds', can: (r) => r !== 'Franchisee' && rightsFor('TDS Letter', r).view },
+  { prefix: '/operations/tds', can: (r) => !isFranchiseSession() && rightsFor('TDS Letter', r).view },
   { prefix: '/operations/calling', can: (r) => opsCan('Calling', 'View', undefined, r) },
   { prefix: '/operations/wla-indent', can: (r) => r !== 'Franchisee' && opsCan('WLA Indent', 'View', undefined, r) },
   { prefix: '/operations/non-txn', can: (r) => r !== 'Franchisee' && opsCan('Penalty', 'View', undefined, r) },

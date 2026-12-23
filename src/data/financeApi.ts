@@ -6,14 +6,14 @@
 // both ways. Saves mirror to the backend (create / patch / submit / approve / reject / correct) and re-hydrate.
 import { ApiError, apiEnabled, del, patch, post } from '@/lib/api'
 import { createLoader, fetchAll, toastError } from './opsApi'
-import { getSession } from '@/lib/auth'
+import { isFranchiseSession } from '@/lib/auth'
 import { toast } from '@/lib/toast'
 
 /**
  * Franchisee sessions (mobile app) are refused on /finance/* (no franchise self-service endpoints for the finance
  * registers yet) — for them the registers stay local to the device (mock path), nothing is sent.
  */
-const franchiseeLocal = () => getSession()?.role === 'Franchisee'
+const franchiseeLocal = () => isFranchiseSession()
 let localNoticeShown = false
 const noteLocal = () => {
   if (localNoticeShown) return

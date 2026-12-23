@@ -1,9 +1,9 @@
 // TDS letters (`/operations/tds-letters`): TDS Document Master, access audit log and visibility check, with the same data,
 // rights (§17 matrix + backend overrides), review / withdraw / replace actions and CSV export as the current page.
+import { isFranchiseSession } from '@/lib/auth'
 import { useEffect, useMemo, useState } from 'react'
 import { PageSwitch, TDS_PAGES } from '@/shell/PageSwitch'
 import { useNavigate } from 'react-router-dom'
-import { useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/data/opsApi'
 import { actorName } from '@/data/workflow'
 import { TDS_ACTIONS, loadTdsAccessLogs, reviewTdsAsync, tdsLoader, useTdsLetters, withdrawTdsAsync, type TdsDoc } from '@/data/tdsLetters'
@@ -46,7 +46,6 @@ export default function TdsList() {
   const contacts = useFranchiseContacts()
   const docs = useTdsLetters()
   const load = tdsLoader.use()
-  const role = useRole()
   const rights = useEodRights('TDS Letter')
   const navigate = useNavigate()
   const toast = useToast()
@@ -92,7 +91,7 @@ export default function TdsList() {
     if (apiEnabled && tab === 'log' && docIds) void loadTdsAccessLogs(docIds.split(','))
   }, [tab, docIds])
 
-  if (!rights.view || role === 'Franchisee') return <NoAccess what="TDS letters" />
+  if (!rights.view || isFranchiseSession()) return <NoAccess what="TDS letters" />
 
   const filtered = BOX.some((k) => values[k]) || !!values.q
   const exportRows = () => {

@@ -23,6 +23,7 @@ import {
 } from './workflow'
 import { post } from '@/lib/api'
 import { currentRole } from '@/lib/rbac'
+import { onPhoneApp } from '@/lib/panel'
 import { apiCall, apiEnabled, createLoader, fetchAll, fromPaise, toPaise } from './opsApi'
 import { uploadDoc } from './docsApi'
 
@@ -1472,7 +1473,7 @@ const fromApiHistory = (h: ApiHistory): HistoryEntry => ({
   by: h.byName ?? h.by,
 })
 
-const isFr = () => currentRole() === 'Franchisee'
+const isFr = () => currentRole() === 'Franchisee' && onPhoneApp()
 const base = () => (isFr() ? '/my/eod' : '/eod')
 const enc = encodeURIComponent
 

@@ -49,7 +49,13 @@ export type AccessEffective = {
    */
   chains?: Record<string, Record<string, boolean>>
 }
-export type AccessMeData = AccessEffective & { canManagePermissions: boolean; isSuperAdmin: boolean }
+/** The organisation of an SMF / MF / franchise login in the CRM; not sent for Dexter's own users. */
+export type AccessOrganisation = { orgId: string; name: string; tier: string; superAdmin: boolean; members: number }
+export type AccessMeData = AccessEffective & {
+  canManagePermissions: boolean
+  isSuperAdmin: boolean
+  organisation?: AccessOrganisation
+}
 /** Catalogue module as far as menu gating needs it (GET /access/catalog). */
 export type AccessCatalogModule = { key: string; label: string; actions: string[]; paths: string[]; panels?: string[] }
 
@@ -139,6 +145,8 @@ export function loadAccessMe(force = false): Promise<AccessMeData | null> {
 }
 export const getAccessMe = () => me
 export const getAccessCatalog = () => catalog
+/** The access data could not be read (no answer from the server). */
+export const accessFailed = () => failed
 /** Forget the cached access (sign-out, Super Admin transfer). Falls back to the legacy rules until reloaded. */
 export function clearAccessMe() {
   me = null

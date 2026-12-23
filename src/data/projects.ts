@@ -3,6 +3,7 @@
 // only adds the project-level fields that Master Data does not hold (LOI number, site name/category,
 // ownership, project dates, closure) — keyed by the same unique Site ID, never duplicating the site.
 // Lifecycle and consolidated pending categories are always derived from live siteStore + installation data.
+import { isNetworkCrm } from '@/lib/auth'
 import { rng } from '@/lib/helpers'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
@@ -630,6 +631,7 @@ function projectFromApi(x: ApiProjectRow, prev?: Project): Project {
 }
 
 export const projectLoader = createLoader('Site Master projects', async () => {
+  if (isNetworkCrm()) return // the project register is Dexter's own
   const [rows, rules] = await Promise.all([
     fetchAll<ApiProjectRow>('/projects'),
     get<{ completion: { default: string[]; byModel: Record<string, string[]> } }>('/installations/rules').catch(() => null),
@@ -641,7 +643,7 @@ export const projectLoader = createLoader('Site Master projects', async () => {
 
 /** GET /projects/:siteId → overlay + ownership history + project events. */
 export async function refreshProject(siteId: string) {
-  if (!apiEnabled) return
+  if (!apiEnabled || isNetworkCrm()) return
   const d = await get<ApiProjectDetail>(`/projects/${encodeURIComponent(siteId)}`)
   const prev = projectStore.get().projects.find((p) => p.siteId === siteId)
   const p: Project = {

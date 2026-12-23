@@ -1,9 +1,10 @@
 // Shared helpers for the Legal registers (cheques, PVC, other documents) in API mode.
 import { apiEnabled } from '@/lib/api'
 import { currentRole } from '@/lib/rbac'
+import { onPhoneApp } from '@/lib/panel'
 
 /** Franchisee users only reach /my/* — the staff legal registers are refused (FRANCHISEE_SELF_SERVICE_ONLY). */
-export const legalIsFranchisee = () => apiEnabled && currentRole() === 'Franchisee'
+export const legalIsFranchisee = () => apiEnabled && currentRole() === 'Franchisee' && onPhoneApp()
 
 /** Backend 'YYYY-MM-DD' → the registers' 'DD/MM/YYYY' display format (other strings pass through). */
 export const isoToSlash = (s?: string | null) => {

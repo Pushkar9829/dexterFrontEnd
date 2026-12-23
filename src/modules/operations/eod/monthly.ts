@@ -4,6 +4,7 @@
 // source + the franchise's monthly EOD declaration; only reviews / corrections / sign-offs are persisted.
 // NOTE: the exact cash matching formula, closing logic and exception handling are pending Finance / Operations
 // sign-off (§5.5 dev req. 5) — today a day "matches" when EOD closing, loaded and dispensed equal the source to the rupee.
+import { isFranchiseSession } from '@/lib/auth'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
 import { dailyForSite, amountOf, cbrMaster } from '@/data/cbr'
@@ -13,7 +14,6 @@ import type { Site } from '@/data/network'
 import { actorName, emitWorkflow, nowIso } from '@/data/workflow'
 import { eodFundingOf, frNameOf, type EodFunding } from '@/data/eodStore'
 import { del, get, post } from '@/lib/api'
-import { currentRole } from '@/lib/rbac'
 import { apiCall, apiEnabled, fromPaise, toPaise, toastError } from '@/data/opsApi'
 
 export const MONTHS = ['2026-09', '2026-10', '2026-11'] as const
@@ -501,7 +501,7 @@ const apiRows = new Map<string, MonthlyRow>()
 const monthState = new Map<string, 'loading' | 'loaded' | 'error'>()
 const monthFailedAt = new Map<string, number>()
 const bump = () => monthlyStore.set((s) => ({ ...s }))
-const isFrRole = () => currentRole() === 'Franchisee'
+const isFrRole = () => isFranchiseSession()
 const mBase = () => (isFrRole() ? '/my/eod/monthly' : '/eod/monthly')
 
 /** Load all monthly rows of a month (summary, no days). Re-renders subscribers of useMonthlyMeta. */

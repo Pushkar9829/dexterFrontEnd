@@ -8,13 +8,25 @@
 import { oldPath } from './pathMoves'
 import { toAccessPath } from '@/lib/pathAlias'
 import { routeBlock, type Role } from '@/lib/rbac'
-import { allows, engineActive, getAccessCatalog, modulesForPath, type AccessCatalogModule, type AccessEffective } from '@/lib/access'
+import {
+  allows,
+  engineActive,
+  getAccessCatalog,
+  modulesForPath,
+  type AccessCatalogModule,
+  type AccessEffective,
+  type AccessOrganisation,
+} from '@/lib/access'
 import type { NavGroup, NavLink } from './nav'
+import { networkBlock } from './networkPages'
 import { serverBlock } from './serverGates'
 import { opsAllows } from './opsGates'
 
 /** Whose access decides: the signed-in user's (/access/me) or a previewed user's (/access/preview/:id). */
-export type AccessSubject = Pick<AccessEffective, 'role' | 'superAdmin' | 'keys'> & { canManagePermissions?: boolean }
+export type AccessSubject = Pick<AccessEffective, 'role' | 'superAdmin' | 'keys'> & {
+  canManagePermissions?: boolean
+  organisation?: AccessOrganisation
+}
 
 const VIEW = ['View', 'View Own']
 const under = (p: string, prefix: string) => p === prefix || p.startsWith(`${prefix}/`)
@@ -35,8 +47,11 @@ export function engineBlock(
 ): string | null | undefined {
   const p = toAccessPath(clean(path))
   if (s.superAdmin) return null
+  if (s.organisation) return networkBlock(p, s) // an SMF, MF or franchise working in the CRM
   if (s.role === 'Franchisee' && p !== '/' && !FRANCHISEE_WEB.some((x) => under(p, x)))
     return 'Franchise users use the mobile application. Only your profile, dashboard and privacy requests are available on the web portal.'
+  if (under(p, '/identity-and-access/network-permissions'))
+    return s.canManagePermissions ? null : `Network permissions are limited to the Super Admin. ${MANAGED_BY}`
   if (under(p, '/governance/access'))
     return s.canManagePermissions || allows(s, 'identity.roles', 'View')
       ? null

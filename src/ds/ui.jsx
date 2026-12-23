@@ -4,6 +4,7 @@ import { Link, useHref, useLocation } from 'react-router-dom'
 import { cx } from './cx'
 import { COUNTRY_CODE } from './format'
 import { Icon } from './icons'
+import { HeaderExtraContext } from '@/lib/headerExtra'
 import { PageTrailContext, trailFor } from '@/lib/pageTrail'
 import { NO_LINK } from '@/lib/reportView'
 import { toneOf } from '@/shell/sectionTone'
@@ -455,6 +456,7 @@ const HEADER_GHOST_PILLS =
 export function PageHeader({ title, breadcrumbs, actions, meta, info, singleLine = false, solid = false }) {
   // One format everywhere: Group › [parent page of the same group] › Page (see ds/pageTrail).
   const section = useContext(PageTrailContext)
+  const extra = useContext(HeaderExtraContext)
   const own = (breadcrumbs || []).filter((crumb) => crumb.to)
   const { pathname } = useLocation()
   // 18.12.2026: a page a section box opens is headed with that box's name, and the box's line on what it does.
@@ -522,13 +524,14 @@ export function PageHeader({ title, breadcrumbs, actions, meta, info, singleLine
           ) : null}
         </nav>
       </div>
-      {actions ? (
+      {actions || extra ? (
         <div
           className={cx(
             HEADER_GHOST_PILLS,
             'flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end [&>div]:flex-wrap [&>span]:flex-wrap',
           )}
         >
+          {extra}
           {actions}
         </div>
       ) : null}

@@ -3,7 +3,7 @@
 // gating, and calls the write routes (every write needs a reason and creates a version on the server).
 import { useSyncExternalStore } from 'react'
 import { del, get, patch, post, put } from '@/lib/api'
-import { getAccessMe, subscribeAccess } from '@/lib/access'
+import { getAccessMe, subscribeAccess, type AccessOrganisation } from '@/lib/access'
 
 export type CatalogModule = {
   key: string
@@ -64,7 +64,7 @@ export type Effective = {
   keys: Record<string, string[]>
   pages: string[]
 }
-export type AccessMe = Effective & { canManagePermissions: boolean; isSuperAdmin: boolean }
+export type AccessMe = Effective & { canManagePermissions: boolean; isSuperAdmin: boolean; organisation?: AccessOrganisation }
 export type VersionChange = { type: 'grant' | 'role' | 'user' | 'settings' | 'chain'; ref: string; before?: unknown; after?: unknown }
 export type Version = {
   version: number

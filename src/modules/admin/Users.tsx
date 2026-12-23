@@ -45,6 +45,8 @@ import {
 import { useAccountRecord, useAccountsList } from './securityLists'
 import { EmployeeOpsRights } from './opsPermissions'
 import { AddUserButton } from './AddUser'
+import { useAccessMe } from './access/api'
+import { OrgTeam } from '@/modules/organisation/OrgTeam'
 
 const BASE = '/identity-and-access/users-access'
 const ACTION_ICON: Record<AccountAction, string> = {
@@ -82,7 +84,21 @@ const ROLE_OPTIONS = [
   'Franchisee',
 ]
 
+/** Dexter: every login. The super admin of an SMF, MF or franchise: the team and roles of its own organisation. */
 export function UsersList() {
+  const org = useAccessMe()?.organisation
+  if (!org) return <AllUsers />
+  return (
+    <div data-crisp-page className={CRISP_SCOPE}>
+      <PageHeader title="Users & access" meta={<Badge tone="indigo">{org.name}</Badge>} />
+      <div className="flex flex-col gap-4">
+        <OrgTeam />
+      </div>
+    </div>
+  )
+}
+
+function AllUsers() {
   const load = useAccountsList()
   const navigate = useNavigate()
   const role = useRole()

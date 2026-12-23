@@ -1,3 +1,4 @@
+import { isNetworkLogin } from '@/lib/auth'
 import { isReportView } from '@/lib/reportView'
 import { ComplaintsMis } from './ComplaintsMis'
 import { withReport } from '@/lib/helpers'
@@ -138,7 +139,7 @@ function ComplaintsDesk() {
   const allow = useCanIn('Complaints')
   const role = useRole()
   // Current app: report mode hides creation; outside it, view-only roles see a note (ComplaintsShell / ViewOnlyNote).
-  const viewOnly = !allow('Create') && !allow('Edit') && !allow('Approve')
+  const viewOnly = isNetworkLogin() ? !rights.create && !rights.edit : !allow('Create') && !allow('Edit') && !allow('Approve')
   const last = lastOpened()
 
   return (

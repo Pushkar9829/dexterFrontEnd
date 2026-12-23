@@ -9,7 +9,7 @@ import { siteAt, franchiseNameOf } from '@/lib/sites'
 import { getFranchise } from './franchises'
 import { eodStore } from './eodStore'
 import { api, get, patch, post } from '@/lib/api'
-import { isFranchiseSession } from '@/lib/auth'
+import { isNetworkLogin } from '@/lib/auth'
 import { apiCall, apiEnabled, createLoader, fetchAll, fromPaise, toPaise } from './opsApi'
 import { actorName, emitWorkflow, isOwnRecord, logAudit, newTrail, nowIso, type AuditTrail } from './workflow'
 
@@ -739,7 +739,7 @@ const fromApiBatch = (b: ApiBatch): ImportBatch => ({
 export const txnLoader = createLoader('transaction data', async () => {
   const [recs, batches] = await Promise.all([
     fetchAll<ApiTxn>('/txn-data', { sort: '-txnDate' }),
-    isFranchiseSession() ? Promise.resolve([] as ApiBatch[]) : fetchAll<ApiBatch>('/txn-data/batches').catch(() => [] as ApiBatch[]),
+    isNetworkLogin() ? Promise.resolve([] as ApiBatch[]) : fetchAll<ApiBatch>('/txn-data/batches').catch(() => [] as ApiBatch[]),
   ])
   txnStore.set({ records: recs.map(fromApiTxn), batches: batches.map(fromApiBatch) })
 })

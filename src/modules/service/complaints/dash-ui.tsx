@@ -1,4 +1,6 @@
 // Shared frame and small blocks for the complaint dashboards (Operations, Assets, AI insights) and the create page.
+import { useComplaintRights } from './rights'
+import { isNetworkLogin } from '@/lib/auth'
 import { withReport } from '@/lib/helpers'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -52,7 +54,8 @@ export function DashShell({
   const allow = useCanIn('Complaints')
   const role = useRole()
   const load = complaintLoader.use()
-  const viewOnly = !allow('Create') && !allow('Edit') && !allow('Approve')
+  const rights = useComplaintRights()
+  const viewOnly = isNetworkLogin() ? !rights.create && !rights.edit : !allow('Create') && !allow('Edit') && !allow('Approve')
   return (
     <div data-crisp-page className={`pb-8 ${CRISP_SCOPE}`}>
       <PageHeader

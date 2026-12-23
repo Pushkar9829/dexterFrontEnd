@@ -49,6 +49,9 @@ import { AccountsTab, ApnaTab, ClfTab, LegalTab, ProjectActivities, ProjectTab, 
 import { FranchiseJourney, SiteCards, SitesSummary, StatusHistory, useFranchiseReport, type Report } from './FranchiseReport'
 import { fromPaise } from '@/lib/format'
 import { TIER_CODE } from '@/data/network'
+import { isNetworkCrm } from '@/lib/auth'
+import { useAccessMe } from '@/modules/admin/access/api'
+import { OrgTeam } from '@/modules/organisation/OrgTeam'
 
 // Franchise record: one place for a franchise (replaces opening the dossier, the network profile, SD, transfers and exits
 // from separate hubs). Overview + edit + status change, network (children), sites, KYC, transfers, exits and history.
@@ -92,6 +95,8 @@ type History = {
   statusHistory?: { at: string; from: string; to: string; by: string; reason?: string }[]
 }
 
+/** Tabs an SMF, MF or franchise can open: the others read boxes that are Dexter's own (their data is under Site master, CBR …) */
+const NET_TABS = ['network', 'overview', 'history']
 const CHILD_TIER: Partial<Record<Tier, string>> = { 'Super Master': 'Master franchises', Master: 'Franchises' }
 
 export default function FranchiseRecord() {
@@ -101,7 +106,7 @@ export default function FranchiseRecord() {
   const [params] = useSearchParams()
   const allowFr = useRights('Franchise')
   // tabs follow the work order; old tab links (?tab=kyc, ?tab=sd …) still land on the tab that now holds them
-  const tab = TAB_ALIAS[params.get('tab') ?? ''] ?? (params.get('tab') || 'overview')
+  const picked = TAB_ALIAS[params.get('tab') ?? ''] ?? params.get('tab')
   const rep = useFranchiseReport(frId)
   const [editing, setEditing] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
@@ -115,6 +120,10 @@ export default function FranchiseRecord() {
   const canEdit =
     !MASTER_VIEW_ONLY &&
     accessCan('franchise.master', 'Edit', () => allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role), role)
+  // SMF / MF / franchise in the CRM: the tabs and buttons that read boxes open to the network
+  const net = isNetworkCrm()
+  const seesTeam = !net && accessCan('hr.employees', 'View', () => ['Super Admin', 'Admin'].includes(role), role)
+  const managesTeam = !!useAccessMe()?.canManagePermissions
   const canChangeStatus =
     !MASTER_VIEW_ONLY &&
     accessCan('franchise.master', 'Approve', () => allowFr('Approve') && ['Admin', 'Super Admin', 'Project Head'].includes(role), role)
@@ -129,6 +138,7 @@ export default function FranchiseRecord() {
   }
   if (!fr.data) return <Loading />
   const f = fr.data
+  const tab = picked || (f.tier !== 'Franchise' ? 'network' : 'overview') // the first tab, which is the one highlighted
   const locked = f.status === 'Exited'
   const enc = encodeURIComponent(f.frId)
 
@@ -145,15 +155,19 @@ export default function FranchiseRecord() {
         }
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="fileText" onClick={() => navigate(`/franchise/master-data/${enc}/dossier`)}>
-              Dossier
-            </Button>
-            <Button variant="secondary" size="sm" icon="shield" onClick={() => navigate(sdListLink(f.frId))}>
-              Security deposit
-            </Button>
-            <Button variant="secondary" size="sm" icon="layers" onClick={() => navigate(`/franchise/network/${enc}`)}>
-              Network profile
-            </Button>
+            {net ? null : (
+              <>
+                <Button variant="secondary" size="sm" icon="fileText" onClick={() => navigate(`/franchise/master-data/${enc}/dossier`)}>
+                  Dossier
+                </Button>
+                <Button variant="secondary" size="sm" icon="shield" onClick={() => navigate(sdListLink(f.frId))}>
+                  Security deposit
+                </Button>
+                <Button variant="secondary" size="sm" icon="layers" onClick={() => navigate(`/franchise/network/${enc}`)}>
+                  Network profile
+                </Button>
+              </>
+            )}
             {canChangeStatus && !locked ? (
               <Button variant="edit-outline" size="sm" icon="refresh" onClick={() => setStatusOpen(true)}>
                 Change status
@@ -187,9 +201,10 @@ export default function FranchiseRecord() {
           { value: 'finance', label: 'Finance' },
           { value: 'project', label: 'Project Activities' },
           { value: 'team', label: 'Team' },
+          ...(seesTeam ? [{ value: 'access', label: 'Team & access' }] : []),
           { value: 'changes', label: 'Transfers & exits' },
           { value: 'history', label: `Status history${rep.data ? ` (${rep.data.timeline.length})` : ''}` },
-        ]}
+        ].filter((t) => !net || NET_TABS.includes(t.value))}
       />
 
       <div className="flex flex-col gap-4">
@@ -230,6 +245,7 @@ export default function FranchiseRecord() {
           </>
         ) : null}
         {tab === 'team' ? <TeamTab f={f} r={rep.data} /> : null}
+        {tab === 'access' && seesTeam ? <OrgTeam org={f.frId} canChange={managesTeam} /> : null}
         {tab === 'changes' ? (
           <>
             <TransfersTab f={f} />
@@ -617,9 +633,11 @@ function NetworkTab({ f }: { f: ApiFranchise }) {
       onRowClick={(c) => navigate(`/franchise/master-data/${encodeURIComponent(c.frId)}`)}
       empty={{ title: 'Nothing mapped under this franchise yet', description: 'Franchises mapped to it as their parent show up here.' }}
       action={
-        <Button size="sm" variant="secondary" icon="layers" onClick={() => navigate('/franchise/master-data/hierarchy')}>
-          Hierarchy
-        </Button>
+        isNetworkCrm() ? undefined : (
+          <Button size="sm" variant="secondary" icon="layers" onClick={() => navigate('/franchise/master-data/hierarchy')}>
+            Hierarchy
+          </Button>
+        )
       }
       csv={{
         name: `${f.frId}-network`,

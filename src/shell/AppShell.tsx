@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { getSession, patchSession, sessionSnapshot, signOut, subscribeSession } from '@/lib/auth'
+import { getSession, isNetworkLogin, patchSession, sessionSnapshot, signOut, subscribeSession } from '@/lib/auth'
 import { ApiError, apiEnabled, get, onSessionEnded, post } from '@/lib/api'
 import { applyServerRights, can, rbacChanged, usePerms, useRole, type ServerRights } from '@/lib/rbac'
-import { Card, EmptyState, Loading } from '@/ds/ui'
+import { Card, EmptyState, ErrorState, Loading } from '@/ds/ui'
 import { policyStore, usePolicy } from '@/data/security'
 import { sessionFromUser, type ApiUser } from '@/pages/auth/apiFlow'
 import { toast } from '@/lib/toast'
@@ -12,10 +12,12 @@ import { PageBoundary } from './PageBoundary'
 import { filterNav, pageGate } from './access'
 import { ReportLinks } from '@/lib/reportAddress'
 import { isFormPath, isReportView } from '@/lib/reportView'
-import { engineActive } from '@/lib/access'
+import { accessFailed, engineActive } from '@/lib/access'
 import { opsMeLoader } from '@/modules/operations/eod/access'
 import { opsMeStore, usePermState } from '@/modules/operations/intel/opsPerms'
 import { NAV } from './nav'
+import { ShowingSwitch, TIER_SHORT } from './ShowingSwitch'
+import { HeaderExtraContext } from '@/lib/headerExtra'
 import { NavGroupsContext } from './navContext'
 import { refreshUnread, useUnread } from '@/lib/unread'
 import { clearAccessMe, loadAccessMe, useAccessMe } from '@/modules/admin/access/api'
@@ -148,7 +150,22 @@ export function AppShell() {
   const enforced = !!accessMe && !!engineActive(role)
   const blocked = pathname === '/' || pathname.startsWith('/section/') ? null : pageGate(pathname, role)
   if (!session) return <Navigate to="/login" replace />
-  const label = role === 'Franchisee' ? 'Franchise console' : 'Operations console'
+  // SMF / MF / franchise: which boxes are open is known only from the server, so the menu waits for it.
+  const org = accessMe?.organisation
+  if (isNetworkLogin(session) && !org)
+    return accessFailed() || accessMe ? (
+      <div className="grid min-h-screen place-items-center bg-canvas p-4">
+        <Card>
+          <ErrorState
+            message="Your organisation could not be opened. Check the connection, or ask Dexter."
+            onRetry={() => loadAccessMe(true)}
+          />
+        </Card>
+      </div>
+    ) : (
+      <Loading />
+    )
+  const label = org ? `${TIER_SHORT[org.tier] ?? 'Franchise'} · ${org.name}` : 'Operations console'
   const mark = session.watermark ?? (policy.watermarkEnabled ? `${session.name} · ${session.email ?? session.userId ?? ''}` : null)
   return (
     <>
@@ -174,9 +191,11 @@ export function AppShell() {
               // Suspense sits outside the key: the menu shows at once, and the old page stays until the next one is ready.
               <Suspense fallback={<Loading />}>
                 <PageBoundary key={`${pathname}|${enforced ? 'new' : 'legacy'}|${isReportView() ? 'report' : ''}`}>
-                  <ReportLinks>
-                    <Outlet />
-                  </ReportLinks>
+                  <HeaderExtraContext.Provider value={org ? <ShowingSwitch /> : null}>
+                    <ReportLinks>
+                      <Outlet />
+                    </ReportLinks>
+                  </HeaderExtraContext.Provider>
                 </PageBoundary>
               </Suspense>
             )}

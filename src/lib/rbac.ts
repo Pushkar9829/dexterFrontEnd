@@ -2,7 +2,7 @@
 // Frontend gating only — the backend must enforce the same rules (spec §14).
 import { toAccessPath } from './pathAlias'
 import { useSyncExternalStore } from 'react'
-import { getSession, setSessionRole } from './auth'
+import { getSession, isNetworkCrm, setSessionRole } from './auth'
 import { apiEnabled } from './api'
 import { BASELINE_KEY, accessCan, allows, engineActive } from './access'
 
@@ -144,6 +144,8 @@ export const masterAccess = (role: Role = currentRole()): MasterAccess => {
   if (allows(m, 'system.master-project', 'View')) return 'project'
   if (allows(m, 'system.master-accounts', 'View')) return 'finance'
   if (allows(m, 'system.master-legal', 'View')) return 'legal'
+  // SMF / MF / franchise: the project part of their own sites
+  if (isNetworkCrm() && ['View', 'View Own'].some((a) => allows(m, 'projects.site-master', a))) return 'project'
   return 'none'
 }
 

@@ -3,6 +3,7 @@
 // API mode: every change is awaited; the current app's stores (siteMasterStore / hubStore) are only updated from the
 // server's answer, so both apps keep reading the same shape. Without an API (local demo) the old browser-only stores
 // are used unchanged.
+import { isNetworkLogin } from '@/lib/auth'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiEnabled, del, get, post, put } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
@@ -32,7 +33,7 @@ const toColumns = (xs: ApiColumn[]): CustomColumn[] =>
 let inflight: Promise<void> | null = null
 /** GET /site-meta → siteMasterStore (custom, hidden, values) + hubStore.stuckDays. Concurrent calls share one request. */
 export function loadSiteMeta(): Promise<void> {
-  if (!apiEnabled) return Promise.resolve()
+  if (!apiEnabled || isNetworkLogin()) return Promise.resolve() // Dexter's own fields and notes
   inflight ??= get<ApiMeta>('/site-meta')
     .then((m) => {
       siteMasterStore.set((s) => ({ ...s, custom: toColumns(m.custom), hidden: m.hidden, values: m.values ?? {} }))
