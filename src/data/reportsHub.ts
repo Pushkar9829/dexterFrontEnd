@@ -1,6 +1,7 @@
 // Unified Reports Hub: 6 categories · 44 reports, each with a live preview grid; saved views and scheduled exports.
 import { promptReason } from '@/lib/reason'
 import { createStore } from '@/lib/store'
+import { isNetworkCrm } from '@/lib/auth'
 import { del, get, patch, post } from '@/lib/api'
 import { apiCall, apiEnabled, background, createLoader, fromPaise } from './bizApi'
 import type { Franchise } from './franchises'
@@ -1424,6 +1425,7 @@ export const savedViewsLoader = createLoader('saved reports', async () => {
   savedViewStore.set((await get<{ items: ApiView[] }>('/reports/saved-views')).items.map(viewFromApi))
 })
 export const schedulesLoader = createLoader('scheduled exports', async () => {
+  if (isNetworkCrm()) return // scheduled exports stay with Dexter
   scheduleStore.set((await get<{ items: ApiSchedule[] }>('/reports/schedules')).items.map(schedFromApi))
 })
 /** Save a view (API: POST /reports/saved-views). Returns false on failure (toasted). */

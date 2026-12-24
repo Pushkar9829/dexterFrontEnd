@@ -757,7 +757,7 @@ function TaskDialog({
           </Button>
           {canEdit && open ? (
             <>
-              {task.status === 'Pending' ? (
+              {task.status === 'Pending' && !task.hold ? (
                 <Button variant="secondary" icon="play" loading={busy} onClick={start}>
                   Start
                 </Button>
