@@ -1,6 +1,34 @@
 import { useState } from 'react'
 import { Download, ArrowLeft, Search, Check } from 'lucide-react'
-import { DOWNLOAD_DOCUMENTS, type DownloadDocumentItem } from '../data/mobileMockData'
+import { openStored, slashToIso, useFileInfo } from '../data/legalFiles'
+import { currentVersion, docTitle, recordAccess, useLegal, useLegalLoad } from '@/data/legal'
+import { useOtherDocRecords, type OtherDocCategory } from '@/data/legalOtherDocs'
+import { fmtDate, useMobileUser, useMyScope } from '@/mobile/data/mobileSession'
+
+type Category = 'Bank Mandate' | 'Agreements' | 'Legal' | 'Other'
+type DownloadItem = {
+  id: string
+  title: string
+  category: Category
+  format: string
+  size: string
+  /** ISO, for the latest-first order */
+  at: string
+  fileId?: string
+  docId?: string
+}
+
+const CATEGORY_OF: Partial<Record<OtherDocCategory, Category>> = {
+  'Bank Mandate': 'Bank Mandate',
+  'Rent Agreement': 'Agreements',
+  'NOC Clearance': 'Other',
+  Other: 'Other',
+}
+const formatOf = (name: string) => {
+  const ext = name.includes('.') ? name.split('.').pop()!.toUpperCase() : 'PDF'
+  return ext === 'XLSX' ? 'XLS' : ext === 'DOCX' ? 'DOC' : ext === 'JPEG' ? 'JPG' : ext
+}
+const sizeText = (kb?: number) => (!kb ? '—' : kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.round(kb)} KB`)
 
 interface MobileDownloadsScreenProps {
   onBackToMore?: () => void
@@ -13,12 +41,51 @@ export function MobileDownloadsScreen({ onBackToMore }: MobileDownloadsScreenPro
 
   const categories = ['All', 'Bank Mandate', 'Agreements', 'Legal', 'Other']
 
-  const handleDownload = (doc: DownloadDocumentItem) => {
+  // Documents the Legal team keeps for this franchise. LOI, affidavit, agreement, KYC, PVC and notices are under Legal.
+  const user = useMobileUser()
+  const { siteIds } = useMyScope()
+  const legal = useLegal()
+  const legalLoad = useLegalLoad()
+  const { records, load } = useOtherDocRecords()
+  const mandates = legal.docs.filter((d) => siteIds.has(d.siteId) && d.kind === 'BNK')
+  const fileInfo = useFileInfo(mandates.map((d) => currentVersion(d)?.fileId))
+  const documents: DownloadItem[] = [
+    ...mandates.map((d) => {
+      const v = currentVersion(d)
+      const size = fileInfo.get(v?.fileId ?? '')?.size
+      return {
+        id: d.id,
+        title: `${docTitle(d)} – ${legal.sites.find((x) => x.id === d.siteId)?.atmId || d.siteId}`,
+        category: 'Bank Mandate' as const,
+        format: formatOf(v?.file ?? ''),
+        size: sizeText(size && size / 1024),
+        at: v?.sharedAt ?? v?.createdAt ?? '',
+        fileId: v?.fileId,
+        docId: d.id,
+      }
+    }),
+    ...records
+      .filter((r) => r.category !== 'Legal Notice')
+      .flatMap((r) =>
+        r.documents.map((f, i) => ({
+          id: `${r.id}-${i}`,
+          title: `${r.docTitle || r.category} – ${r.atmId || r.siteId}${r.documents.length > 1 ? ` (${i + 1})` : ''}`,
+          category: CATEGORY_OF[r.category] ?? ('Legal' as const),
+          format: formatOf(f.name),
+          size: sizeText(f.sizeKb),
+          at: slashToIso(r.issueDate) || r.createdAt,
+          fileId: f.fileId,
+        })),
+      ),
+  ].sort((a, b) => b.at.localeCompare(a.at))
+
+  const handleDownload = async (doc: DownloadItem) => {
+    if (!(await openStored(doc.fileId))) return
     setDownloadedIds((prev) => [...prev, doc.id])
-    alert(`Downloading "${doc.title}.${doc.format.toLowerCase()}" (${doc.size})...`)
+    if (doc.docId) recordAccess(doc.docId, 'Viewed', 'Mobile app', { name: user?.name ?? 'Franchisee', role: 'Franchisee' })
   }
 
-  const filtered = DOWNLOAD_DOCUMENTS.filter((d) => {
+  const filtered = documents.filter((d) => {
     const matchesCat = activeCategory === 'All' || d.category === activeCategory
     const matchesSearch = d.title.toLowerCase().includes(searchQuery.toLowerCase())
     return matchesCat && matchesSearch
@@ -79,6 +146,11 @@ export function MobileDownloadsScreen({ onBackToMore }: MobileDownloadsScreenPro
           <span className="text-[10px] text-slate-400 font-medium">Sort: Latest First</span>
         </div>
 
+        {!filtered.length && (
+          <p className="px-1 text-[10px] text-slate-400">
+            {load.error || legalLoad.error || (load.loaded && legalLoad.loaded ? 'No records yet.' : 'Loading…')}
+          </p>
+        )}
         {filtered.map((item) => {
           const isDownloaded = downloadedIds.includes(item.id)
           const formatColor =
@@ -102,14 +174,14 @@ export function MobileDownloadsScreen({ onBackToMore }: MobileDownloadsScreenPro
                 <div className="min-w-0">
                   <h4 className="text-xs font-black text-[#0B2A6B] truncate">{item.title}</h4>
                   <p className="text-[10px] text-slate-500 mt-0.5">
-                    {item.category} • {item.size} • {item.date}
+                    {item.category} • {item.size} • {fmtDate(item.at)}
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => handleDownload(item)}
+                onClick={() => void handleDownload(item)}
                 className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs ${
                   isDownloaded
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'

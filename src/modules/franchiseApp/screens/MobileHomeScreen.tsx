@@ -19,6 +19,9 @@ import {
 } from 'lucide-react'
 import type { MobileUser } from '../data/mobileMockData'
 import { useFranchiseApp } from '../data/franchiseApi'
+import { fmtDate, greeting } from '@/mobile/data/mobileSession'
+import { monthName } from '@/mobile/data/mobileFeeds'
+import { useHomeData } from '@/mobile/screens/home/useHomeData'
 
 interface MobileHomeScreenProps {
   user: MobileUser
@@ -27,6 +30,9 @@ interface MobileHomeScreenProps {
 
 export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
   const [promoIndex, setPromoIndex] = useState(0)
+  const { k, lastPayout, growth } = useHomeData()
+  const n = (v: number) => v.toLocaleString('en-IN')
+  const rs = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
   const { updates } = useFranchiseApp() // API: installation history of the franchise's sites
 
   const promoSlides = [
@@ -70,7 +76,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
         <div className="relative z-10 grid grid-cols-[40%_60%] items-center px-3.5 pt-2 pb-2.5">
           {/* Left Column (40% Width): Greeting & User Name */}
           <div className="pr-2.5 flex flex-col justify-center min-w-0">
-            <span className="text-[12px] font-medium text-slate-800 block leading-tight">Good Morning,</span>
+            <span className="text-[12px] font-medium text-slate-800 block leading-tight">{greeting()},</span>
             <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
               <h2 className="text-[15.5px] font-black text-[#0A2665] tracking-tight leading-none truncate">{user.name}</h2>
               <span className="text-sm shrink-0 select-none">👋</span>
@@ -195,7 +201,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                     <ArrowLeftRight size={15} className="stroke-[2.2]" />
                   </div>
                   <span className="text-[10px] font-semibold text-slate-700 leading-tight">Total TXNs</span>
-                  <span className="text-[18px] font-black text-[#0A2665] mt-0.5 leading-none">1,618</span>
+                  <span className="text-[18px] font-black text-[#0A2665] mt-0.5 leading-none">{n(k.total)}</span>
                 </div>
 
                 {/* Card 2: Cash TXNs */}
@@ -207,7 +213,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                     <Banknote size={15} className="stroke-[2.2]" />
                   </div>
                   <span className="text-[10px] font-semibold text-slate-700 leading-tight">Cash TXNs</span>
-                  <span className="text-[18px] font-black text-[#15803D] mt-0.5 leading-none">1,210</span>
+                  <span className="text-[18px] font-black text-[#15803D] mt-0.5 leading-none">{n(k.cash)}</span>
                 </div>
 
                 {/* Card 3: Non Cash TXNs */}
@@ -219,7 +225,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                     <CreditCard size={15} className="stroke-[2.2]" />
                   </div>
                   <span className="text-[10px] font-semibold text-slate-700 leading-tight">Non Cash</span>
-                  <span className="text-[18px] font-black text-[#EA580C] mt-0.5 leading-none">240</span>
+                  <span className="text-[18px] font-black text-[#EA580C] mt-0.5 leading-none">{n(k.nonCash)}</span>
                 </div>
               </>
             ) : (
@@ -233,7 +239,9 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                     <Banknote size={15} className="stroke-[2.2]" />
                   </div>
                   <span className="text-[10px] font-semibold text-slate-700 leading-tight">ATM Cash</span>
-                  <span className="text-[15px] font-black text-[#0A2665] mt-0.5 leading-none">₹ 4.0 L</span>
+                  <span className="text-[15px] font-black text-[#0A2665] mt-0.5 leading-none">
+                    {k.atmCashKnown ? `₹ ${(k.atmCash / 100000).toFixed(1)} L` : '—'}
+                  </span>
                 </div>
 
                 {/* Card 2: Uptime Health */}
@@ -245,7 +253,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                     <Check size={15} className="stroke-[2.5]" />
                   </div>
                   <span className="text-[10px] font-semibold text-slate-700 leading-tight">Uptime</span>
-                  <span className="text-[18px] font-black text-[#15803D] mt-0.5 leading-none">99.8%</span>
+                  <span className="text-[18px] font-black text-[#15803D] mt-0.5 leading-none">—</span>
                 </div>
 
                 {/* Card 3: Open Tickets */}
@@ -257,7 +265,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                     <AlertTriangle size={15} className="stroke-[2.2]" />
                   </div>
                   <span className="text-[10px] font-semibold text-slate-700 leading-tight">Open Faults</span>
-                  <span className="text-[18px] font-black text-[#EA580C] mt-0.5 leading-none">0</span>
+                  <span className="text-[18px] font-black text-[#EA580C] mt-0.5 leading-none">{k.openFaults}</span>
                 </div>
               </>
             )}
@@ -318,7 +326,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                   <div className="h-3 w-[1.5px] bg-slate-200 my-0.5" />
                 </div>
                 <div className="min-w-0 leading-tight">
-                  <p className="text-[10px] font-black text-[#0A2665] truncate">{updates[1]?.title ?? 'ATM Installation Updated'}</p>
+                  <p className="text-[10px] font-black text-[#0A2665] truncate">{updates[1]?.title ?? 'No other updates'}</p>
                   <p className="text-[8.5px] font-medium text-slate-500 truncate">{updates[1]?.sub ?? '—'}</p>
                   <p className="text-[8px] text-slate-400 mt-0.5">{updates[1]?.at ?? ''}</p>
                 </div>
@@ -335,9 +343,11 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                   </div>
                 </div>
                 <div className="min-w-0 leading-tight">
-                  <p className="text-[10px] font-black text-[#0A2665] truncate">Payout Processed</p>
-                  <p className="text-[8.5px] font-medium text-slate-500 truncate">Aug 2026 – ₹1,25,600</p>
-                  <p className="text-[8px] text-slate-400 mt-0.5">18 Oct 2026, 11:20 AM</p>
+                  <p className="text-[10px] font-black text-[#0A2665] truncate">{lastPayout ? 'Payout Processed' : 'No payout yet'}</p>
+                  <p className="text-[8.5px] font-medium text-slate-500 truncate">
+                    {lastPayout ? `${monthName(lastPayout.month)} – ${rs(lastPayout.net)}` : '—'}
+                  </p>
+                  <p className="text-[8px] text-slate-400 mt-0.5">{lastPayout?.paidDate ? fmtDate(lastPayout.paidDate) : ''}</p>
                 </div>
               </div>
             </div>
@@ -364,10 +374,13 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                 <div className="min-w-0 flex-1 leading-tight">
                   <span className="text-[8.5px] font-medium text-slate-500 block truncate">This Month TXNs</span>
                   <div className="flex items-center gap-1 mt-0.5">
-                    <span className="text-[12px] font-black text-[#0A2665]">1,25,480</span>
-                    <span className="text-[7.5px] font-bold text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded-full border border-emerald-200">
-                      ▲ +12%
-                    </span>
+                    <span className="text-[12px] font-black text-[#0A2665]">{n(k.cur)}</span>
+                    {growth !== null && (
+                      <span className="text-[7.5px] font-bold text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded-full border border-emerald-200">
+                        {growth >= 0 ? '▲ +' : '▼ '}
+                        {growth.toFixed(0)}%
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -384,7 +397,7 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                 </div>
                 <div className="min-w-0 flex-1 leading-tight">
                   <span className="text-[8.5px] font-medium text-slate-500 block truncate">Last Payout</span>
-                  <span className="text-[12px] font-black text-[#0A2665] block mt-0.5">₹1,25,600</span>
+                  <span className="text-[12px] font-black text-[#0A2665] block mt-0.5">{lastPayout ? rs(lastPayout.net) : '—'}</span>
                 </div>
               </div>
 
@@ -400,7 +413,9 @@ export function MobileHomeScreen({ user, onNavigate }: MobileHomeScreenProps) {
                 </div>
                 <div className="min-w-0 flex-1 leading-tight">
                   <span className="text-[8.5px] font-medium text-slate-500 block truncate">Payout Date</span>
-                  <span className="text-[12px] font-black text-[#0A2665] block mt-0.5">07 Oct 2026</span>
+                  <span className="text-[12px] font-black text-[#0A2665] block mt-0.5">
+                    {lastPayout?.paidDate ? fmtDate(lastPayout.paidDate) : '—'}
+                  </span>
                 </div>
               </div>
             </div>

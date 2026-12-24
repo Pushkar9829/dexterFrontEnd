@@ -27,178 +27,157 @@ import {
   Check,
 } from 'lucide-react'
 import { CardCornerAccent } from '../components/CardCornerAccent'
-import { INITIAL_CLF_RECORDS, type ClfConsolidatedRecord } from '../data/mobileMockData'
-import { AccountLive, ClfLive, GstLive, SecurityDepositLive } from '../components/LiveViews'
+import { gstMonthOf, isCompletePdf, saveLocalFile, uploadOnce, type AttachedFile, type GstMonthItem } from '../data/accountsForms'
+import { downloadAuthed } from '@/data/docsApi'
+import { fyOf, isoDate, rupeesToPaise, submitMyFinance } from '@/data/myFinanceApi'
+import { openTdsAsync } from '@/data/tdsLetters'
+import { logWlaAccessAsync, uploadWlaAsync, WLA_MAX_MB } from '@/data/wlaStatements'
+import { fmtMonth, thisMonth, todayIso } from '@/lib/format'
+import { useMasterOptions } from '@/lib/masters'
+import { useBanks } from '@/mobile/banks'
+import { submitSigned, useMyGst, type MyGstInvoice } from '@/mobile/screens/accounts/gstApi'
+import {
+  ACC_RE,
+  finErr,
+  finLabel,
+  IFSC_RE,
+  lastMonth,
+  maskNo,
+  monthText,
+  num,
+  rs,
+  showDate,
+  useAccounts,
+  type ClfItem,
+} from '@/mobile/screens/accounts/shared'
 
 interface MobileAccountsScreenProps {
   onBackToMore: () => void
 }
 
-export interface GstMonthItem {
-  id: string
-  month: string
-  fYear: string
-  invoiceNo: string
-  invoiceDate: string
-  basicAmount: number
-  cgst: number
-  sgst: number
-  totalAmount: number
-  dueDate: string
-  status: 'Action Required' | 'Submitted' | 'Verified & Approved'
-  signedInvoiceFile?: string
-  gstr2bScreenshot?: string
-  supportingDocs: string[]
-  remarks?: string
-  submissionDate?: string
-}
-
-export const INITIAL_GST_MONTHS: GstMonthItem[] = [
-  {
-    id: 'gst-2026-10',
-    month: 'October 2026',
-    fYear: '2026-27',
-    invoiceNo: 'DEX/GST/2026-27/1042',
-    invoiceDate: '05 Nov 2026',
-    basicAmount: 50000,
-    cgst: 4500,
-    sgst: 4500,
-    totalAmount: 59000,
-    dueDate: '20 Nov 2026',
-    status: 'Action Required',
-    supportingDocs: [],
-  },
-  {
-    id: 'gst-2026-09',
-    month: 'September 2026',
-    fYear: '2026-27',
-    invoiceNo: 'DEX/GST/2026-27/0921',
-    invoiceDate: '05 Oct 2026',
-    basicAmount: 45000,
-    cgst: 4050,
-    sgst: 4050,
-    totalAmount: 53100,
-    dueDate: '20 Oct 2026',
-    status: 'Submitted',
-    signedInvoiceFile: 'Signed_Invoice_Sep2026.pdf',
-    gstr2bScreenshot: 'GSTR2B_Sep2026_Screenshot.png',
-    supportingDocs: ['Challan_Sep2026.pdf'],
-    submissionDate: '12 Oct 2026',
-  },
-  {
-    id: 'gst-2026-08',
-    month: 'August 2026',
-    fYear: '2026-27',
-    invoiceNo: 'DEX/GST/2026-27/0815',
-    invoiceDate: '05 Sep 2026',
-    basicAmount: 48000,
-    cgst: 4320,
-    sgst: 4320,
-    totalAmount: 56640,
-    dueDate: '20 Sep 2026',
-    status: 'Verified & Approved',
-    signedInvoiceFile: 'Signed_Invoice_Aug2026.pdf',
-    gstr2bScreenshot: 'GSTR2B_Aug2026_Reflected.jpg',
-    supportingDocs: ['GSTR3B_Receipt_Aug2026.pdf', 'CA_Certificate.pdf'],
-    submissionDate: '15 Sep 2026',
-  },
-  {
-    id: 'gst-2026-07',
-    month: 'July 2026',
-    fYear: '2026-27',
-    invoiceNo: 'DEX/GST/2026-27/0704',
-    invoiceDate: '05 Aug 2026',
-    basicAmount: 44000,
-    cgst: 3960,
-    sgst: 3960,
-    totalAmount: 51920,
-    dueDate: '20 Aug 2026',
-    status: 'Verified & Approved',
-    signedInvoiceFile: 'Signed_Invoice_Jul2026.pdf',
-    gstr2bScreenshot: 'GSTR2B_Jul2026.png',
-    supportingDocs: ['Challan_Jul2026.pdf'],
-    submissionDate: '11 Aug 2026',
-  },
-]
-
 type AccountSubmodule = 'list' | 'settlement' | 'payout' | 'clf' | 'wla' | 'tds' | 'gst' | 'security-deposit' | 'dynamic-limit'
+
+const CLF_COUNTS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']
+const NO_FILE = 'No document is on file for this account yet.'
+
+/** Download a file stored on the server, or save one that was only picked on this phone. */
+const downloadFile = async (f: AttachedFile | undefined, missing: string) => {
+  if (f?.file) return saveLocalFile(f.file)
+  if (!f?.fileId) return alert(missing)
+  try {
+    await downloadAuthed(`/files/${encodeURIComponent(f.fileId)}/download`, f.name)
+  } catch (err) {
+    alert(finErr(err))
+  }
+}
 
 export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps) {
   const [activeSub, setActiveSub] = useState<AccountSubmodule>('list')
+  const d = useAccounts()
+  const { sites, user, franchise, clfRecords, pendingRequests } = d
+  const userMobile = (user?.phone ?? '').replace(/\D/g, '').slice(-10)
+  const [saving, setSaving] = useState(false)
 
   // CLF state matching Cash Loading Funds (CLF) specification
-  const [clfRecords, setClfRecords] = useState<ClfConsolidatedRecord[]>(INITIAL_CLF_RECORDS)
   const [showClfDepositForm, setShowClfDepositForm] = useState(false)
-  const [selectedClfRecord, setSelectedClfRecord] = useState<ClfConsolidatedRecord | null>(null)
+  const [selectedClfRecord, setSelectedClfRecord] = useState<ClfItem | null>(null)
   const [copiedHpyAcct, setCopiedHpyAcct] = useState(false)
 
   // Top Selectors
-  const [newClfSite, setNewClfSite] = useState('ATM001')
-  const [newClfHpyCode, setNewClfHpyCode] = useState('HPY001')
-  const [newClfTxnDate, setNewClfTxnDate] = useState(() => new Date().toISOString().split('T')[0])
+  const [newClfSite, setNewClfSite] = useState('')
+  const [newClfTxnDate, setNewClfTxnDate] = useState(todayIso)
+  const clfSite = sites.find((x) => x.siteId === newClfSite) ?? sites[0]
+  const clfAccount = clfSite?.account
+  const newClfHpyCode = clfSite?.hpy?.code ?? ''
+  const newClfHpyAccount = clfSite?.hpy?.account ?? ''
 
   // CLF 8 Transaction Details
   const [newClfPaymentType, setNewClfPaymentType] = useState('NEFT')
-  const [newClfUtr, setNewClfUtr] = useState('UTR883920')
+  const clfPaymentTypes = useMasterOptions('paymentModes', {
+    fallback: [
+      { value: 'NEFT', label: 'NEFT' },
+      { value: 'RTGS', label: 'RTGS' },
+      { value: 'IMPS', label: 'IMPS' },
+      { value: 'UPI', label: 'UPI / NetBanking' },
+    ],
+  }).options
+  const [newClfUtr, setNewClfUtr] = useState('')
   const [newClfCount, setNewClfCount] = useState('1st')
-  const [newClfSenderName, setNewClfSenderName] = useState('Dexter India Pvt Ltd')
-  const [newClfSenderContact, setNewClfSenderContact] = useState('9876543210')
-  const [newClfSenderAccount, setNewClfSenderAccount] = useState('123456789012')
-  const [newClfSenderIfsc, setNewClfSenderIfsc] = useState('HDFC0001234')
-  const [newClfHpyAccount] = useState('HPY000123456')
+  // null = not typed yet: the franchise's own name and mobile number are shown
+  const [typedSenderName, setNewClfSenderName] = useState<string | null>(null)
+  const [typedSenderContact, setNewClfSenderContact] = useState<string | null>(null)
+  const newClfSenderName = typedSenderName ?? franchise?.name ?? ''
+  const newClfSenderContact = typedSenderContact ?? userMobile
+  const [newClfSenderAccount, setNewClfSenderAccount] = useState('')
+  const [newClfSenderIfsc, setNewClfSenderIfsc] = useState('')
 
   // Amount & File Receipt
-  const [newClfAmount, setNewClfAmount] = useState('50000')
+  const [newClfAmount, setNewClfAmount] = useState('')
   const [newClfReceiptFile, setNewClfReceiptFile] = useState<File | null>(null)
   const [clfFormSuccess, setClfFormSuccess] = useState<string | null>(null)
   const clfFileInputRef = useRef<HTMLInputElement>(null)
 
   // WLA Statement state (matching 4.57.59 PM.jpeg)
-  const [wlaAtmId] = useState('MPZ14645')
-  const [wlaMonthYear] = useState('September - 2026')
+  const [wlaSiteId, setWlaSiteId] = useState('')
+  const wlaSite = d.wlaSites.find((x) => x.siteId === wlaSiteId) ?? d.wlaSites[0]
+  const [wlaPeriod, setWlaPeriod] = useState(lastMonth)
+  const wlaMonthYear = fmtMonth(wlaPeriod, true).replace(' ', ' - ')
   const [isPasswordProtected, setIsPasswordProtected] = useState<'yes' | 'no'>('no')
   const [wlaPassword, setWlaPassword] = useState('')
   const [showWlaPassword, setShowWlaPassword] = useState(false)
-  const [wlaSelectedFile, setWlaSelectedFile] = useState<string | null>(null)
-  const [wlaStatements, setWlaStatements] = useState([
-    { month: 'MAY 2026', status: 'GENERATED', remarks: '-' },
-    { month: 'JANUARY 2025', status: 'GENERATED', remarks: '-' },
-  ])
+  const [wlaSelectedFile, setWlaSelectedFile] = useState<File | null>(null)
 
   // Security Deposit state (matching 5.00.45 PM.jpeg)
-  const [sdAtmId, setSdAtmId] = useState('ATM-1001 (Bewar)')
-  const [sdAmount, setSdAmount] = useState('100000')
-  const [sdDate, setSdDate] = useState('10/10/2026')
-  const [sdUtr, setSdUtr] = useState('AXISDEX99120')
-  const [sdBank, setSdBank] = useState('Axis Bank')
-  const [sdHistory] = useState([
-    { site: 'ATM-1001', amount: '₹1,00,000', utr: 'AXISDEX99120', status: 'Approved', date: '10 Oct 2026' },
-    { site: 'ATM-1002', amount: '₹1,00,000', utr: 'HDFCDEX44819', status: 'Verified', date: '01 Nov 2026' },
-  ])
+  const [sdSiteId, setSdSiteId] = useState('')
+  const sdSite = sites.find((x) => x.siteId === sdSiteId) ?? sites[0]
+  const [sdAmount, setSdAmount] = useState('')
+  const [sdDate, setSdDate] = useState('')
+  const [sdUtr, setSdUtr] = useState('')
+  const [sdBank, setSdBank] = useState('')
+  const banks = useBanks()
+  const [sdSlip, setSdSlip] = useState<File | null>(null)
+  const sdFileInputRef = useRef<HTMLInputElement>(null)
+  const sdLast = d.sdMine.find((x) => (x.siteId ? x.siteId === sdSite?.siteId : x.atmId === sdSite?.atmId))
+  const sdStatusOf = (x: (typeof d.sdMine)[number]) => (x.recordStatus ? finLabel(x.recordStatus) : x.status)
+  const sdStatus = sdLast ? sdStatusOf(sdLast) : ''
+  const sdStatusColor = (status: string) =>
+    status === 'Approved' ? 'text-emerald-600' : status === 'Rejected' ? 'text-rose-600' : 'text-amber-600'
 
   // GST state
-  const [gstRecords, setGstRecords] = useState<GstMonthItem[]>(INITIAL_GST_MONTHS)
+  const myFranchise = useMyGst<{ pan?: string; nameOnPan?: string }>(activeSub === 'clf' ? '/my/franchise' : null)
+  const gst = useMyGst<{ items: MyGstInvoice[] }>(activeSub === 'gst' ? '/my/gst/invoices' : null)
+  const gstRecords = (gst.data?.items ?? []).map((x) => gstMonthOf(x, sites.length > 1, franchise?.name ?? '—'))
   const [selectedGstId, setSelectedGstId] = useState<string | null>(null)
-  const [gstSignedFile, setGstSignedFile] = useState<string | null>(null)
-  const [gstGstr2bFile, setGstGstr2bFile] = useState<string | null>(null)
-  const [gstSupportingFiles, setGstSupportingFiles] = useState<string[]>([])
+  const [gstSignedFile, setGstSignedFile] = useState<AttachedFile | null>(null)
+  const [gstGstr2bFile, setGstGstr2bFile] = useState<AttachedFile | null>(null)
+  const [gstSupportingFiles, setGstSupportingFiles] = useState<AttachedFile[]>([])
   const [gstDeclaration, setGstDeclaration] = useState(false)
   const [gstRemarks, setGstRemarks] = useState('')
   const [previewGstInvoice, setPreviewGstInvoice] = useState<GstMonthItem | null>(null)
-  const [viewGstDocModal, setViewGstDocModal] = useState<{ title: string; filename: string } | null>(null)
+  const [viewGstDocModal, setViewGstDocModal] = useState<{ title: string; doc: AttachedFile; approved: boolean } | null>(null)
 
   const handleOpenGstMonth = (rec: GstMonthItem) => {
     setSelectedGstId(rec.id)
     setGstSignedFile(rec.signedInvoiceFile || null)
     setGstGstr2bFile(rec.gstr2bScreenshot || null)
-    setGstSupportingFiles(rec.supportingDocs ? [...rec.supportingDocs] : [])
+    setGstSupportingFiles([...rec.supportingDocs])
     setGstDeclaration(Boolean(rec.signedInvoiceFile))
     setGstRemarks(rec.remarks || '')
   }
 
-  const handleSubmitGstFiling = (e: React.FormEvent) => {
+  const handleSubmitGstFiling = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!gstSignedFile) {
+    const currentRecord = gstRecords.find((x) => x.id === selectedGstId)
+    if (!currentRecord || saving) return
+    if (gstSignedFile && !gstSignedFile.file) {
+      alert(
+        currentRecord.rejectReason
+          ? `This signed invoice was rejected (${currentRecord.rejectReason}). Remove it and upload a new signed copy.`
+          : 'This signed invoice is already with Dexter Finance.',
+      )
+      return
+    }
+    if (!gstSignedFile?.file) {
       alert('Please upload the physically signed and stamped GST invoice.')
       return
     }
@@ -211,73 +190,109 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
       return
     }
 
-    const currentRecord = gstRecords.find((r) => r.id === selectedGstId)
-    setGstRecords((prev) =>
-      prev.map((item) =>
-        item.id === selectedGstId
-          ? {
-              ...item,
-              status: 'Submitted',
-              signedInvoiceFile: gstSignedFile,
-              gstr2bScreenshot: gstGstr2bFile,
-              supportingDocs: gstSupportingFiles,
-              remarks: gstRemarks,
-              submissionDate: new Date().toLocaleDateString('en-GB'),
-            }
-          : item,
-      ),
-    )
-    alert(
-      `Signed GST Invoice, GSTR-2B screenshot & ${gstSupportingFiles.length} supporting file(s) for ${currentRecord?.month} submitted successfully! CRM Finance will verify for ITC reconciliation.`,
-    )
+    if (!/\.pdf$/i.test(gstSignedFile.name)) {
+      alert('The signed copy must be a PDF: the server does not accept an image here.')
+      return
+    }
+    setSaving(true)
+    try {
+      // a file that is already on the server (rejected invoice sent again) keeps its id
+      const idOf = async (f: AttachedFile) => f.fileId ?? (f.file ? await uploadOnce(f.file, 'gst-invoice-signed') : '')
+      const gstr2bFileId = await idOf(gstGstr2bFile)
+      const supportingFileIds: string[] = []
+      for (const f of gstSupportingFiles) supportingFileIds.push(await idOf(f))
+      const sent = await submitSigned(currentRecord.id, gstSignedFile.file, undefined, {
+        gstr2bFileId,
+        ...(supportingFileIds.length ? { supportingFileIds } : {}),
+        ...(gstRemarks.trim() ? { remarks: gstRemarks.trim() } : {}),
+      })
+      await gst.reload()
+      handleOpenGstMonth(gstMonthOf(sent, sites.length > 1, franchise?.name ?? '—'))
+      alert(
+        `Signed GST Invoice, GSTR-2B screenshot & ${gstSupportingFiles.length} supporting file(s) for ${currentRecord.month} submitted successfully! CRM Finance will verify for ITC reconciliation.`,
+      )
+    } catch (err) {
+      alert(finErr(err))
+    } finally {
+      setSaving(false)
+    }
   }
 
   // Account change request and document modal state
   const [showAccountRequestModal, setShowAccountRequestModal] = useState<'settlement' | 'payout' | null>(null)
-  const [viewDocModal, setViewDocModal] = useState<{ type: 'settlement' | 'payout'; filename: string; title: string } | null>(null)
-  const [pendingRequests, setPendingRequests] = useState<{
-    settlement?: { bankName: string; accountNo: string; ifsc: string; date: string }
-    payout?: { bankName: string; accountNo: string; ifsc: string; date: string }
-  }>({})
-
+  const [viewDocModal, setViewDocModal] = useState<{ type: 'settlement' | 'payout'; title: string } | null>(null)
   // Form fields for new account request
   const [reqBankName, setReqBankName] = useState('')
-  const [reqHolderName, setReqHolderName] = useState('Ranjeet Pal')
+  const reqHolderName = user?.name ?? franchise?.name ?? ''
   const [reqAccountNo, setReqAccountNo] = useState('')
   const [reqConfirmAccountNo, setReqConfirmAccountNo] = useState('')
   const [reqIfsc, setReqIfsc] = useState('')
   const [reqBranch, setReqBranch] = useState('')
-  const [reqFileName, setReqFileName] = useState('')
+  const [reqFile, setReqFile] = useState<File | null>(null)
   const [formError, setFormError] = useState('')
 
-  const handleSubmitAccountRequest = (e: React.FormEvent) => {
+  const handleSubmitAccountRequest = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!showAccountRequestModal) return
+    if (!showAccountRequestModal || saving) return
     if (reqAccountNo !== reqConfirmAccountNo) {
       setFormError('Account numbers do not match!')
       return
     }
+    if (!ACC_RE.test(reqAccountNo)) {
+      setFormError('Account Number: 9 to 18 digits.')
+      return
+    }
+    if (!IFSC_RE.test(reqIfsc)) {
+      setFormError('IFSC Code: 11 characters, e.g. ICIC0000047.')
+      return
+    }
+    if (!reqFile) {
+      setFormError('Please attach the cancelled cheque or passbook copy.')
+      return
+    }
     setFormError('')
     const targetType = showAccountRequestModal
-    setPendingRequests((prev) => ({
-      ...prev,
-      [targetType]: {
-        bankName: reqBankName,
-        accountNo: reqAccountNo.length > 4 ? `••••••••${reqAccountNo.slice(-4)}` : reqAccountNo,
-        ifsc: reqIfsc.toUpperCase(),
-        date: new Date().toLocaleDateString('en-GB'),
-      },
-    }))
-    setShowAccountRequestModal(null)
-    setReqBankName('')
-    setReqAccountNo('')
-    setReqConfirmAccountNo('')
-    setReqIfsc('')
-    setReqBranch('')
-    setReqFileName('')
-    alert(
-      `New ${targetType === 'settlement' ? 'Settlement' : 'Payout'} Account request submitted! CRM Admin will review and verify your documents.`,
-    )
+    const site = (targetType === 'settlement' ? d.settlementSite : d.payoutSite) ?? sites[0]
+    if (!site) {
+      alert('No ATM is mapped to your franchise yet.')
+      return
+    }
+    const part = {
+      nameAsPerBank: reqHolderName.trim(),
+      bankName: reqBankName.trim(),
+      accountNumber: reqAccountNo,
+      ifscCode: reqIfsc,
+    }
+    setSaving(true)
+    try {
+      const fileId = await uploadOnce(reqFile, /passbook/i.test(reqFile.name) ? 'Passbook Copy' : 'Cancelled Cheque')
+      await submitMyFinance('ac-change-requests', {
+        atmId: site.atmId,
+        mobileNo: userMobile,
+        ...(user?.email && user.email !== '—' ? { emailId: user.email } : {}),
+        requestDate: todayIso(),
+        hasSettlementChange: targetType === 'settlement',
+        ...(targetType === 'settlement' ? { settlementNew: part } : {}),
+        hasPayoutChange: targetType === 'payout',
+        ...(targetType === 'payout' ? { payoutNew: part } : {}),
+        documentFileIds: [fileId],
+        note: `Branch / City: ${reqBranch.trim()}`.slice(0, 500),
+      })
+      setShowAccountRequestModal(null)
+      setReqBankName('')
+      setReqAccountNo('')
+      setReqConfirmAccountNo('')
+      setReqIfsc('')
+      setReqBranch('')
+      setReqFile(null)
+      alert(
+        `New ${targetType === 'settlement' ? 'Settlement' : 'Payout'} Account request submitted! CRM Admin will review and verify your documents.`,
+      )
+    } catch (err) {
+      alert(finErr(err))
+    } finally {
+      setSaving(false)
+    }
   }
 
   const submodules = [
@@ -306,39 +321,202 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
     { id: 'dynamic-limit' as AccountSubmodule, title: 'Dynamic Limit', icon: Sliders, desc: 'Live credit limit calculated on CLF refund' },
   ]
 
-  const handleAddClfDeposit = (e: React.FormEvent) => {
+  const handleAddClfDeposit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (saving) return
+    if (!clfSite) {
+      alert('No ATM is mapped to your franchise yet.')
+      return
+    }
     if (!newClfUtr.trim()) {
       alert('Please enter a valid UTR Number.')
       return
     }
 
-    const record: ClfConsolidatedRecord = {
-      sn: clfRecords.length + 1,
-      clfReference: `CLF-${newClfHpyCode}-${String(clfRecords.length + 1).padStart(3, '0')}`,
-      siteId: newClfSite,
-      depositAmount: Number(newClfAmount) || 50000,
-      depositDate: newClfTxnDate || new Date().toLocaleDateString('en-GB'),
-      txnId: newClfUtr.trim(),
-      expectedRefundDate: '25-11-2026',
-      refundAmount: 0,
-      outstandingAmount: Number(newClfAmount) || 50000,
-      status: 'Pending Verification',
+    if (!num(newClfAmount)) {
+      alert('Please enter the deposit amount.')
+      return
     }
 
-    setClfRecords([record, ...clfRecords])
-    setShowClfDepositForm(false)
-    setClfFormSuccess(`CLF Deposit ${record.clfReference} (${newClfCount} Loading • UTR: ${record.txnId}) submitted for CRM verification!`)
-    setTimeout(() => setClfFormSuccess(null), 6000)
+    setSaving(true)
+    try {
+      const utr = newClfUtr.trim().toUpperCase()
+      const receiptFileId = newClfReceiptFile ? await uploadOnce(newClfReceiptFile, 'clf-receipt') : undefined
+      const record = await submitMyFinance('clf', {
+        atmId: clfSite.atmId,
+        clfStatus: newClfCount,
+        clfAmount: rupeesToPaise(newClfAmount),
+        paymentType: newClfPaymentType,
+        paymentDate: newClfTxnDate,
+        transactionDate: newClfTxnDate,
+        settlementBank: clfAccount?.bank ?? '',
+        utr,
+        senderName: newClfSenderName.trim(),
+        senderContact: newClfSenderContact.trim(),
+        senderAccountNumber: newClfSenderAccount.trim(),
+        senderIfsc: newClfSenderIfsc.trim(),
+        ...(receiptFileId ? { receiptFileId } : {}),
+      })
+      setShowClfDepositForm(false)
+      setNewClfUtr('')
+      setNewClfSenderName(null)
+      setNewClfSenderContact(null)
+      setNewClfSenderAccount('')
+      setNewClfSenderIfsc('')
+      setNewClfAmount('')
+      setNewClfReceiptFile(null)
+      setClfFormSuccess(`CLF Deposit ${record.recordId} (${newClfCount} Loading • UTR: ${utr}) submitted for CRM verification!`)
+      setTimeout(() => setClfFormSuccess(null), 6000)
+    } catch (err) {
+      alert(finErr(err))
+    } finally {
+      setSaving(false)
+    }
   }
 
-  // Live (backend) data for the onboarding-to-handover accounts: settlement / payout mapping, CLF chain, SD, GST
-  // (Sumit's mock views for these subs below are kept but no longer reached)
-  const liveSub: string = activeSub
-  if (liveSub === 'settlement' || liveSub === 'payout') return <AccountLive kind={liveSub} onBack={() => setActiveSub('list')} />
-  if (liveSub === 'clf') return <ClfLive onBack={() => setActiveSub('list')} />
-  if (liveSub === 'security-deposit') return <SecurityDepositLive onBack={() => setActiveSub('list')} />
-  if (liveSub === 'gst') return <GstLive onBack={() => setActiveSub('list')} />
+  // WLA statement: the typed password stays on this phone; the server has no field for it
+  const handleUploadWla = async () => {
+    if (saving) return
+    if (!wlaSite || !wlaPeriod) {
+      alert('Please select the ATM ID and the month.')
+      return
+    }
+    if (!wlaSelectedFile) {
+      alert('Please choose the statement PDF first.')
+      return
+    }
+    if (!/\.pdf$/i.test(wlaSelectedFile.name) || !(await isCompletePdf(wlaSelectedFile))) {
+      alert('This file is not a readable PDF. Please choose the statement PDF again.')
+      return
+    }
+    if (wlaSelectedFile.size > WLA_MAX_MB * 1024 * 1024) {
+      alert(`The file is larger than ${WLA_MAX_MB} MB.`)
+      return
+    }
+    if (isPasswordProtected === 'yes' && !wlaPassword.trim()) {
+      alert('Please enter the document password to upload a password-protected statement.')
+      return
+    }
+    // a returned / withdrawn statement of the same ATM and month gets this file as its next version
+    const replacing = d.wlaStatements.find(
+      (w) => w.siteId === wlaSite.siteId && w.period === wlaPeriod && (w.status === 'Returned' || w.status === 'Withdrawn'),
+    )
+    setSaving(true)
+    const res = await uploadWlaAsync(
+      {
+        siteId: wlaSite.siteId,
+        period: wlaPeriod,
+        file: { name: wlaSelectedFile.name, size: wlaSelectedFile.size },
+        passwordProtected: isPasswordProtected === 'yes',
+        password: 'not collected', // only passes the shared form check; never sent
+        readable: true, // checked above
+        remarks: '',
+        replacingId: replacing?.id,
+      },
+      'Mobile App',
+      wlaSelectedFile,
+    )
+    setSaving(false)
+    if (res.error) {
+      alert(res.error)
+      return
+    }
+    setWlaSelectedFile(null)
+    setWlaPassword('')
+    alert(
+      `WLA Statement for ${wlaMonthYear} uploaded successfully!${isPasswordProtected === 'yes' ? ' The document password was not sent: please share it with your CRM executive when they ask for it.' : ''}`,
+    )
+  }
+
+  const handleSubmitSd = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (saving) return
+    const date = isoDate(sdDate)
+    if (!sdSite || !num(sdAmount) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !sdUtr.trim() || !sdBank) {
+      alert('Please select the ATM ID and bank, and enter the fund amount, date (dd/mm/yyyy) and UTR number.')
+      return
+    }
+    if (!sdSlip) {
+      alert('Please upload the confirmation slip (image or PDF).')
+      return
+    }
+    setSaving(true)
+    try {
+      const attachmentFileId = await uploadOnce(sdSlip, 'security-deposit-slip')
+      const record = await submitMyFinance('security-deposits', {
+        atmId: sdSite.atmId,
+        paymentDate: date,
+        transactionDate: date,
+        txnNumber: sdUtr.trim(),
+        amount: rupeesToPaise(sdAmount),
+        depositCategory: 'Security Deposit',
+        frBankName: sdBank,
+        attachmentFileId,
+      })
+      setSdAmount('')
+      setSdDate('')
+      setSdUtr('')
+      setSdBank('')
+      setSdSlip(null)
+      alert(`Security Deposit entry ${record.recordId} submitted successfully! CRM Finance will verify it.`)
+    } catch (err) {
+      alert(finErr(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const downloadWla = async (id: string) => {
+    try {
+      await logWlaAccessAsync(id, user?.name ?? '', 'Download')
+    } catch (err) {
+      alert(finErr(err))
+    }
+  }
+  const downloadTds = async (id: string) => {
+    try {
+      await openTdsAsync(id, 'Download')
+    } catch (err) {
+      alert(finErr(err))
+    }
+  }
+
+  // Settlement / payout account of the franchise (GET /my/accounts); '—' = the server has no value
+  const bankInfo = (type: 'settlement' | 'payout') => {
+    if (type === 'settlement') {
+      const a = d.settlementSite?.account
+      return {
+        title: 'Settlement Account',
+        cardTitle: 'Primary Settlement Bank',
+        holder: a?.holder || '—',
+        bank: a?.bank || '—',
+        accountNo: maskNo(a?.accountNo),
+        ifsc: a?.ifsc || '—',
+        branch: a?.branch || '—',
+        doc: undefined as AttachedFile | undefined, // the server does not list the cheque of the settlement account
+        docLabel: 'Cancelled Cheque (—)',
+        previewTitle: `${a?.bank || 'Bank'} - Cancelled Cheque`,
+        approved: a?.approval === 'Approved',
+        status: a ? `${a.approval}` : 'Not Mapped',
+      }
+    }
+    const p = d.payoutSite?.payout?.bank ? d.payoutSite.payout : undefined
+    const doc: AttachedFile | undefined = p?.documents?.[0]
+    return {
+      title: 'Payout Account',
+      cardTitle: 'Primary Payout Bank',
+      holder: p?.holder || '—',
+      bank: p?.bank || '—',
+      accountNo: maskNo(p?.accountNo),
+      ifsc: p?.ifsc || '—',
+      branch: '—',
+      doc,
+      docLabel: `Cancelled Cheque / Passbook (${doc?.name ?? '—'})`,
+      previewTitle: `${p?.bank || 'Bank'} - Bank Passbook / Cheque`,
+      approved: p?.status === 'Mapped',
+      status: p ? 'Pending' : 'Not Mapped',
+    }
+  }
 
   // Render Submodule List (Main screen matching WhatsApp Image 2026-11-09 at 10.29.42 PM.jpeg)
   if (activeSub === 'list') {
@@ -400,6 +578,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
 
   // Modals for Account Request and Document Viewer
   const renderModals = () => {
+    const viewInfo = bankInfo(viewDocModal?.type ?? 'settlement')
     return (
       <>
         {/* Document Preview Modal */}
@@ -413,7 +592,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   </div>
                   <div>
                     <h3 className="font-bold text-xs text-slate-800">{viewDocModal.title}</h3>
-                    <span className="text-[10px] text-slate-500 font-mono">{viewDocModal.filename}</span>
+                    <span className="text-[10px] text-slate-500 font-mono">{viewInfo.doc?.name ?? '—'}</span>
                   </div>
                 </div>
                 <button
@@ -430,47 +609,43 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                   <div className="flex items-center gap-1.5">
                     <Building2 size={16} className="text-blue-700" />
-                    <span className="text-xs font-black text-blue-950 uppercase tracking-wide">
-                      {viewDocModal.type === 'settlement' ? 'HDFC BANK LTD' : 'STATE BANK OF INDIA'}
-                    </span>
+                    <span className="text-xs font-black text-blue-950 uppercase tracking-wide">{viewInfo.bank}</span>
                   </div>
-                  <span className="rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-extrabold px-1.5 py-0.5 border border-emerald-300">
-                    VERIFIED
+                  <span
+                    className={`rounded-md text-[9px] font-extrabold px-1.5 py-0.5 border ${
+                      viewInfo.approved
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : 'bg-amber-100 text-amber-800 border-amber-300'
+                    }`}
+                  >
+                    {viewInfo.approved ? 'VERIFIED' : viewInfo.status.toUpperCase()}
                   </span>
                 </div>
 
                 <div className="space-y-1.5 py-3 text-[11px]">
                   <div className="flex justify-between">
                     <span className="text-slate-500 text-[10px]">A/C Holder:</span>
-                    <span className="font-bold text-slate-800">RANJEET PAL (PROPRIETOR)</span>
+                    <span className="font-bold text-slate-800">{viewInfo.holder}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 text-[10px]">Account No:</span>
-                    <span className="font-mono font-bold text-slate-900">
-                      {viewDocModal.type === 'settlement' ? '50200048******19' : '3129845******01'}
-                    </span>
+                    <span className="font-mono font-bold text-slate-900">{viewInfo.accountNo}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 text-[10px]">IFSC Code:</span>
-                    <span className="font-mono font-bold text-slate-900">
-                      {viewDocModal.type === 'settlement' ? 'HDFC0001892' : 'SBIN0004921'}
-                    </span>
+                    <span className="font-mono font-bold text-slate-900">{viewInfo.ifsc}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 text-[10px]">Branch:</span>
-                    <span className="font-semibold text-slate-700 text-right">
-                      {viewDocModal.type === 'settlement' ? 'Main Market, Mainpuri, UP' : 'Station Road, Civil Lines, Mainpuri, UP'}
-                    </span>
+                    <span className="font-semibold text-slate-700 text-right">{viewInfo.branch}</span>
                   </div>
                 </div>
 
                 {/* Bank Seal & MICR */}
                 <div className="mt-2 pt-2 border-t border-dashed border-slate-300 flex items-center justify-between">
-                  <span className="text-[9px] font-mono text-slate-400">
-                    ⑈ {viewDocModal.type === 'settlement' ? '000502' : '000312'} ⑈ 205024002 ⑆ 0019 ⑈ 10
-                  </span>
+                  <span className="text-[9px] font-mono text-slate-400">⑈ — ⑈</span>
                   <span className="text-[9px] font-extrabold text-blue-700 border border-blue-300 rounded px-1.5 py-0.5 bg-blue-50/90">
-                    DEXTER CRM APPROVED
+                    {viewInfo.approved ? 'DEXTER CRM APPROVED' : 'DEXTER CRM'}
                   </span>
                 </div>
               </div>
@@ -478,9 +653,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    alert(`Downloading ${viewDocModal.filename}...`)
-                  }}
+                  onClick={() => void downloadFile(viewInfo.doc, NO_FILE)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:bg-slate-100"
                 >
                   <Download size={13} /> Download
@@ -537,7 +710,6 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   <input
                     type="text"
                     value={reqHolderName}
-                    onChange={(e) => setReqHolderName(e.target.value)}
                     className="w-full h-8 rounded-xl border border-slate-200 bg-slate-100 px-2.5 text-xs font-bold text-slate-800"
                     required
                     readOnly
@@ -614,7 +786,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   <label className="cursor-pointer border border-dashed border-slate-300 rounded-xl p-2.5 flex items-center justify-center gap-2 bg-slate-50 hover:bg-blue-50 transition-colors">
                     <Upload size={14} className="text-blue-600" />
                     <span className="text-[10.5px] text-slate-600 font-medium">
-                      {reqFileName ? reqFileName : 'Select PDF or Cheque Image'}
+                      {reqFile ? reqFile.name : 'Select PDF or Cheque Image'}
                     </span>
                     <input
                       type="file"
@@ -622,7 +794,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                       accept=".pdf,.png,.jpg,.jpeg"
                       onChange={(e) => {
                         if (e.target.files?.[0]) {
-                          setReqFileName(e.target.files[0].name)
+                          setReqFile(e.target.files[0])
                         }
                       }}
                     />
@@ -642,6 +814,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   </button>
                   <button
                     type="submit"
+                    disabled={saving}
                     className="px-4 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-xs"
                   >
                     Submit for Approval
@@ -658,31 +831,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
   // Reusable Bank Account detail renderer for Settlement & Payout
   const renderBankAccountView = (type: 'settlement' | 'payout') => {
     const isSettlement = type === 'settlement'
-    const accountInfo = isSettlement
-      ? {
-          title: 'Settlement Account',
-          cardTitle: 'Primary Settlement Bank',
-          holder: 'Ranjeet Pal (Proprietor)',
-          bank: 'HDFC Bank Ltd',
-          accountNo: '50200048******19',
-          ifsc: 'HDFC0001892',
-          branch: 'Main Market, Mainpuri Branch, UP',
-          docName: 'Cheque_502.pdf',
-          docLabel: 'Cancelled Cheque (Cheque_502.pdf)',
-          previewTitle: 'HDFC Bank - Cancelled Cheque',
-        }
-      : {
-          title: 'Payout Account',
-          cardTitle: 'Primary Payout Bank',
-          holder: 'Ranjeet Pal (Proprietor)',
-          bank: 'State Bank of India',
-          accountNo: '3129845******01',
-          ifsc: 'SBIN0004921',
-          branch: 'Station Road, Civil Lines Branch, Mainpuri, UP',
-          docName: 'Passbook_SBI_312.pdf',
-          docLabel: 'Cancelled Cheque / Passbook (Passbook_SBI_312.pdf)',
-          previewTitle: 'SBI - Bank Passbook / Cheque',
-        }
+    const accountInfo = bankInfo(type)
 
     const pending = pendingRequests[type]
 
@@ -699,8 +848,14 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
             </button>
             <h2 className="font-bold text-base">{accountInfo.title}</h2>
           </div>
-          <span className="rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold">
-            Active Approved
+          <span
+            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+              accountInfo.approved
+                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
+                : 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+            }`}
+          >
+            {accountInfo.approved ? 'Active Approved' : accountInfo.status}
           </span>
         </div>
 
@@ -723,8 +878,18 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
         <div className="rounded-2xl border border-blue-200 bg-white p-4 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b pb-2">
             <span className="text-xs font-bold text-slate-700">{accountInfo.cardTitle}</span>
-            <span className="rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2 py-0.5 flex items-center gap-1">
-              <CheckCircle size={11} className="text-emerald-700" /> Verified & Mapped
+            <span
+              className={`rounded-full text-[10px] font-extrabold px-2 py-0.5 flex items-center gap-1 ${
+                accountInfo.approved ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {accountInfo.approved ? (
+                <>
+                  <CheckCircle size={11} className="text-emerald-700" /> Verified & Mapped
+                </>
+              ) : (
+                accountInfo.status
+              )}
             </span>
           </div>
 
@@ -758,7 +923,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               </span>
               <button
                 type="button"
-                onClick={() => setViewDocModal({ type, filename: accountInfo.docName, title: accountInfo.previewTitle })}
+                onClick={() => setViewDocModal({ type, title: accountInfo.previewTitle })}
                 className="text-blue-700 font-bold underline cursor-pointer hover:text-blue-900"
               >
                 View
@@ -800,9 +965,14 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
 
   // 3. Cash Loading Fund (CLF) Detail View (matching Section 3.3 and Page 4 Table!)
   if (activeSub === 'clf') {
-    const totalDeposited = clfRecords.reduce((acc, r) => acc + r.depositAmount, 0)
-    const totalRefunded = clfRecords.reduce((acc, r) => acc + r.refundAmount, 0)
-    const totalOutstanding = clfRecords.reduce((acc, r) => acc + r.outstandingAmount, 0)
+    // The server records a CLF return as a date + UTR without an amount: once one is returned, its refund figure is unknown.
+    const refundOf = (r: ClfItem) => (r.returnDate ? `Returned ${showDate(r.returnDate)}` : r.status === 'Approved' ? rs(0) : '—')
+    const outstandingOf = (r: ClfItem) => (r.status === 'Approved' && !r.returnDate ? rs(r.depositAmount) : '—')
+    const anyReturned = clfRecords.some((r) => r.returnDate)
+    const totalRefunded = anyReturned ? '—' : rs(0)
+    const totalOutstanding = anyReturned
+      ? '—'
+      : rs(clfRecords.filter((r) => r.status === 'Approved').reduce((acc, r) => acc + r.depositAmount, 0))
 
     return (
       <div className="space-y-4 pb-6 pt-3 px-3">
@@ -828,15 +998,15 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-2">
             <span className="text-[9.5px] font-bold text-slate-500 block">Total Deposited</span>
-            <span className="text-sm font-black text-[#0B2A6B]">₹{totalDeposited.toLocaleString()}</span>
+            <span className="text-sm font-black text-[#0B2A6B]">{rs(d.clfTotal)}</span>
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2">
             <span className="text-[9.5px] font-bold text-slate-500 block">Total Refunded</span>
-            <span className="text-sm font-black text-emerald-600">₹{totalRefunded.toLocaleString()}</span>
+            <span className="text-sm font-black text-emerald-600">{totalRefunded}</span>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-2">
             <span className="text-[9.5px] font-bold text-slate-500 block">Outstanding</span>
-            <span className="text-sm font-black text-amber-600">₹{totalOutstanding.toLocaleString()}</span>
+            <span className="text-sm font-black text-amber-600">{totalOutstanding}</span>
           </div>
         </div>
 
@@ -884,21 +1054,15 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                     ATM ID <span className="text-red-500">*</span>
                   </label>
                   <select
-                    value={newClfSite}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setNewClfSite(val)
-                      if (val === 'ATM001' || val === 'ATM-1001') setNewClfHpyCode('HPY001')
-                      else if (val === 'ATM002' || val === 'ATM-1002') setNewClfHpyCode('HPY002')
-                      else setNewClfHpyCode('HPY003')
-                    }}
+                    value={clfSite?.siteId ?? ''}
+                    onChange={(e) => setNewClfSite(e.target.value)}
                     className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="ATM001">ATM001 (Bewar Mainpuri)</option>
-                    <option value="ATM002">ATM002 (City Center)</option>
-                    <option value="ATM-1001">ATM-1001 (Bewar Market)</option>
-                    <option value="ATM-1002">ATM-1002 (Station Road)</option>
-                    <option value="ATM-1003">ATM-1003 (Green Plaza)</option>
+                    {sites.map((x) => (
+                      <option key={x.siteId} value={x.siteId}>
+                        {x.atmId} ({x.location})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -909,12 +1073,10 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   </label>
                   <select
                     value={newClfHpyCode}
-                    onChange={(e) => setNewClfHpyCode(e.target.value)}
+                    onChange={() => undefined} // one HPY code per ATM: it follows the ATM ID
                     className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="HPY001">HPY001</option>
-                    <option value="HPY002">HPY002</option>
-                    <option value="HPY003">HPY003</option>
+                    <option value={newClfHpyCode}>{newClfHpyCode || '—'}</option>
                   </select>
                 </div>
               </div>
@@ -942,41 +1104,47 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <span className="text-[11px] font-bold text-[#0B2A6B] flex items-center gap-1.5">
                   <Landmark size={14} className="text-blue-600" /> Daily Settlement Account
                 </span>
-                <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1">
-                  <CheckCircle size={10} /> Verified (FR)
-                </span>
+                {clfAccount?.approval === 'Approved' ? (
+                  <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1">
+                    <CheckCircle size={10} /> Verified (FR)
+                  </span>
+                ) : (
+                  <span className="text-[9.5px] font-bold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full border border-amber-300 flex items-center gap-1">
+                    {clfAccount?.approval ?? 'Not Mapped'} (FR)
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-white p-2 rounded-lg border border-blue-100">
                   <span className="text-[9.5px] text-slate-400 font-semibold block">HPY Code</span>
-                  <span className="font-bold text-slate-800">{newClfHpyCode}</span>
+                  <span className="font-bold text-slate-800">{newClfHpyCode || '—'}</span>
                 </div>
                 <div className="bg-white p-2 rounded-lg border border-blue-100">
                   <span className="text-[9.5px] text-slate-400 font-semibold block">Bank Name</span>
-                  <span className="font-bold text-slate-800">HDFC Bank</span>
+                  <span className="font-bold text-slate-800">{clfAccount?.bank || '—'}</span>
                 </div>
                 <div className="bg-white p-2 rounded-lg border border-blue-100">
                   <span className="text-[9.5px] text-slate-400 font-semibold block">Name As Per Pan (FR)</span>
-                  <span className="font-bold text-slate-800 truncate block">Dexter India Pvt Ltd</span>
+                  <span className="font-bold text-slate-800 truncate block">{myFranchise.data?.nameOnPan || '—'}</span>
                 </div>
                 <div className="bg-white p-2 rounded-lg border border-blue-100">
                   <span className="text-[9.5px] text-slate-400 font-semibold block">Pan Number (FR)</span>
-                  <span className="font-mono font-bold text-slate-800">ABCDE1234F</span>
+                  <span className="font-mono font-bold text-slate-800">{myFranchise.data?.pan || '—'}</span>
                 </div>
                 <div className="bg-white p-2 rounded-lg border border-blue-100">
                   <span className="text-[9.5px] text-slate-400 font-semibold block">Account Number (FR)</span>
-                  <span className="font-mono font-bold text-blue-700">123456789012</span>
+                  <span className="font-mono font-bold text-blue-700">{maskNo(clfAccount?.accountNo)}</span>
                 </div>
                 <div className="bg-white p-2 rounded-lg border border-blue-100">
                   <span className="text-[9.5px] text-slate-400 font-semibold block">IFSC Code</span>
-                  <span className="font-mono font-bold text-slate-800">HDFC0001234</span>
+                  <span className="font-mono font-bold text-slate-800">{clfAccount?.ifsc || '—'}</span>
                 </div>
               </div>
 
               <div className="bg-white p-2 rounded-lg border border-blue-100 text-xs">
                 <span className="text-[9.5px] text-slate-400 font-semibold block">Beneficiary name (FR)</span>
-                <span className="font-bold text-slate-800 truncate block">Dexter India Pvt Ltd</span>
+                <span className="font-bold text-slate-800 truncate block">{clfAccount?.holder || '—'}</span>
               </div>
             </div>
 
@@ -1002,10 +1170,11 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                       onChange={(e) => setNewClfPaymentType(e.target.value)}
                       className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="NEFT">NEFT</option>
-                      <option value="RTGS">RTGS</option>
-                      <option value="IMPS">IMPS</option>
-                      <option value="UPI">UPI / NetBanking</option>
+                      {clfPaymentTypes.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1041,10 +1210,11 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                       onChange={(e) => setNewClfCount(e.target.value)}
                       className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="1st">1st Loading</option>
-                      <option value="2nd">2nd Loading</option>
-                      <option value="3rd">3rd Loading</option>
-                      <option value="4th">4th Loading</option>
+                      {CLF_COUNTS.map((c) => (
+                        <option key={c} value={c}>
+                          {c} Loading
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1133,12 +1303,13 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                     <input
                       type="text"
                       readOnly
-                      value={newClfHpyAccount}
+                      value={newClfHpyAccount || '—'}
                       className="flex-1 h-9 rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono font-bold text-blue-800 text-xs"
                     />
                     <button
                       type="button"
                       onClick={() => {
+                        if (!newClfHpyAccount) return
                         navigator.clipboard?.writeText(newClfHpyAccount)
                         setCopiedHpyAcct(true)
                         setTimeout(() => setCopiedHpyAcct(false), 2000)
@@ -1223,6 +1394,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               </button>
               <button
                 type="submit"
+                disabled={saving}
                 className="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5"
               >
                 <CheckCircle size={14} /> Submit CLF Deposit
@@ -1239,16 +1411,16 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
           </div>
 
           <div className="space-y-2.5">
+            {clfRecords.length === 0 && (
+              <p className="px-1 text-[11px] text-slate-500">{d.finLoad.error ?? (d.finLoad.loading ? 'Loading…' : 'No records yet.')}</p>
+            )}
             {clfRecords.map((r) => {
               const getStatusStyle = (status: string) => {
                 switch (status) {
                   case 'Approved':
-                  case 'Fully Refunded':
                     return 'bg-emerald-100/90 text-emerald-800 border-emerald-200'
-                  case 'Partially Refunded':
-                    return 'bg-blue-100/90 text-blue-800 border-blue-200'
-                  case 'Refund Pending':
-                  case 'Pending Verification':
+                  case 'Pending at Finance':
+                  case 'Pending at Admin':
                     return 'bg-amber-100/90 text-amber-800 border-amber-200'
                   default:
                     return 'bg-slate-100 text-slate-700 border-slate-200'
@@ -1280,12 +1452,12 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   <div className="flex items-start justify-between text-xs pt-1 border-t border-slate-100">
                     <div>
                       <span className="text-slate-400 text-[11px]">ATM ID: </span>
-                      <span className="font-bold text-slate-800 text-xs">{r.siteId}</span>
+                      <span className="font-bold text-slate-800 text-xs">{r.atmId}</span>
                     </div>
 
                     <div className="text-right">
                       <span className="text-slate-400 text-[11px] block">Deposit Amount:</span>
-                      <span className="font-bold text-[#0B2A6B] text-xs block">₹{r.depositAmount.toLocaleString()}</span>
+                      <span className="font-bold text-[#0B2A6B] text-xs block">{rs(r.depositAmount)}</span>
                     </div>
                   </div>
 
@@ -1293,18 +1465,17 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   <div className="flex items-center justify-between text-[11px] bg-slate-50/70 p-2 rounded-xl">
                     <div>
                       <span className="text-slate-400 text-[10.5px]">Refund: </span>
-                      <span className="font-bold text-emerald-600">₹{r.refundAmount.toLocaleString()}</span>
+                      <span className="font-bold text-emerald-600">{refundOf(r)}</span>
                     </div>
                     <div>
                       <span className="text-slate-400 text-[10.5px]">Balance: </span>
-                      <span className="font-bold text-amber-600">₹{r.outstandingAmount.toLocaleString()}</span>
+                      <span className="font-bold text-amber-600">{outstandingOf(r)}</span>
                     </div>
                   </div>
 
                   {/* Bottom Row: Raised date */}
                   <div className="flex items-center justify-between text-[10.5px] text-slate-400 pt-0.5">
-                    <span>Raised: {r.depositDate}</span>
-                    {r.expectedRefundDate && <span>Exp. Refund: {r.expectedRefundDate}</span>}
+                    <span>Raised: {showDate(r.depositDate)}</span>
                   </div>
                 </div>
               )
@@ -1341,33 +1512,33 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] block">ATM ID</span>
-                    <span className="font-bold text-slate-800 text-xs">{selectedClfRecord.siteId}</span>
+                    <span className="font-bold text-slate-800 text-xs">{selectedClfRecord.atmId}</span>
                   </div>
                   <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] block">Deposit Amount</span>
-                    <span className="font-black text-[#0B2A6B] text-xs">₹{selectedClfRecord.depositAmount.toLocaleString()}</span>
+                    <span className="font-black text-[#0B2A6B] text-xs">{rs(selectedClfRecord.depositAmount)}</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] block">Refund Amount</span>
-                    <span className="font-bold text-emerald-600 text-xs">₹{selectedClfRecord.refundAmount.toLocaleString()}</span>
+                    <span className="font-bold text-emerald-600 text-xs">{refundOf(selectedClfRecord)}</span>
                   </div>
                   <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] block">Outstanding</span>
-                    <span className="font-bold text-amber-600 text-xs">₹{selectedClfRecord.outstandingAmount.toLocaleString()}</span>
+                    <span className="font-bold text-amber-600 text-xs">{outstandingOf(selectedClfRecord)}</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] block">Raised Date</span>
-                    <span className="font-semibold text-slate-800 text-xs">{selectedClfRecord.depositDate}</span>
+                    <span className="font-semibold text-slate-800 text-xs">{showDate(selectedClfRecord.depositDate)}</span>
                   </div>
                   <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] block">Expected Refund</span>
-                    <span className="font-semibold text-slate-800 text-xs">{selectedClfRecord.expectedRefundDate || '-'}</span>
+                    <span className="font-semibold text-slate-800 text-xs">—</span>
                   </div>
                 </div>
               </div>
@@ -1411,7 +1582,19 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               <Building2 size={16} className="text-blue-600" />
               <span>ATM ID</span>
             </div>
-            <span className="font-mono font-bold text-xs text-slate-900">{wlaAtmId}</span>
+            <select
+              value={wlaSite?.siteId ?? ''}
+              onChange={(e) => setWlaSiteId(e.target.value)}
+              aria-label="ATM ID"
+              className="appearance-none bg-transparent text-right font-mono font-bold text-xs text-slate-900 focus:outline-none"
+            >
+              {d.wlaSites.length === 0 && <option value="">—</option>}
+              {d.wlaSites.map((x) => (
+                <option key={x.siteId} value={x.siteId}>
+                  {x.atmId}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Month-Year Field */}
@@ -1420,9 +1603,18 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               <Calendar size={16} className="text-blue-600" />
               <span>MONTH-YEAR</span>
             </div>
-            <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900">
+            <div className="relative flex items-center gap-1.5 font-bold text-xs text-slate-900">
               <span>{wlaMonthYear}</span>
               <Calendar size={14} className="text-blue-600" />
+              <input
+                type="month"
+                value={wlaPeriod}
+                max={thisMonth()}
+                onChange={(e) => setWlaPeriod(e.target.value)}
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                aria-label="Month and year"
+                className="absolute inset-0 w-full cursor-pointer opacity-0"
+              />
             </div>
           </div>
 
@@ -1435,7 +1627,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
             {wlaSelectedFile ? (
               <div className="mt-2 inline-flex items-center gap-2 rounded-xl bg-blue-100/80 px-3 py-1.5 text-xs font-bold text-blue-900 border border-blue-200">
                 <FileCheck size={14} className="text-blue-700" />
-                <span className="font-mono">{wlaSelectedFile}</span>
+                <span className="font-mono">{wlaSelectedFile.name}</span>
                 <button type="button" onClick={() => setWlaSelectedFile(null)} className="text-slate-400 hover:text-slate-600 ml-1">
                   <X size={13} />
                 </button>
@@ -1449,7 +1641,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files?.[0]) {
-                      setWlaSelectedFile(e.target.files[0].name)
+                      setWlaSelectedFile(e.target.files[0])
                     }
                   }}
                 />
@@ -1520,21 +1712,8 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
           {/* Upload Button */}
           <button
             type="button"
-            onClick={() => {
-              if (isPasswordProtected === 'yes' && !wlaPassword.trim()) {
-                alert('Please enter the document password to upload a password-protected statement.')
-                return
-              }
-              const newRecord = {
-                month: wlaMonthYear.toUpperCase(),
-                status: 'GENERATED',
-                remarks: isPasswordProtected === 'yes' ? 'Password Protected' : '-',
-              }
-              setWlaStatements([newRecord, ...wlaStatements])
-              setWlaSelectedFile(null)
-              setWlaPassword('')
-              alert(`WLA Statement for ${wlaMonthYear} uploaded successfully!`)
-            }}
+            onClick={() => void handleUploadWla()}
+            disabled={saving}
             className="w-full h-11 rounded-2xl bg-gradient-to-r from-[#0C3E98] to-[#1453CA] text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all"
           >
             <Upload size={16} /> UPLOAD
@@ -1558,18 +1737,35 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[11px]">
-                {wlaStatements.map((s, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50">
-                    <td className="py-2.5 font-bold text-slate-800">{s.month}</td>
-                    <td className="py-2.5">
-                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">{s.status}</span>
+                {d.wlaStatements.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-2.5 text-slate-400">
+                      No records yet.
                     </td>
-                    <td className="py-2.5 text-slate-400">{s.remarks}</td>
+                  </tr>
+                )}
+                {d.wlaStatements.map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50">
+                    <td className="py-2.5 font-bold text-slate-800">
+                      {fmtMonth(s.period, true).toUpperCase()}
+                      {d.wlaSites.length > 1 && ` · ${s.atmId}`}
+                    </td>
                     <td className="py-2.5">
-                      <button
-                        onClick={() => alert(`Downloading ${s.month} Statement PDF`)}
-                        className="text-red-600 hover:text-red-700 mx-auto"
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                          s.status === 'Accepted' || s.status === 'Processed'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : s.status === 'Pending Verification'
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-rose-100 text-rose-700'
+                        }`}
                       >
+                        {s.status.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="py-2.5 text-slate-400">{s.reason || s.remark || (s.passwordProtected ? 'Password Protected' : '-')}</td>
+                    <td className="py-2.5">
+                      <button onClick={() => void downloadWla(s.id)} className="text-red-600 hover:text-red-700 mx-auto">
                         <Download size={15} />
                       </button>
                     </td>
@@ -1597,22 +1793,19 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
           <span className="text-xs text-blue-200">Site-wise Record</span>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            alert('Security Deposit entry updated successfully!')
-          }}
-          className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm space-y-3"
-        >
+        <form onSubmit={handleSubmitSd} className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm space-y-3">
           <div>
             <label className="text-[11px] font-semibold text-slate-600 block mb-1">Select ATM ID</label>
             <select
-              value={sdAtmId}
-              onChange={(e) => setSdAtmId(e.target.value)}
+              value={sdSite?.siteId ?? ''}
+              onChange={(e) => setSdSiteId(e.target.value)}
               className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800"
             >
-              <option value="ATM-1001 (Bewar)">ATM-1001 (Bewar Mainpuri)</option>
-              <option value="ATM-1002 (Mainpuri)">ATM-1002 (Mainpuri City)</option>
+              {sites.map((x) => (
+                <option key={x.siteId} value={x.siteId}>
+                  {x.atmId} ({x.location})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -1654,33 +1847,49 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               onChange={(e) => setSdBank(e.target.value)}
               className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800"
             >
-              <option value="Axis Bank">Axis Bank</option>
-              <option value="HDFC Bank">HDFC Bank</option>
-              <option value="ICICI Bank">ICICI Bank</option>
-              <option value="State Bank of India">State Bank of India</option>
+              <option value="">Select Bank</option>
+              {banks.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
             </select>
           </div>
 
           <div className="rounded-xl border border-dashed border-red-300 bg-red-50/20 p-4 text-center">
             <span className="text-[11px] font-bold text-slate-700 block mb-2">UPLOAD CONFIRMATION SLIP (IMAGE OR PDF)</span>
+            <input
+              type="file"
+              ref={sdFileInputRef}
+              accept="application/pdf,image/png,image/jpeg"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.[0]) {
+                  setSdSlip(e.target.files[0])
+                }
+              }}
+            />
             <button
               type="button"
-              onClick={() => alert('Slip upload picker')}
+              onClick={() => sdFileInputRef.current?.click()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold text-xs"
             >
-              <Upload size={13} /> Upload Image or Pdf
+              <Upload size={13} /> {sdSlip ? sdSlip.name : 'Upload Image or Pdf'}
             </button>
           </div>
 
           <div>
             <label className="text-[11px] font-semibold text-slate-600 block mb-1">VERIFICATION STATUS</label>
-            <div className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 flex items-center text-xs font-bold text-emerald-600">
-              Approved by Authorized CRM Finance Team
+            <div
+              className={`h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 flex items-center text-xs font-bold ${sdStatusColor(sdStatus)}`}
+            >
+              {sdStatus === 'Approved' ? 'Approved by Authorized CRM Finance Team' : sdStatus || '—'}
             </div>
           </div>
 
           <button
             type="submit"
+            disabled={saving}
             className="w-full h-11 rounded-2xl border-2 border-red-600 text-red-600 font-extrabold text-xs hover:bg-red-50 tracking-wider"
           >
             UPDATE
@@ -1690,17 +1899,20 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
         {/* History Table */}
         <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
           <span className="text-xs font-bold text-slate-800 block border-b pb-1">Security Deposit History</span>
-          {sdHistory.map((item, idx) => (
-            <div key={idx} className="flex items-center justify-between py-1 text-xs">
+          {d.sdMine.length === 0 && (
+            <p className="py-1 text-[10px] text-slate-400">{d.finLoad.error ?? (d.finLoad.loading ? 'Loading…' : 'No records yet.')}</p>
+          )}
+          {d.sdMine.map((item) => (
+            <div key={item.id} className="flex items-center justify-between py-1 text-xs">
               <div>
-                <span className="font-bold text-slate-800">{item.site}</span>
+                <span className="font-bold text-slate-800">{item.atmId}</span>
                 <span className="text-[10px] text-slate-400 block">
-                  {item.utr} • {item.date}
+                  {item.txnNumber || '—'} • {showDate(item.transactionDate || item.paymentDate)}
                 </span>
               </div>
               <div className="text-right">
-                <span className="font-extrabold text-[#0B2A6B] block">{item.amount}</span>
-                <span className="text-[10px] font-bold text-emerald-600">{item.status}</span>
+                <span className="font-extrabold text-[#0B2A6B] block">{rs(num(item.amount))}</span>
+                <span className={`text-[10px] font-bold ${sdStatusColor(sdStatusOf(item))}`}>{sdStatusOf(item)}</span>
               </div>
             </div>
           ))}
@@ -1742,18 +1954,18 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div className="text-center border-b border-slate-200 pb-2">
                   <span className="text-[10px] uppercase tracking-wider font-extrabold text-blue-900 block">Tax Invoice</span>
                   <h4 className="font-black text-xs text-slate-900">DEXTER INDIA SERVICES PVT. LTD.</h4>
-                  <p className="text-[9.5px] text-slate-500">GSTIN: 09AAECD8812K1Z4 • State: Uttar Pradesh (09)</p>
+                  <p className="text-[9.5px] text-slate-500">GSTIN: — • State: —</p>
                 </div>
 
                 {/* Billed to */}
                 <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1">
                   <div className="flex justify-between">
                     <span className="text-slate-400 text-[10px]">Billed To:</span>
-                    <span className="font-bold text-slate-800">Ranjeet Pal (Proprietor)</span>
+                    <span className="font-bold text-slate-800">{previewGstInvoice.franchiseeName}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400 text-[10px]">Franchise GSTIN:</span>
-                    <span className="font-mono font-bold text-slate-900">09AAECR1029P1Z8</span>
+                    <span className="font-mono font-bold text-slate-900">{previewGstInvoice.gstNumber}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400 text-[10px]">Invoice Date:</span>
@@ -1764,7 +1976,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 {/* Line items table */}
                 <div className="rounded-xl border border-slate-200 overflow-hidden text-[10.5px]">
                   <div className="bg-slate-100 font-bold px-2 py-1 text-slate-700 flex justify-between">
-                    <span>Description (SAC 998311)</span>
+                    <span>Description (SAC —)</span>
                     <span>Amount (₹)</span>
                   </div>
                   <div className="p-2 space-y-1 divide-y divide-slate-100">
@@ -1775,13 +1987,18 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                       </span>
                     </div>
                     <div className="flex justify-between pt-1">
-                      <span className="text-slate-600">CGST @ 9.0%</span>
+                      <span className="text-slate-600">
+                        {previewGstInvoice.igst ? 'IGST' : 'CGST'} @{' '}
+                        {(previewGstInvoice.igst ? previewGstInvoice.gstRatePct : previewGstInvoice.gstRatePct / 2).toFixed(1)}%
+                      </span>
                       <span className="font-mono font-bold text-slate-800">
-                        ₹{previewGstInvoice.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        ₹{(previewGstInvoice.igst || previewGstInvoice.cgst).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                     <div className="flex justify-between pt-1">
-                      <span className="text-slate-600">SGST @ 9.0%</span>
+                      <span className="text-slate-600">
+                        SGST @ {(previewGstInvoice.igst ? 0 : previewGstInvoice.gstRatePct / 2).toFixed(1)}%
+                      </span>
                       <span className="font-mono font-bold text-slate-800">
                         ₹{previewGstInvoice.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
@@ -1805,7 +2022,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => alert(`Downloading Invoice PDF: ${previewGstInvoice.invoiceNo}`)}
+                  onClick={() => void downloadFile(previewGstInvoice.originalFile, 'The invoice PDF is not ready yet.')}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:bg-slate-100"
                 >
                   <Download size={13} /> Download PDF
@@ -1833,7 +2050,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   </div>
                   <div>
                     <h3 className="font-bold text-xs text-slate-800">{viewGstDocModal.title}</h3>
-                    <span className="text-[10px] text-slate-500 font-mono truncate max-w-[200px] block">{viewGstDocModal.filename}</span>
+                    <span className="text-[10px] text-slate-500 font-mono truncate max-w-[200px] block">{viewGstDocModal.doc.name}</span>
                   </div>
                 </div>
                 <button
@@ -1850,17 +2067,25 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                   <FileCheck size={24} />
                 </div>
-                <h4 className="font-bold text-xs text-slate-800">{viewGstDocModal.filename}</h4>
-                <p className="text-[10px] text-slate-500">Verified document attached for GST input tax credit reconciliation.</p>
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  COMPLIANCE VERIFIED
+                <h4 className="font-bold text-xs text-slate-800">{viewGstDocModal.doc.name}</h4>
+                <p className="text-[10px] text-slate-500">
+                  {viewGstDocModal.approved ? 'Verified document' : 'Document'} attached for GST input tax credit reconciliation.
+                </p>
+                <span
+                  className={`inline-block px-2.5 py-0.5 rounded-full text-[9.5px] font-bold border ${
+                    viewGstDocModal.approved
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                      : 'bg-amber-100 text-amber-800 border-amber-300'
+                  }`}
+                >
+                  {viewGstDocModal.approved ? 'COMPLIANCE VERIFIED' : viewGstDocModal.doc.fileId ? 'UNDER VERIFICATION' : 'NOT SUBMITTED'}
                 </span>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => alert(`Downloading ${viewGstDocModal.filename}...`)}
+                  onClick={() => void downloadFile(viewGstDocModal.doc, 'This file is not available.')}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:bg-slate-100"
                 >
                   <Download size={13} /> Download
@@ -1928,7 +2153,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                 <span className="text-[10px] text-slate-400 block font-medium">Billed Franchisee</span>
-                <span className="font-bold text-slate-800">Ranjeet Pal (Proprietor)</span>
+                <span className="font-bold text-slate-800">{currentGstRecord.franchiseeName}</span>
               </div>
               <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                 <span className="text-[10px] text-slate-400 block font-medium">Invoice Date</span>
@@ -1941,9 +2166,14 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 </span>
               </div>
               <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
-                <span className="text-[10px] text-slate-400 block font-medium">GST (CGST+SGST 18%)</span>
+                <span className="text-[10px] text-slate-400 block font-medium">
+                  GST ({currentGstRecord.igst ? 'IGST' : 'CGST+SGST'} {currentGstRecord.gstRatePct}%)
+                </span>
                 <span className="font-bold text-slate-800">
-                  ₹{(currentGstRecord.cgst + currentGstRecord.sgst).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  ₹
+                  {(currentGstRecord.cgst + currentGstRecord.sgst + currentGstRecord.igst).toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
               <div className="col-span-2 bg-blue-50/70 p-2.5 rounded-xl border border-blue-200 flex items-center justify-between">
@@ -1974,7 +2204,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => alert(`Downloading Dexter India GST Tax Invoice for ${currentGstRecord.month}...`)}
+                onClick={() => void downloadFile(currentGstRecord.originalFile, 'The invoice PDF is not ready yet.')}
                 className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-600 text-white font-bold text-xs shadow-xs hover:bg-blue-700 active:scale-95 transition-all"
               >
                 <Download size={14} /> Download Invoice (PDF)
@@ -2003,14 +2233,20 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div className="flex items-center gap-2 text-xs">
                   <FileCheck size={18} className="text-emerald-700 shrink-0" />
                   <div>
-                    <span className="font-bold text-emerald-900 block text-xs">{gstSignedFile}</span>
+                    <span className="font-bold text-emerald-900 block text-xs">{gstSignedFile.name}</span>
                     <span className="text-[10px] text-emerald-700">Signed & Stamped copy attached</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setViewGstDocModal({ title: 'Signed & Stamped GST Invoice', filename: gstSignedFile })}
+                    onClick={() =>
+                      setViewGstDocModal({
+                        title: 'Signed & Stamped GST Invoice',
+                        doc: gstSignedFile,
+                        approved: !gstSignedFile.file && currentGstRecord.status === 'Verified & Approved',
+                      })
+                    }
                     className="text-blue-700 font-bold text-xs underline px-1.5 py-1"
                   >
                     View
@@ -2037,7 +2273,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files?.[0]) {
-                      setGstSignedFile(e.target.files[0].name)
+                      setGstSignedFile({ name: e.target.files[0].name, file: e.target.files[0] })
                     }
                   }}
                 />
@@ -2069,12 +2305,18 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div className="bg-white p-2.5 rounded-lg border border-amber-300 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-1.5 font-bold text-slate-800">
                     <FileCheck size={14} className="text-amber-700" />
-                    <span className="text-xs truncate max-w-[180px]">{gstGstr2bFile}</span>
+                    <span className="text-xs truncate max-w-[180px]">{gstGstr2bFile.name}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => setViewGstDocModal({ title: 'GSTR-2B Portal Screenshot', filename: gstGstr2bFile })}
+                      onClick={() =>
+                        setViewGstDocModal({
+                          title: 'GSTR-2B Portal Screenshot',
+                          doc: gstGstr2bFile,
+                          approved: !gstGstr2bFile.file && currentGstRecord.status === 'Verified & Approved',
+                        })
+                      }
                       className="text-blue-700 font-bold text-xs underline px-1"
                     >
                       View
@@ -2094,7 +2336,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                     className="hidden"
                     onChange={(e) => {
                       if (e.target.files?.[0]) {
-                        setGstGstr2bFile(e.target.files[0].name)
+                        setGstGstr2bFile({ name: e.target.files[0].name, file: e.target.files[0] })
                       }
                     }}
                   />
@@ -2112,12 +2354,18 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                   <div className="flex items-center gap-2">
                     <FileText size={14} className="text-blue-600" />
-                    <span className="font-semibold text-slate-800 text-xs truncate max-w-[200px]">{file}</span>
+                    <span className="font-semibold text-slate-800 text-xs truncate max-w-[200px]">{file.name}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setViewGstDocModal({ title: `Supporting Doc ${idx + 1}`, filename: file })}
+                      onClick={() =>
+                        setViewGstDocModal({
+                          title: `Supporting Doc ${idx + 1}`,
+                          doc: file,
+                          approved: !file.file && currentGstRecord.status === 'Verified & Approved',
+                        })
+                      }
                       className="text-blue-700 font-bold underline text-xs"
                     >
                       View
@@ -2142,7 +2390,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                     className="hidden"
                     onChange={(e) => {
                       if (e.target.files?.[0]) {
-                        setGstSupportingFiles([...gstSupportingFiles, e.target.files[0].name])
+                        setGstSupportingFiles([...gstSupportingFiles, { name: e.target.files[0].name, file: e.target.files[0] }])
                       }
                     }}
                   />
@@ -2182,6 +2430,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
 
             <button
               type="submit"
+              disabled={saving}
               className="w-full h-11 rounded-2xl bg-gradient-to-r from-[#0C3E98] to-[#1453CA] text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all"
             >
               <Upload size={16} /> Submit GST Compliance for Verification
@@ -2209,7 +2458,9 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
               <h2 className="font-bold text-base leading-tight">GST Invoices & Filing</h2>
             </div>
           </div>
-          <span className="rounded-xl bg-white/20 px-2 py-1 text-xs font-bold text-white border border-white/20">FY 2026-27</span>
+          <span className="rounded-xl bg-white/20 px-2 py-1 text-xs font-bold text-white border border-white/20">
+            FY {fyOf(todayIso())}
+          </span>
         </div>
 
         {/* GST KPI Summary Cards */}
@@ -2236,6 +2487,9 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
             <span className="text-xs font-bold text-slate-700">Monthly Invoices ({gstRecords.length})</span>
           </div>
 
+          {gstRecords.length === 0 && (
+            <p className="px-1 text-[11px] text-slate-500">{gst.error || (gst.loading ? 'Loading…' : 'No records yet.')}</p>
+          )}
           {gstRecords.map((m) => {
             const isPending = m.status === 'Action Required'
             const isSubmitted = m.status === 'Submitted'
@@ -2286,7 +2540,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
                 <div className="flex items-center justify-between text-[10.5px] bg-slate-50/80 p-2 rounded-xl">
                   {isPending && (
                     <span className="text-amber-700 font-semibold flex items-center gap-1">
-                      <AlertCircle size={12} /> Upload Signed Copy & GSTR-2B
+                      <AlertCircle size={12} /> {m.rejectReason ? `Rejected: ${m.rejectReason}` : 'Upload Signed Copy & GSTR-2B'}
                     </span>
                   )}
                   {isSubmitted && (
@@ -2313,6 +2567,7 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
   }
 
   // 7, 8: TDS, Dynamic Limit screens
+  const tdsYears = [...new Set(d.tdsMine.map((t) => t.fy))].join(', ')
   return (
     <div className="space-y-4 pb-6 pt-3 px-3">
       <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#0C3E98] to-[#1453CA] p-3 text-white">
@@ -2327,15 +2582,22 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
       <div className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm space-y-3">
         {activeSub === 'tds' && (
           <div>
-            <p className="text-xs text-slate-600 mb-3">Quarterly TDS Certificates uploaded by Backend Finance Team for FY 2025-26:</p>
+            <p className="text-xs text-slate-600 mb-3">
+              Quarterly TDS Certificates uploaded by Backend Finance Team{tdsYears && ` for FY ${tdsYears}`}:
+            </p>
             <div className="space-y-2">
-              {['Q1 (Apr - Jun 2026)', 'Q2 (Jul - Sep 2026)', 'Q4 (Jan - Mar 2026)'].map((q, i) => (
-                <div key={i} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs">
+              {d.tdsMine.length === 0 && <p className="text-xs text-slate-500">No records yet.</p>}
+              {d.tdsMine.map((t) => (
+                <div key={t.id} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs">
                   <div className="flex items-center gap-2">
                     <FileText size={16} className="text-blue-600" />
-                    <span className="font-bold text-slate-800">Form 16A – {q}</span>
+                    <span className="font-bold text-slate-800">
+                      {t.docType} – {t.period} {t.fy}
+                      {t.month && ` · ${monthText(t.month)}`}
+                      {t.atmId && ` · ${t.atmId}`}
+                    </span>
                   </div>
-                  <button onClick={() => alert(`Downloading TDS Certificate ${q}`)} className="text-blue-600 font-bold hover:underline">
+                  <button onClick={() => void downloadTds(t.id)} className="text-blue-600 font-bold hover:underline">
                     Download
                   </button>
                 </div>
@@ -2354,11 +2616,11 @@ export function MobileAccountsScreen({ onBackToMore }: MobileAccountsScreenProps
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-2.5 bg-slate-50 rounded-xl">
                 <span className="text-[10px] text-slate-500 block">Active Dynamic Limit</span>
-                <span className="text-base font-extrabold text-blue-700">₹4,00,000</span>
+                <span className="text-base font-extrabold text-blue-700">{d.dynLimit.sites ? rs(d.dynLimit.limit) : '—'}</span>
               </div>
               <div className="p-2.5 bg-slate-50 rounded-xl">
                 <span className="text-[10px] text-slate-500 block">Available Headroom</span>
-                <span className="text-base font-extrabold text-emerald-600">₹1,80,000</span>
+                <span className="text-base font-extrabold text-emerald-600">{d.dynLimit.sites ? rs(d.dynLimit.available) : '—'}</span>
               </div>
             </div>
           </div>

@@ -1,5 +1,7 @@
 import { ArrowLeft, ShieldCheck, CheckCircle, LogOut } from 'lucide-react'
 import type { MobileUser } from '../data/mobileMockData'
+import { usePvcRecords } from '@/data/legalPvc'
+import { fmtDate, mobileAuthStore, useMyScope } from '@/mobile/data/mobileSession'
 
 interface MobileProfileScreenProps {
   user: MobileUser
@@ -9,6 +11,17 @@ interface MobileProfileScreenProps {
 }
 
 export function MobileProfileScreen({ user, onBackToHome, onSelectRole, onLogout }: MobileProfileScreenProps) {
+  const { franchise, sites, siteIds } = useMyScope()
+  const { records } = usePvcRecords()
+  const pvc = records.filter((r) => siteIds.has(r.siteId)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const track = (key: 'PVC' | 'KYC') => {
+    const all = sites.map((s) => s.legal?.[key]).filter(Boolean)
+    return all.length > 0 && all.every((t) => t!.final === 'Complete')
+  }
+  const kycOk = franchise?.kyc === 'Verified' || track('KYC')
+  const pvcOk = pvc ? pvc.status === 'Active' : track('PVC')
+  const otp = mobileAuthStore.get()?.channel === 'OTP'
+  const tone = (ok: boolean) => `font-bold ${ok ? 'text-emerald-600' : 'text-amber-600'} flex items-center gap-1`
   return (
     <div className="space-y-4 pb-6 pt-3 px-3">
       {/* Banner */}
@@ -63,20 +76,21 @@ export function MobileProfileScreen({ user, onBackToHome, onSelectRole, onLogout
 
         <div className="flex items-center justify-between py-1">
           <span className="text-slate-600">Aadhaar & PAN KYC</span>
-          <span className="font-bold text-emerald-600 flex items-center gap-1">
-            <CheckCircle size={13} /> Verified
+          <span className={tone(kycOk)}>
+            <CheckCircle size={13} /> {kycOk ? 'Verified' : 'Pending'}
           </span>
         </div>
         <div className="flex items-center justify-between py-1">
           <span className="text-slate-600">Two-Factor Auth (OTP)</span>
-          <span className="font-bold text-emerald-600 flex items-center gap-1">
-            <CheckCircle size={13} /> Enabled
+          <span className={tone(otp)}>
+            <CheckCircle size={13} /> {otp ? 'Enabled' : 'Password login'}
           </span>
         </div>
         <div className="flex items-center justify-between py-1">
           <span className="text-slate-600">Police Verification (PVC)</span>
-          <span className="font-bold text-emerald-600 flex items-center gap-1">
-            <CheckCircle size={13} /> Valid till Jan 2027
+          <span className={tone(pvcOk)}>
+            <CheckCircle size={13} />{' '}
+            {pvcOk ? (pvc?.expiryDate ? `Valid till ${fmtDate(pvc.expiryDate)}` : 'Verified') : (pvc?.status ?? 'Pending')}
           </span>
         </div>
       </div>

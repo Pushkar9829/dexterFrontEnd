@@ -68,6 +68,8 @@ export type CashExtras = {
   lastDayTxnCount?: number | null
   lastDayTxnAmount?: number | null // rupees
   withdrawalIndent?: string
+  /** Typed on the franchise app's form (rupees; null = blank). undefined = not on this form, the stored value stays. */
+  revisedIndent?: number | null
   cashDetails?: CashDetails
   // UAT 15.12.2026 upper box: Axis Indent Based | WLA Account Based (rupees; null = blank)
   boxType?: BoxType
@@ -99,6 +101,7 @@ type ApiExtras = {
   lastDayTxnCount?: number | null
   lastDayTxnAmountPaise?: number | null
   withdrawalIndent?: string
+  revisedIndentPaise?: number | null
   cashDetails?: CashDetails
   boxType?: BoxType
   boxOpeningBalancePaise?: number | null
@@ -111,6 +114,7 @@ const fromApi = (a: ApiExtras): CashExtras => ({
   lastDayTxnCount: a.lastDayTxnCount ?? null,
   lastDayTxnAmount: a.lastDayTxnAmountPaise == null ? null : fromPaise(a.lastDayTxnAmountPaise),
   withdrawalIndent: a.withdrawalIndent ?? '',
+  revisedIndent: a.revisedIndentPaise == null ? null : fromPaise(a.revisedIndentPaise),
   cashDetails: a.cashDetails,
   boxType: a.boxType ?? 'Axis Indent',
   boxOpeningBalance: a.boxOpeningBalancePaise == null ? null : fromPaise(a.boxOpeningBalancePaise),
@@ -124,6 +128,7 @@ const toApi = (x: CashExtras) => ({
   lastDayTxnCount: x.lastDayTxnCount ?? null,
   lastDayTxnAmountPaise: x.lastDayTxnAmount == null ? null : toPaise(x.lastDayTxnAmount),
   withdrawalIndent: x.withdrawalIndent ?? '',
+  ...(x.revisedIndent !== undefined ? { revisedIndentPaise: paiseOrNull(x.revisedIndent) } : {}),
   ...(x.cashDetails ? { cashDetails: x.cashDetails } : {}),
   ...(x.boxType ? { boxType: x.boxType } : {}),
   ...(x.boxOpeningBalance !== undefined ? { boxOpeningBalancePaise: paiseOrNull(x.boxOpeningBalance) } : {}),

@@ -1,26 +1,36 @@
 import { useState } from 'react'
 import { X, CheckCircle, Calculator } from 'lucide-react'
 
+export type CashCounts = Record<100 | 200 | 500, number | null>
+export interface CvrDetails {
+  physicalTotal: number
+  /** null = the system cash of the day is not known */
+  difference: number | null
+  counts: CashCounts
+}
+
 interface CbrPopupModalProps {
   isOpen: boolean
   onClose: () => void
   atmId: string
   franchise: string
-  onConfirm: (data: { physicalTotal: number; difference: number }) => void
+  /** System cash balance of the day; null = not known */
+  expectedCash: number | null
+  initialCounts?: CashCounts
+  onConfirm: (data: CvrDetails) => void
 }
 
-export function CbrPopupModal({ isOpen, onClose, atmId, franchise, onConfirm }: CbrPopupModalProps) {
+export function CbrPopupModal({ isOpen, onClose, atmId, franchise, expectedCash, initialCounts, onConfirm }: CbrPopupModalProps) {
   // Denominations state in popup
-  const [counts, setCounts] = useState({ 100: 400, 200: 300, 500: 600 })
+  const [counts, setCounts] = useState<CashCounts>(initialCounts ?? { 100: null, 200: null, 500: null })
   if (!isOpen) return null
 
-  const expectedCash = 400000 // System cash balance
-
-  const physicalCashTotal = counts[100] * 100 + counts[200] * 200 + counts[500] * 500
-  const difference = physicalCashTotal - expectedCash
+  const physicalCashTotal = (counts[100] ?? 0) * 100 + (counts[200] ?? 0) * 200 + (counts[500] ?? 0) * 500
+  const difference = expectedCash == null ? null : physicalCashTotal - expectedCash
 
   const handleApply = () => {
-    onConfirm({ physicalTotal: physicalCashTotal, difference })
+    if (Object.values(counts).every((n) => n == null)) return alert('Enter the physical count of the notes.')
+    onConfirm({ physicalTotal: physicalCashTotal, difference, counts })
     onClose()
   }
 
@@ -66,12 +76,17 @@ export function CbrPopupModal({ isOpen, onClose, atmId, franchise, onConfirm }: 
                   <td className="py-1.5">
                     <input
                       type="number"
-                      value={counts[denom]}
-                      onChange={(e) => setCounts({ ...counts, [denom]: Number(e.target.value) || 0 })}
+                      value={counts[denom] ?? ''}
+                      onChange={(e) =>
+                        setCounts({
+                          ...counts,
+                          [denom]: e.target.value === '' ? null : Math.max(0, Math.trunc(Number(e.target.value)) || 0),
+                        })
+                      }
                       className="w-16 text-center rounded-lg border border-slate-300 p-1 font-bold text-slate-800"
                     />
                   </td>
-                  <td className="py-1.5 font-bold text-slate-900">₹{(counts[denom] * denom).toLocaleString()}</td>
+                  <td className="py-1.5 font-bold text-slate-900">₹{((counts[denom] ?? 0) * denom).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -85,12 +100,14 @@ export function CbrPopupModal({ isOpen, onClose, atmId, franchise, onConfirm }: 
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Expected System Cash:</span>
-              <span className="font-bold text-slate-700">₹{expectedCash.toLocaleString()}</span>
+              <span className="font-bold text-slate-700">{expectedCash == null ? '—' : `₹${expectedCash.toLocaleString()}`}</span>
             </div>
             <div className="flex justify-between pt-1 border-t border-slate-200">
               <span className="font-bold text-slate-700">Reconciliation Difference:</span>
-              <span className={`font-black ${difference === 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {difference === 0 ? '₹0 (Exact Match)' : `₹${difference.toLocaleString()}`}
+              <span
+                className={`font-black ${difference == null ? 'text-slate-700' : difference === 0 ? 'text-emerald-600' : 'text-rose-600'}`}
+              >
+                {difference == null ? '—' : difference === 0 ? '₹0 (Exact Match)' : `₹${difference.toLocaleString()}`}
               </span>
             </div>
           </div>

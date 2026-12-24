@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Banknote,
   Calendar,
@@ -22,231 +22,97 @@ import {
   Mic,
   MicOff,
 } from 'lucide-react'
+import { api } from '@/lib/api'
+import { todayIso } from '@/lib/format'
+import { ackText, cbrMaster, checkSiteFor, type CashDoc, type CashKind, type CashRecord } from '@/data/cbr'
+import { clMaster } from '@/data/cashLoadingRegisterStore'
+import type { Site } from '@/data/network'
+import { useLoaders } from '@/data/opsApi'
+import { fetchCashExtras, type CashExtras } from '@/modules/operations/cash/extras'
+import { fmtDate, fmtDateTime } from '@/mobile/data/mobileSession'
+import { formOfSite, loadKeyOf, MAX_SLIP_BYTES, slipFrom, useCbrForm, type Mode } from '@/mobile/screens/cbr/form'
+import { useCashSites } from '@/mobile/screens/ops/data'
+import { useVoiceTyping } from '@/mobile/voice'
 
 interface MobileCbrScreenProps {
   onBackToMore?: () => void
 }
 
 type DenomKey = 100 | 200 | 500
+type Counts = Record<DenomKey, number | null>
+
+/** Position of each note in the stored count rows (₹200, ₹100, ₹500, ₹2,000). */
+const DENOM_INDEX: Record<DenomKey, number> = { 100: 1, 200: 0, 500: 2 }
+
+const calcTotal = (counts: Counts) => (counts[100] ?? 0) * 100 + (counts[200] ?? 0) * 200 + (counts[500] ?? 0) * 500
+const hasCounts = (counts: Counts) => Object.values(counts).some((n) => n != null)
+
+/** An entry being typed: a new one, or a Draft / Returned record of the server with its saved details. */
+type StartEntry = { key: number; atmId: string; date: string; edit?: { rec: CashRecord; extras: CashExtras } }
+
+/** The Draft / Returned record of an ATM (of one date when given); a returned one first, then the newest. */
+function findEditable(atmIds: string[], date?: string): CashRecord | undefined {
+  const rows = [...cbrMaster.store.get(), ...clMaster.store.get()]
+    .filter((r) => atmIds.includes(r.atmId) && (!date || r.date === date))
+    .sort((a, b) => b.date.localeCompare(a.date))
+  return rows.find((r) => r.status === 'Returned for Correction') ?? rows.find((r) => r.status === 'Draft')
+}
 
 export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
   // Mode: Axis Indent vs WLA Account Form
-  const [mode, setMode] = useState<'axis' | 'wla'>('axis')
+  const [mode, setMode] = useState<Mode>('axis')
+  const sites = useCashSites()
+  const { loaded, error } = useLoaders(cbrMaster.loader, clMaster.loader)
+  const ready = loaded || !!error
 
-  // Header Form Fields
-  const [atmId, setAtmId] = useState('MPZ14409')
-  const [txnDate, setTxnDate] = useState('2025-09-25')
-
-  // Axis Indent Status Fields
-  const [hpyGivenIndent, setHpyGivenIndent] = useState('500000')
-  const [revisedIndent, setRevisedIndent] = useState('450000')
-  const [withdrawalFund, setWithdrawalFund] = useState('6500')
-  const [axisDenomCounts, setAxisDenomCounts] = useState<Record<DenomKey, number>>({
-    100: 15,
-    200: 10,
-    500: 6,
-  })
-
-  // WLA Account Status Fields
-  const [lastDayBalance, setLastDayBalance] = useState('5500')
-  const [hpyGivenFund, setHpyGivenFund] = useState('500000')
-  const [wlaWithdrawalCounts, setWlaWithdrawalCounts] = useState<Record<DenomKey, number>>({
-    100: 250,
-    200: 200,
-    500: 670,
-  })
-
-  // 1. Reject Bin Counts
-  const [rejectCounts, setRejectCounts] = useState<Record<DenomKey, number>>({
-    100: 15,
-    200: 10,
-    500: 6,
-  })
-
-  // 2. Cassette Counts
-  const [cassetteCounts, setCassetteCounts] = useState<Record<DenomKey, number>>({
-    100: 27,
-    200: 16,
-    500: 55,
-  })
-
-  // 3. Total Loading Cash Counts
-  const [loadingCounts, setLoadingCounts] = useState<Record<DenomKey, number>>({
-    100: 15,
-    200: 10,
-    500: 6,
-  })
-
-  // 4. Cash In Hand Counts
-  const [handCounts, setHandCounts] = useState<Record<DenomKey, number>>({
-    100: 15,
-    200: 10,
-    500: 6,
-  })
-
-  // Remark
-  const [remark, setRemark] = useState('')
-  const [isListening, setIsListening] = useState(false)
-  const recognitionRef = useRef<any>(null)
-
+  // Each tab keeps its own entry; it is opened the first time the tab is shown
+  const [entries, setEntries] = useState<Partial<Record<Mode, StartEntry>>>({})
+  const [failed, setFailed] = useState<Partial<Record<Mode, string>>>({})
+  const nextKey = useRef(0)
+  const asked = useRef<Partial<Record<Mode, number>>>({})
+  const started = useRef<Partial<Record<Mode, boolean>>>({})
+  const alive = useRef(true)
   useEffect(() => {
+    alive.current = true
     return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop()
-        } catch {
-          // ignore
-        }
-      }
+      alive.current = false
     }
   }, [])
 
-  const toggleVoiceTyping = () => {
-    if (isListening) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop()
-        } catch {
-          // ignore
-        }
-      }
-      setIsListening(false)
-      return
+  const openEntry = useCallback(async (m: Mode, atmId: string, rec?: CashRecord, date = todayIso()) => {
+    const key = ++nextKey.current
+    asked.current[m] = key
+    if (!rec) return setEntries((p) => ({ ...p, [m]: { key, atmId, date } }))
+    setFailed((p) => ({ ...p, [m]: undefined }))
+    setEntries((p) => ({ ...p, [m]: undefined }))
+    const extras = await fetchCashExtras(rec.kind, rec.id)
+    if (!alive.current || asked.current[m] !== key) return
+    // never open a saved entry without its details: saving it would clear them
+    if (!extras) return setFailed((p) => ({ ...p, [m]: `Could not load ${rec.id}. Open this screen again.` }))
+    // an ATM that is not mapped yet: its entry opens on the tab it was saved on
+    const tab = formOfSite(rec.atmId) ?? (extras.boxType === 'WLA Account' ? 'wla' : 'axis')
+    const entry: StartEntry = { key, atmId: rec.atmId, date: rec.date, edit: { rec, extras } }
+    if (tab === m) setEntries((p) => ({ ...p, [m]: entry }))
+    else {
+      started.current[tab] = true
+      asked.current[tab] = key
+      setEntries((p) => ({ ...p, [m]: { key, atmId: rec.atmId, date: todayIso() }, [tab]: entry }))
+      setMode(tab)
     }
+    if (rec.status === 'Returned for Correction')
+      alert(`${rec.id} (${rec.atmId}, ${fmtDate(rec.date)}) was returned for correction: ${rec.trail.returnReason || '—'}`)
+    else if (rec.date !== todayIso()) alert(`Your saved draft ${rec.id} (${rec.atmId}, ${fmtDate(rec.date)}) is open.`)
+  }, [])
 
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-
-    if (!SpeechRecognition) {
-      const fallbackPhrases = [
-        'CBR cash loading verified with admin counter slips 01 and 02.',
-        'Replenishment completed with no discrepancy in purge bin.',
-        'Cash in hand balanced with physical drawer count.',
-        'Cassette A, B and C loaded according to indent status.',
-      ]
-      const randomPhrase = fallbackPhrases[Math.floor(Math.random() * fallbackPhrases.length)]
-      setRemark((prev) => (prev ? `${prev} ${randomPhrase}` : randomPhrase))
-      alert('Voice typing is not directly supported in this browser window. Simulated sample voice remark added!')
-      return
-    }
-
-    try {
-      const recognition = new SpeechRecognition()
-      recognitionRef.current = recognition
-      recognition.continuous = false
-      recognition.interimResults = false
-      recognition.lang = 'en-IN'
-
-      recognition.onstart = () => {
-        setIsListening(true)
-      }
-
-      recognition.onresult = (event: any) => {
-        const transcript = event.results?.[0]?.[0]?.transcript
-        if (transcript) {
-          setRemark((prev) => (prev ? `${prev} ${transcript}` : transcript))
-        }
-      }
-
-      recognition.onerror = (event: any) => {
-        console.error('Speech recognition error:', event.error)
-        setIsListening(false)
-        if (event.error === 'not-allowed') {
-          alert('Microphone access was denied. Please allow microphone permission in your browser settings.')
-        }
-      }
-
-      recognition.onend = () => {
-        setIsListening(false)
-      }
-
-      recognition.start()
-    } catch (err) {
-      console.error('Failed to start speech recognition:', err)
-      setIsListening(false)
-    }
-  }
-
-  // Submit Feedback State
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [showSuccessModal, setShowSuccessModal] = useState(false)
-
-  // Counter Slips (Counter 01 & Counter 02) Uploading Facility
-  interface SlipFile {
-    name: string
-    size: string
-    previewUrl?: string
-    uploadedAt: string
-  }
-
-  const [counter01Slip, setCounter01Slip] = useState<SlipFile | null>(null)
-  const [counter02Slip, setCounter02Slip] = useState<SlipFile | null>(null)
-  const [previewingSlip, setPreviewingSlip] = useState<'counter01' | 'counter02' | null>(null)
-
-  const counter01InputRef = useRef<HTMLInputElement>(null)
-  const counter02InputRef = useRef<HTMLInputElement>(null)
-  const counter01CameraRef = useRef<HTMLInputElement>(null)
-  const counter02CameraRef = useRef<HTMLInputElement>(null)
-
-  const handleFileUpload = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    setSlip: React.Dispatch<React.SetStateAction<SlipFile | null>>,
-    defaultName: string,
-  ) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      const sizeInMb = (file.size / (1024 * 1024)).toFixed(2)
-      const previewUrl = URL.createObjectURL(file)
-      setSlip({
-        name: file.name,
-        size: `${sizeInMb} MB`,
-        previewUrl,
-        uploadedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      })
-    } else {
-      setSlip({
-        name: defaultName,
-        size: '1.24 MB',
-        uploadedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      })
-    }
-  }
-
-  // Calculations
-  const calcTotal = (counts: Record<DenomKey, number>) => counts[100] * 100 + counts[200] * 200 + counts[500] * 500
-
-  const totalReject = calcTotal(rejectCounts)
-  const totalCassette = calcTotal(cassetteCounts)
-  const totalLoading = calcTotal(loadingCounts)
-  const totalHand = calcTotal(handCounts)
-  const totalWlaWithdrawal = calcTotal(wlaWithdrawalCounts)
-  const todayClosingBalance = Number(lastDayBalance || 0) + Number(hpyGivenFund || 0) - totalWlaWithdrawal
-
-  const handleCountChange = (setter: React.Dispatch<React.SetStateAction<Record<DenomKey, number>>>, denom: DenomKey, value: string) => {
-    const numericVal = parseInt(value, 10)
-    setter((prev) => ({
-      ...prev,
-      [denom]: isNaN(numericVal) || numericVal < 0 ? 0 : numericVal,
-    }))
-  }
-
-  const handleAxisCountChange = (denom: DenomKey, value: string) => {
-    const numericVal = parseInt(value, 10)
-    const newCount = isNaN(numericVal) || numericVal < 0 ? 0 : numericVal
-    setAxisDenomCounts((prev) => {
-      const next = { ...prev, [denom]: newCount }
-      setWithdrawalFund(String(calcTotal(next)))
-      return next
-    })
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSubmitting(true)
-    setTimeout(() => {
-      setIsSubmitting(false)
-      setShowSuccessModal(true)
-    }, 700)
-  }
+  // Site Master decides the tab of an ATM; an ATM that is not mapped yet can be entered on either tab
+  const sitesOf = (m: Mode) => sites.filter((s) => (formOfSite(s.atmId) ?? m) === m)
+  useEffect(() => {
+    if (!ready || !sites.length || started.current[mode]) return
+    const mine = sites.filter((s) => (formOfSite(s.atmId) ?? mode) === mode).map((s) => s.atmId)
+    if (!mine.length && mode === 'axis' && !started.current.wla) return setMode('wla')
+    started.current[mode] = true
+    void openEntry(mode, mine[0] ?? '', findEditable(mine))
+  }, [ready, sites, mode, openEntry])
 
   return (
     <div className="space-y-3 pb-8 pt-2 px-3 no-scrollbar select-none text-slate-800">
@@ -288,8 +154,204 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
           WLA Account Form
         </button>
       </div>
+      {(['axis', 'wla'] as const).map((m) => {
+        const entry = entries[m] ?? (ready && !sites.length ? { key: 0, atmId: '', date: todayIso() } : undefined)
+        if (entry)
+          return (
+            <CbrEntryForm
+              key={`${m}-${entry.key}`}
+              mode={m}
+              active={mode === m}
+              sites={sitesOf(m)}
+              start={entry}
+              onOpen={(atmId, rec, date) => void openEntry(m, atmId, rec, date)}
+              onBackToMore={onBackToMore}
+            />
+          )
+        return mode === m ? (
+          <p key={m} className="py-4 text-center text-[10px] text-slate-500 font-medium">
+            {failed[m] ?? 'Loading...'}
+          </p>
+        ) : null
+      })}
+    </div>
+  )
+}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+interface CbrEntryFormProps extends MobileCbrScreenProps {
+  mode: Mode
+  active: boolean
+  sites: Site[]
+  start: StartEntry
+  onOpen: (atmId: string, rec?: CashRecord, date?: string) => void
+}
+
+const kindOfAtm = (atmId: string): CashKind => (checkSiteFor('Cash Loading', atmId).ok ? 'Cash Loading' : 'CBR')
+
+function CbrEntryForm({ mode, active, sites, start, onOpen, onBackToMore }: CbrEntryFormProps) {
+  // Values, server record and calculations; the closing balance is always worked out here, so a stored one is not reused
+  const [edit] = useState(() => start.edit && { ...start.edit, extras: { ...start.edit.extras, closingBalance: undefined } })
+  const f = useCbrForm(edit)
+  const { atmId } = f
+  const txnDate = f.f.date
+  const [savedId, setSavedId] = useState(edit?.rec.id)
+  useEffect(() => {
+    f.setMode(mode)
+    if (edit) return
+    f.setAtmId(start.atmId)
+    f.set('date')(start.date)
+    // only when the entry opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleAtmChange = (next: string) => {
+    const rec = findEditable([next])
+    if (!savedId && !rec && kindOfAtm(next) === f.kind) f.setAtmId(next)
+    else onOpen(next, rec)
+  }
+  const handleDateChange = (next: string) => {
+    const rec = next ? findEditable([atmId], next) : undefined
+    if (rec && rec.id !== savedId) onOpen(atmId, rec)
+    else if (!savedId || !next || rec) f.set('date')(next)
+    else if (next !== txnDate && confirm(`Start a new entry for ${fmtDate(next)}? ${savedId} stays saved.`)) onOpen(atmId, undefined, next)
+  }
+
+  const withdrawalFund = f.f.cashWithdrawal
+
+  // Withdrawal by note, Reject Bin, Cassette, Total Loading Cash and Cash In Hand are rows of the entry's cash details
+  const loadKey = loadKeyOf(f.kind)
+  const countsOf = (key: string): Counts => ({
+    100: f.details[key]?.[DENOM_INDEX[100]] ?? null,
+    200: f.details[key]?.[DENOM_INDEX[200]] ?? null,
+    500: f.details[key]?.[DENOM_INDEX[500]] ?? null,
+  })
+  const withdrawalCounts = countsOf('withdrawal')
+  const rejectCounts = countsOf('purge')
+  const cassetteCounts = countsOf('cassettes')
+  const loadingCounts = countsOf(loadKey)
+  const handCounts = countsOf('physical')
+
+  // Remark
+  const remark = f.f.remark
+  const setRemark = f.set('remark')
+  const { listening: isListening, toggle: toggleVoiceTyping } = useVoiceTyping(
+    (text) => setRemark((remark ? `${remark} ${text}` : text).slice(0, 500)),
+    (msg) => alert(msg),
+  )
+
+  // Submit Feedback State
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [submitted, setSubmitted] = useState<{ id: string; status: string } | null>(null)
+
+  // Counter Slips (Counter 01 & Counter 02) Uploading Facility
+  interface SlipView {
+    name: string
+    size: string
+    uploadedAt: string
+    previewUrl?: string
+    type?: string
+    doc?: CashDoc
+  }
+  const isSlipOf = (n: 1 | 2) => (d: CashDoc) => new RegExp(`^counter[ _-]*0?${n}(?!\\d)`, 'i').test(d.name)
+  const unnamedDocs = f.docs.filter((d) => !isSlipOf(1)(d) && !isSlipOf(2)(d))
+  const doc01 = f.docs.find(isSlipOf(1)) ?? unnamedDocs.shift()
+  const doc02 = f.docs.find(isSlipOf(2)) ?? unnamedDocs.shift()
+  const docView = (doc?: CashDoc): SlipView | null =>
+    doc ? { name: doc.name, size: `${(doc.size / (1024 * 1024)).toFixed(2)} MB`, uploadedAt: fmtDateTime(doc.at), doc } : null
+  const counter01Slip: SlipView | null = f.counter01Slip ?? docView(doc01)
+  const counter02Slip: SlipView | null = f.counter02Slip ?? docView(doc02)
+  const removeSlip = (slip: SlipView, setSlip: (s: null) => void) => (slip.doc ? f.removeDoc(slip.doc.id) : setSlip(null))
+  const [previewingSlip, setPreviewingSlip] = useState<'counter01' | 'counter02' | null>(null)
+  const [preview, setPreview] = useState<{ url: string; isImage: boolean } | null>(null)
+
+  const openPreview = async (which: 'counter01' | 'counter02') => {
+    const slip = which === 'counter01' ? counter01Slip : counter02Slip
+    if (!slip) return
+    setPreview(slip.previewUrl ? { url: slip.previewUrl, isImage: !!slip.type?.startsWith('image/') } : null)
+    setPreviewingSlip(which)
+    if (!slip.doc) return
+    try {
+      const res = await api<Response>(`/files/${encodeURIComponent(slip.doc.id)}/download`, { raw: true })
+      if (!res.ok) throw new Error('The slip could not be opened.')
+      const blob = await res.blob()
+      setPreview({ url: URL.createObjectURL(blob), isImage: blob.type.startsWith('image/') })
+    } catch (err) {
+      setPreviewingSlip(null)
+      alert(err instanceof Error ? err.message : 'The slip could not be opened.')
+    }
+  }
+
+  const counter01InputRef = useRef<HTMLInputElement>(null)
+  const counter02InputRef = useRef<HTMLInputElement>(null)
+  const counter01CameraRef = useRef<HTMLInputElement>(null)
+  const counter02CameraRef = useRef<HTMLInputElement>(null)
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, setSlip: typeof f.setCounter01Slip) => {
+    const file = e.target.files?.[0]
+    if (file && file.size > MAX_SLIP_BYTES) alert(`${file.name} is over the 5 MB limit.`)
+    else if (file) setSlip(slipFrom(file))
+    e.target.value = ''
+  }
+
+  // Calculations
+  const totalReject = f.totalOf('purge')
+  const totalCassette = f.totalOf('cassettes')
+  const totalLoading = Number(f.f.amount || 0)
+  const totalHand = f.totalOf('physical')
+  const totalWlaWithdrawal = Number(withdrawalFund || 0)
+  const todayClosingBalance = Number(f.closingBalance || 0)
+
+  const handleCountChange = (key: string, denom: DenomKey, value: string) => f.setCount(key, DENOM_INDEX[denom], value)
+
+  const handleWithdrawalCountChange = (denom: DenomKey, value: string) => {
+    const numericVal = parseInt(value, 10)
+    const next = { ...withdrawalCounts, [denom]: isNaN(numericVal) ? null : Math.max(0, numericVal) }
+    handleCountChange('withdrawal', denom, value)
+    // the notes fill the withdrawal total
+    f.set('cashWithdrawal')(hasCounts(next) ? String(calcTotal(next)) : '')
+  }
+
+  const entryError = () => {
+    if (!f.route.ok) return f.route.error
+    if (!txnDate) return 'Enter the date.'
+    if (txnDate > todayIso()) return 'The date cannot be in the future.'
+    return f.problem(1)
+  }
+
+  const handleSaveDraft = async () => {
+    const bad = entryError()
+    if (bad) return alert(bad)
+    setIsSaving(true)
+    const r = await f.saveDraft()
+    setIsSaving(false)
+    if (!r.ok) return alert(r.error)
+    setSavedId(r.id)
+    alert(`Draft ${r.id} saved successfully!`)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const bad = entryError() ?? f.problem(2)
+    if (bad) return alert(bad)
+    if (!counter01Slip || !counter02Slip) return alert('Attach the Counter 01 and Counter 02 slips.')
+    // the server stores this acknowledgement with the entry
+    if (!confirm(ackText())) return
+    setIsSubmitting(true)
+    const r = await f.submit('English')
+    setIsSubmitting(false)
+    if (!r.ok) {
+      // the entry may be saved already even if it was not submitted
+      setSavedId(savedId ?? findEditable([atmId], txnDate)?.id)
+      return alert(r.error)
+    }
+    const rec = (r.kind === 'CBR' ? cbrMaster : clMaster).get(r.id)
+    setSubmitted({ id: r.id, status: rec?.status ?? 'Submitted' })
+  }
+
+  return (
+    <>
+      <form onSubmit={(e) => void handleSubmit(e)} hidden={!active} className="space-y-3">
         {/* =========================================================================
          * 2. EDITABLE FORM HEADER (ATM ID & DATE PICKER)
          * ========================================================================= */}
@@ -303,13 +365,16 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
             <div className="relative">
               <select
                 value={atmId}
-                onChange={(e) => setAtmId(e.target.value)}
+                onChange={(e) => handleAtmChange(e.target.value)}
                 className="w-full h-8 pl-6 pr-6 rounded-lg border border-blue-200 bg-blue-50/40 text-[11px] font-black text-[#0A2665] focus:outline-none focus:ring-1 focus:ring-blue-500 appearance-none"
               >
-                <option value="MPZ14409">MPZ14409 (Primary)</option>
-                <option value="ATM-001">ATM-001 (Ahmedabad)</option>
-                <option value="ATM-002">ATM-002 (Gandhinagar)</option>
-                <option value="ATM-003">ATM-003 (Surat)</option>
+                {!sites.length && <option value="">No ATM mapped</option>}
+                {sites.map((s) => (
+                  <option key={s.siteId} value={s.atmId}>
+                    {s.atmId}
+                    {s.district || s.location ? ` (${s.district || s.location})` : ''}
+                  </option>
+                ))}
               </select>
               <Search size={11} className="absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
               <span className="absolute right-2 top-2 text-slate-400 pointer-events-none text-[10px]">▼</span>
@@ -326,7 +391,7 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
               <input
                 type="date"
                 value={txnDate}
-                onChange={(e) => setTxnDate(e.target.value)}
+                onChange={(e) => handleDateChange(e.target.value)}
                 className="w-full h-8 pl-6 pr-2 rounded-lg border border-blue-200 bg-blue-50/40 text-[11px] font-black text-[#0A2665] focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
               <Calendar size={11} className="absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
@@ -347,8 +412,8 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                 <span className="font-bold text-slate-700">HPY Given Indent</span>
                 <input
                   type="number"
-                  value={hpyGivenIndent}
-                  onChange={(e) => setHpyGivenIndent(e.target.value)}
+                  value={f.f.issuedIndent}
+                  onChange={(e) => f.set('issuedIndent')(e.target.value)}
                   className="w-24 h-6 text-right px-1.5 rounded-md border border-slate-200 bg-slate-50 font-black text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500 no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
               </div>
@@ -356,8 +421,8 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                 <span className="font-bold text-slate-700">Revised Indent</span>
                 <input
                   type="number"
-                  value={revisedIndent}
-                  onChange={(e) => setRevisedIndent(e.target.value)}
+                  value={f.revisedIndentInput}
+                  onChange={(e) => f.setRevisedIndent(e.target.value)}
                   className="w-24 h-6 text-right px-1.5 rounded-md border border-slate-200 bg-slate-50 font-black text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500 no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
               </div>
@@ -366,7 +431,7 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                 <input
                   type="number"
                   value={withdrawalFund}
-                  onChange={(e) => setWithdrawalFund(e.target.value)}
+                  onChange={(e) => f.set('cashWithdrawal')(e.target.value)}
                   className="w-24 h-6 text-right px-1.5 rounded-md border border-blue-300 bg-white font-black text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500 no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
               </div>
@@ -388,12 +453,14 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                           <input
                             type="number"
                             min="0"
-                            value={axisDenomCounts[denom]}
-                            onChange={(e) => handleAxisCountChange(denom, e.target.value)}
+                            value={withdrawalCounts[denom] ?? ''}
+                            onChange={(e) => handleWithdrawalCountChange(denom, e.target.value)}
                             className="w-16 h-7 text-center rounded-xl border border-blue-300 bg-white text-slate-900 text-xs font-black focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
-                        <td className="py-2 font-black text-slate-900">{(axisDenomCounts[denom] * denom).toLocaleString('en-IN')}</td>
+                        <td className="py-2 font-black text-slate-900">
+                          {((withdrawalCounts[denom] ?? 0) * denom).toLocaleString('en-IN')}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -417,8 +484,8 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <span className="text-[9.5px] text-slate-500 block font-bold">Last Day Account Balance</span>
                   <input
                     type="number"
-                    value={lastDayBalance}
-                    onChange={(e) => setLastDayBalance(e.target.value)}
+                    value={f.f.openingBalance}
+                    onChange={(e) => f.setOpeningBalance(e.target.value)}
                     className="w-full mt-0.5 h-6 text-left px-1 rounded border border-slate-200 bg-white font-black text-slate-900 text-xs no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
@@ -426,8 +493,8 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <span className="text-[9.5px] text-slate-500 block font-bold">HPY Given Fund</span>
                   <input
                     type="number"
-                    value={hpyGivenFund}
-                    onChange={(e) => setHpyGivenFund(e.target.value)}
+                    value={f.f.givenSettlement}
+                    onChange={(e) => f.set('givenSettlement')(e.target.value)}
                     className="w-full mt-0.5 h-6 text-left px-1 rounded border border-slate-200 bg-white font-black text-slate-900 text-xs no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
@@ -451,12 +518,12 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                         <td className="py-1">
                           <input
                             type="number"
-                            value={wlaWithdrawalCounts[denom]}
-                            onChange={(e) => handleCountChange(setWlaWithdrawalCounts, denom, e.target.value)}
+                            value={withdrawalCounts[denom] ?? ''}
+                            onChange={(e) => handleWithdrawalCountChange(denom, e.target.value)}
                             className="w-14 h-5.5 text-center rounded border border-blue-200 bg-white font-bold text-slate-900 no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
-                        <td className="py-1 font-black text-slate-900">{(wlaWithdrawalCounts[denom] * denom).toLocaleString()}</td>
+                        <td className="py-1 font-black text-slate-900">{((withdrawalCounts[denom] ?? 0) * denom).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -503,12 +570,12 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <td className="py-1.5">
                     <input
                       type="number"
-                      value={rejectCounts[denom]}
-                      onChange={(e) => handleCountChange(setRejectCounts, denom, e.target.value)}
+                      value={rejectCounts[denom] ?? ''}
+                      onChange={(e) => handleCountChange('purge', denom, e.target.value)}
                       className="w-16 h-6 text-center rounded-lg border border-blue-200 bg-white text-slate-900 text-xs font-black focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </td>
-                  <td className="py-1.5 font-black text-slate-900">{(rejectCounts[denom] * denom).toLocaleString()}</td>
+                  <td className="py-1.5 font-black text-slate-900">{((rejectCounts[denom] ?? 0) * denom).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -547,12 +614,12 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <td className="py-1.5">
                     <input
                       type="number"
-                      value={cassetteCounts[denom]}
-                      onChange={(e) => handleCountChange(setCassetteCounts, denom, e.target.value)}
+                      value={cassetteCounts[denom] ?? ''}
+                      onChange={(e) => handleCountChange('cassettes', denom, e.target.value)}
                       className="w-16 h-6 text-center rounded-lg border border-blue-200 bg-white text-slate-900 text-xs font-black focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </td>
-                  <td className="py-1.5 font-black text-slate-900">{(cassetteCounts[denom] * denom).toLocaleString()}</td>
+                  <td className="py-1.5 font-black text-slate-900">{((cassetteCounts[denom] ?? 0) * denom).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -591,12 +658,12 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <td className="py-1.5">
                     <input
                       type="number"
-                      value={loadingCounts[denom]}
-                      onChange={(e) => handleCountChange(setLoadingCounts, denom, e.target.value)}
+                      value={loadingCounts[denom] ?? ''}
+                      onChange={(e) => handleCountChange(loadKey, denom, e.target.value)}
                       className="w-16 h-6 text-center rounded-lg border border-blue-200 bg-white text-slate-900 text-xs font-black focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </td>
-                  <td className="py-1.5 font-black text-slate-900">{(loadingCounts[denom] * denom).toLocaleString()}</td>
+                  <td className="py-1.5 font-black text-slate-900">{((loadingCounts[denom] ?? 0) * denom).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -635,12 +702,12 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <td className="py-1.5">
                     <input
                       type="number"
-                      value={handCounts[denom]}
-                      onChange={(e) => handleCountChange(setHandCounts, denom, e.target.value)}
+                      value={handCounts[denom] ?? ''}
+                      onChange={(e) => handleCountChange('physical', denom, e.target.value)}
                       className="w-16 h-6 text-center rounded-lg border border-blue-200 bg-white text-slate-900 text-xs font-black focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs no-spin [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </td>
-                  <td className="py-1.5 font-black text-slate-900">{(handCounts[denom] * denom).toLocaleString()}</td>
+                  <td className="py-1.5 font-black text-slate-900">{((handCounts[denom] ?? 0) * denom).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -671,7 +738,7 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
               ref={counter01InputRef}
               accept="image/*,application/pdf"
               className="hidden"
-              onChange={(e) => handleFileUpload(e, setCounter01Slip, 'Counter_01_Admin_Slip.jpg')}
+              onChange={(e) => handleFileUpload(e, f.setCounter01Slip)}
             />
             <input
               type="file"
@@ -679,14 +746,14 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
               accept="image/*"
               capture="environment"
               className="hidden"
-              onChange={(e) => handleFileUpload(e, setCounter01Slip, 'Counter_01_Camera_Snap.jpg')}
+              onChange={(e) => handleFileUpload(e, f.setCounter01Slip)}
             />
             <input
               type="file"
               ref={counter02InputRef}
               accept="image/*,application/pdf"
               className="hidden"
-              onChange={(e) => handleFileUpload(e, setCounter02Slip, 'Counter_02_Loading_Slip.jpg')}
+              onChange={(e) => handleFileUpload(e, f.setCounter02Slip)}
             />
             <input
               type="file"
@@ -694,7 +761,7 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
               accept="image/*"
               capture="environment"
               className="hidden"
-              onChange={(e) => handleFileUpload(e, setCounter02Slip, 'Counter_02_Camera_Snap.jpg')}
+              onChange={(e) => handleFileUpload(e, f.setCounter02Slip)}
             />
 
             {/* Counter 01 Slip */}
@@ -732,14 +799,14 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setPreviewingSlip('counter01')}
+                      onClick={() => void openPreview('counter01')}
                       className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200 hover:bg-blue-100 flex items-center gap-1"
                     >
                       <Eye size={12} /> View
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCounter01Slip(null)}
+                      onClick={() => removeSlip(counter01Slip, f.setCounter01Slip)}
                       className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                       title="Remove slip"
                     >
@@ -804,14 +871,14 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setPreviewingSlip('counter02')}
+                      onClick={() => void openPreview('counter02')}
                       className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200 hover:bg-blue-100 flex items-center gap-1"
                     >
                       <Eye size={12} /> View
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCounter02Slip(null)}
+                      onClick={() => removeSlip(counter02Slip, f.setCounter02Slip)}
                       className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                       title="Remove slip"
                     >
@@ -913,7 +980,8 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
 
           <button
             type="button"
-            onClick={() => alert('Draft saved successfully to local storage!')}
+            onClick={() => void handleSaveDraft()}
+            disabled={isSaving || isSubmitting}
             className="flex-1 h-10 rounded-full border border-blue-300 bg-blue-50/80 text-[#1258E2] text-xs font-bold hover:bg-blue-100 active:scale-95 transition-all shadow-2xs flex items-center justify-center gap-1.5"
           >
             <Save size={14} /> Save Draft
@@ -921,7 +989,7 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isSaving}
             className="flex-1 h-10 rounded-full bg-gradient-to-r from-[#0C4AC7] to-[#1258E2] text-white text-xs font-bold shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center justify-center gap-1.5 disabled:opacity-60"
           >
             {isSubmitting ? (
@@ -938,7 +1006,7 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
       {/* =========================================================================
        * SUCCESS MODAL POPUP
        * ========================================================================= */}
-      {showSuccessModal && (
+      {submitted && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-xs rounded-3xl bg-white p-5 shadow-2xl animate-in zoom-in-95 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 mb-3 shadow-inner">
@@ -968,20 +1036,20 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                       ? 'Counter 01 Attached'
                       : counter02Slip
                         ? 'Counter 02 Attached'
-                        : 'Attached ✓'}
+                        : '—'}
                 </strong>
               </div>
               <div className="flex justify-between text-slate-500">
                 <span>Status:</span>
-                <strong className="text-emerald-600">VERIFIED & SAVED</strong>
+                <strong className="text-emerald-600">{submitted.status.toUpperCase()}</strong>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => {
-                setShowSuccessModal(false)
-                onBackToMore?.()
+                if (onBackToMore) onBackToMore()
+                else onOpen(atmId)
               }}
               className="mt-4 w-full h-10 rounded-xl bg-[#1258E2] text-white font-bold text-xs shadow-md hover:bg-blue-700 active:scale-95 transition-all"
             >
@@ -1016,16 +1084,9 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
             </div>
 
             <div className="p-4 space-y-3">
-              {/* Simulated Slip Thermal Receipt */}
+              {/* The attached slip itself */}
               <div className="rounded-xl border border-slate-300 bg-amber-50/25 p-3.5 font-mono text-[11px] text-slate-800 space-y-1.5 shadow-inner">
-                <div className="text-center border-b border-dashed border-slate-400 pb-2">
-                  <span className="font-black text-xs block">*** ATM ADMIN COUNTER SLIP ***</span>
-                  <span className="text-[10px] text-slate-500 block">DEXTER ATM CASH LOGISTICS</span>
-                  <span className="text-[10px] text-slate-600 block">
-                    {previewingSlip === 'counter01' ? 'STAGE: COUNTER 01 (PRE-REPLENISHMENT)' : 'STAGE: COUNTER 02 (POST-LOADING)'}
-                  </span>
-                </div>
-                <div className="flex justify-between pt-1">
+                <div className="flex justify-between">
                   <span className="text-slate-500">ATM ID:</span>
                   <span className="font-bold">{atmId}</span>
                 </div>
@@ -1033,34 +1094,14 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
                   <span className="text-slate-500">DATE:</span>
                   <span>{txnDate}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">TIME:</span>
-                  <span>{new Date().toLocaleTimeString()}</span>
-                </div>
-                <div className="border-t border-dashed border-slate-400 pt-1.5 space-y-1">
-                  <div className="flex justify-between text-slate-600">
-                    <span>CASSETTE A (₹500):</span>
-                    <span>{previewingSlip === 'counter01' ? '0020' : '0150'}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>CASSETTE B (₹200):</span>
-                    <span>{previewingSlip === 'counter01' ? '0015' : '0200'}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>CASSETTE C (₹100):</span>
-                    <span>{previewingSlip === 'counter01' ? '0010' : '0300'}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>PURGE BIN:</span>
-                    <span>0002</span>
-                  </div>
-                </div>
-                <div className="border-t border-dashed border-slate-400 pt-1.5 flex justify-between font-bold">
-                  <span>TOTAL DISPENSER VAL:</span>
-                  <span>₹ {previewingSlip === 'counter01' ? '14,000' : totalLoading.toLocaleString()}</span>
-                </div>
-                <div className="text-center text-[9.5px] text-emerald-700 font-bold pt-2 border-t border-dashed border-slate-300">
-                  [ VERIFIED & DIGITALLY STAMPED ]
+                <div className="border-t border-dashed border-slate-400 pt-1.5">
+                  {!preview ? (
+                    <p className="text-center text-slate-500">Loading...</p>
+                  ) : preview.isImage ? (
+                    <img src={preview.url} alt="Counter slip" className="w-full max-h-80 object-contain" />
+                  ) : (
+                    <iframe src={preview.url} title="Counter slip" className="w-full h-80" />
+                  )}
                 </div>
               </div>
             </div>
@@ -1077,6 +1118,6 @@ export function MobileCbrScreen({ onBackToMore }: MobileCbrScreenProps) {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

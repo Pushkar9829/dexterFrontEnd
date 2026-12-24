@@ -4,12 +4,9 @@ import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useToast } from '@/ds/useToast'
 import { bindToast } from '@/lib/toast'
-import { hasTokens } from '@/lib/api'
 import { Splash } from './Splash'
 
-const MobileApp = lazy(() => import('./MobileApp'))
-// nobody signed in: fetch the sign-in screen together with the app, not after it
-if (!hasTokens()) void import('./screens/Login')
+const MobileApp = lazy(() => import('@/modules/franchiseApp/MobileAppShell').then((m) => ({ default: m.MobileAppShell })))
 
 export default function PhoneApp() {
   const t = useToast()

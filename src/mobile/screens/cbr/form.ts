@@ -117,7 +117,10 @@ export function useCbrForm(edit?: { rec: CashRecord; extras?: CashExtras }) {
       .pop() ||
     ''
   const siteId = siteStore.get().sites.find((s) => s.atmId === atmId.trim().toUpperCase())?.siteId
-  const revisedIndent = useTxnStore().records.find((t) => t.siteId === siteId && t.txnDate === f.date)?.revisedIndent
+  const txnRevisedIndent = useTxnStore().records.find((t) => t.siteId === siteId && t.txnDate === f.date)?.revisedIndent
+  // Revised Indent = the entry's own value, else the daily transaction data's, until the user types one.
+  const [typedRevised, setRevisedIndent] = useState<string | null>(x?.revisedIndent == null ? null : String(x.revisedIndent))
+  const revisedIndentInput = typedRevised ?? str(txnRevisedIndent)
 
   // Opening Balance = the previous entry's closing balance, until the user types one.
   const [openingTouched, setOpeningTouched] = useState(x?.boxOpeningBalance != null)
@@ -173,6 +176,7 @@ export function useCbrForm(edit?: { rec: CashRecord; extras?: CashExtras }) {
           ]
         : [
             ['Issued Indent', f.issuedIndent],
+            ['Revised Indent', revisedIndentInput],
             ['Cash withdrawal', f.cashWithdrawal],
           ]
       const bad = boxes.find(([, v]) => !validMoney(v))
@@ -190,6 +194,7 @@ export function useCbrForm(edit?: { rec: CashRecord; extras?: CashExtras }) {
     lastDayTxnCount: numOrNull(f.lastDayTxnCount),
     lastDayTxnAmount: numOrNull(f.lastDayTxnAmount),
     withdrawalIndent: f.withdrawalIndent.trim(),
+    revisedIndent: isWla ? undefined : numOrNull(revisedIndentInput),
     cashDetails: Object.keys(details).length ? details : undefined,
     boxType: isWla ? 'WLA Account' : 'Axis Indent',
     boxOpeningBalance: isWla ? numOrNull(f.openingBalance) : null,
@@ -284,7 +289,9 @@ export function useCbrForm(edit?: { rec: CashRecord; extras?: CashExtras }) {
     setAtmId,
     route,
     kind,
-    revisedIndent,
+    revisedIndent: numOrNull(revisedIndentInput),
+    revisedIndentInput,
+    setRevisedIndent,
     openingFrom: openingTouched ? '' : openingFrom,
     setOpeningBalance,
     closingBalance,

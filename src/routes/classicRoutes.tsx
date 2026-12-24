@@ -33,8 +33,7 @@ export const classicRoutes = (
   </>
 )
 
-const MobileAppV2 = lazy(() => import('@/mobile/MobileApp'))
-// Sumit's franchise mobile app (frontend-main 8d8afe2, UI unchanged) with the site / franchise API wired in.
+// The franchise mobile app: Sumit's screens (frontend-main 8d8afe2, UI unchanged) connected to the server.
 const FranchiseApp = lazy(() => import('@/modules/franchiseApp/MobileAppShell').then((m) => ({ default: m.MobileAppShell })))
 
 // Marks the phone apps so they keep their own sizes and colours (src/index.css).
@@ -44,13 +43,12 @@ const phone = (app: ReactElement) => (
   </div>
 )
 
-// /mobile is the franchise app; the first version (/mobile-v1) was removed on 22.12.2026.
+// /mobile is the franchise app; the earlier addresses open it too.
 export const mobileRoutes = (
   <>
-    <Route path="/mobile" element={phone(<MobileAppV2 />)} />
-    <Route path="/mobile/*" element={phone(<MobileAppV2 />)} />
+    <Route path="/mobile" element={phone(<FranchiseApp />)} />
+    <Route path="/mobile/*" element={phone(<FranchiseApp />)} />
     <Route path="/mobile-v1" element={<Navigate to="/mobile" replace />} />
-    <Route path="/franchise-app" element={phone(<FranchiseApp />)} />
-    <Route path="/franchise-app/*" element={phone(<FranchiseApp />)} />
+    <Route path="/franchise-app/*" element={<Navigate to="/mobile" replace />} />
   </>
 )

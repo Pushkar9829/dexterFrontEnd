@@ -1,6 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FileText, ArrowLeft, Search, CheckCircle2, Download, Scale, PhoneCall, Mail, ChevronDown, ChevronUp } from 'lucide-react'
 import { CardCornerAccent } from '../components/CardCornerAccent'
+import { get } from '@/lib/api'
+import { fmtDateTime } from '@/mobile/data/mobileSession'
+import { openFile } from '@/mobile/screens/accounts/gstApi'
+import { getLegalDocs, type LegalDoc } from '../data/franchiseApi'
 
 interface MobileTermsScreenProps {
   onBack: () => void
@@ -17,6 +21,26 @@ interface TermClause {
 }
 
 export function MobileTermsScreen({ onBack }: MobileTermsScreenProps) {
+  // The franchise's own agreement: GET /my/franchise (number) + /my/legal/docs (signed copy and its review)
+  const [fr, setFr] = useState<{ name?: string; agreementNo?: string } | null>(null)
+  const [agr, setAgr] = useState<LegalDoc | null>(null)
+  useEffect(() => {
+    let live = true
+    get<{ name?: string; agreementNo?: string }>('/my/franchise')
+      .then((r) => live && setFr(r))
+      .catch(() => undefined)
+    getLegalDocs()
+      .then((docs) => {
+        const mine = docs.filter((d) => d.kind === 'AGR')
+        if (live) setAgr(mine.find((d) => d.status === 'Approved') ?? mine[0] ?? null)
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [])
+  const signed = agr?.uploads?.find((u) => u.decision === 'Approved') ?? agr?.uploads?.[0]
+  const active = agr?.status === 'Approved'
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [expandedId, setExpandedId] = useState<string | null>('clause-1')
@@ -161,14 +185,17 @@ export function MobileTermsScreen({ onBack }: MobileTermsScreenProps) {
             </div>
             <div>
               <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[9.5px] font-bold text-emerald-800">
-                Digitally Signed & Active
+                {active ? 'Digitally Signed & Active' : (agr?.status ?? 'Pending')}
               </span>
               <h2 className="text-sm font-black text-[#061D52] mt-0.5">Master Franchise Agreement</h2>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => alert('Downloading official Signed Agreement copy (PDF)...')}
+            onClick={() => {
+              if (!signed?.fileId) return alert('The signed agreement copy is not on file yet.')
+              openFile(signed.fileId).catch((e: Error) => alert(e.message))
+            }}
             className="flex items-center gap-1 rounded-xl bg-[#0B56D0] px-2.5 py-1.5 text-[10.5px] font-bold text-white shadow-xs hover:bg-blue-700 active:scale-95 transition-all"
           >
             <Download size={13} />
@@ -179,15 +206,15 @@ export function MobileTermsScreen({ onBack }: MobileTermsScreenProps) {
         <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-blue-200/60 pt-3 text-[11px]">
           <div>
             <p className="text-slate-500 text-[10px] uppercase font-semibold">Contract Ref ID</p>
-            <p className="font-bold text-[#061D52]">DEX-MFA-2026-8812</p>
+            <p className="font-bold text-[#061D52]">{fr?.agreementNo || agr?.docId || '—'}</p>
           </div>
           <div>
             <p className="text-slate-500 text-[10px] uppercase font-semibold">Franchise Partner</p>
-            <p className="font-bold text-[#061D52]">Ranjeet Pal</p>
+            <p className="font-bold text-[#061D52]">{fr?.name ?? '—'}</p>
           </div>
           <div>
             <p className="text-slate-500 text-[10px] uppercase font-semibold">Signatory Date</p>
-            <p className="font-bold text-slate-700">12 Jan 2026, 11:32 AM</p>
+            <p className="font-bold text-slate-700">{signed?.uploadedAt ? fmtDateTime(signed.uploadedAt) : '—'}</p>
           </div>
           <div>
             <p className="text-slate-500 text-[10px] uppercase font-semibold">Jurisdiction</p>

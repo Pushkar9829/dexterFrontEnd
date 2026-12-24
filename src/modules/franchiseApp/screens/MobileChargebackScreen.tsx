@@ -1,92 +1,316 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { CreditCard, ArrowLeft, Calendar, Clock, Upload, Save, Send, Search, FileText, Plus, X, ChevronRight } from 'lucide-react'
-import { useChargeBackStore, type ChargeBackDisputeRecord } from '../data/chargeBackDisputes'
+import {
+  NATURES_OF_INCIDENT,
+  SF_NATURE_OF_INCIDENT,
+  attachCbDocumentsAsync,
+  cbLoader,
+  saveCbCommunicationAsync,
+  useCbLoad,
+  useChargebacks,
+  type ChargeBackDisputeRecord as CbRecord,
+} from '@/data/chargeBackDisputes'
+import { errMsg, toPaise } from '@/data/opsApi'
+import { fundingOf } from '@/data/workflow'
+import { post, uploadFile } from '@/lib/api'
+import { fmtSheetDay, todayIso } from '@/lib/format'
+import { useMasterOptions } from '@/lib/masters'
+import { useMyScope } from '@/mobile/data/mobileSession'
+import { openFile } from '@/mobile/screens/accounts/gstApi'
+import { normaliseDate } from '@/modules/operations/recon/atmDirectory'
 
 interface MobileChargebackScreenProps {
   onBackToMore?: () => void
 }
 
-export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenProps) {
-  const [mainTab, setMainTab] = useState<'dispute' | 'logs'>('dispute')
-  const [fundingType, setFundingType] = useState<'sf' | 'ffm'>('sf')
+/** One case as this screen shows it. */
+interface ChargeBackLog {
+  id: string
+  ticketNumber: string
+  fundingType: 'FFM' | 'SF'
+  atmId: string
+  cardNumber: string
+  rrnNumber: string
+  txnAmt: string
+  adjustedAmt: string
+  disputeAmt: string
+  natureOfIncident?: string
+  errorDescription: string
+  txnDate: string
+  txnTime: string
+  txnId: string
+  utr: string
+  wlaoRemark?: string
+  hitachiEmailDate?: string
+  emailResponseDate?: string
+  frRemark?: string
+  uploadedDocuments: { name: string; fileId?: string }[]
+  remarks: string
+  status: 'Pending' | 'In Progress' | 'Resolved'
+}
 
-  // Global Charge Back Store
-  const { records, addRecord } = useChargeBackStore()
+/** Pending = waiting for the franchise; Resolved = closed; everything between is with Dexter / the bank. */
+const toLog = (r: CbRecord): ChargeBackLog => ({
+  id: r.id,
+  ticketNumber: r.id,
+  fundingType: r.fundingModel === 'Full Funding' ? 'FFM' : 'SF',
+  atmId: r.atmId,
+  cardNumber: r.cardNumber || '—',
+  rrnNumber: r.rrn || '—',
+  txnAmt: r.txnAmount.toLocaleString('en-IN'),
+  adjustedAmt: (r.adjustedAmount ?? 0).toLocaleString('en-IN'),
+  disputeAmt: r.disputeAmount.toLocaleString('en-IN'),
+  natureOfIncident: r.natureOfIncident,
+  errorDescription: r.reason || '—',
+  txnDate: fmtSheetDay(r.txnDate),
+  txnTime: r.txnTime,
+  txnId: r.txnId || '—',
+  utr: r.utr || '—',
+  wlaoRemark: r.wlaoRemark,
+  hitachiEmailDate: fmtSheetDay(r.hitachiEmailDate),
+  emailResponseDate: fmtSheetDay(r.emailResponseDate),
+  frRemark: r.frRemark,
+  uploadedDocuments: [...(r.documents ?? []), ...(r.evidence?.files ?? [])].map((d) => ({ name: d.name, fileId: d.fileId })),
+  remarks: r.evidence?.remarks ?? '',
+  status: r.closure ? 'Resolved' : r.evidence || r.report?.submittedAt ? 'In Progress' : 'Pending',
+})
+
+/** Saved draft of the form, per franchise, on this phone (files are not kept). */
+type Draft = Partial<
+  Record<
+    | 'atmId'
+    | 'natureOfIncident'
+    | 'cardNo'
+    | 'rrn'
+    | 'txnDate'
+    | 'txnTime'
+    | 'txnAmount'
+    | 'adjustedAmount'
+    | 'disputeAmount'
+    | 'errorDesc'
+    | 'wlaoRemark'
+    | 'hitachiEmailDate'
+    | 'emailResponseDate'
+    | 'frRemark'
+    | 'remarks',
+    string
+  >
+> & { fundingType?: 'sf' | 'ffm' }
+const draftKey = (frId: string) => `dexter.franchiseApp.draft.chargeback.${frId}`
+const readDraft = (frId: string): Draft => {
+  try {
+    return (JSON.parse(localStorage.getItem(draftKey(frId)) ?? 'null') as Draft | null) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/** A full card number never leaves the phone: first 6 and last 4 digits only. */
+const maskCard = (v: string) =>
+  v.replace(/\s/g, '').replace(/^(\d{6})(\d+)(\d{4})$/, (_, a: string, m: string, z: string) => a + '*'.repeat(m.length) + z)
+const rupees = (v: string) => Number(v.replace(/[,₹\s]/g, ''))
+
+export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenProps) {
+  const { frId, franchise, sites, atmIds } = useMyScope()
+  const [draft] = useState(() => readDraft(frId))
+  const [mainTab, setMainTab] = useState<'dispute' | 'logs'>('dispute')
+  const [fundingType, setFundingType] = useState<'sf' | 'ffm'>(draft.fundingType ?? 'sf')
+
+  // Charge-back cases of this franchise
+  const load = useCbLoad()
+  const all = useChargebacks()
+  const mine = load.loaded ? all.filter((r) => atmIds.has(r.atmId) || r.franchiseName === franchise?.name) : []
+  const records = mine.map(toLog)
 
   // Form state matching 3.10.44 PM & 3.16.25 PM
-  const [atmId, setAtmId] = useState(fundingType === 'sf' ? 'MCRM7303' : 'MBP12121')
-  const [natureOfIncident, setNatureOfIncident] = useState('Pre-Arbitration Raise')
-  const [cardNo, setCardNo] = useState('6173********6088')
-  const [rrn, setRrn] = useState('629118042198')
-  const [txnDate] = useState('18-10-2026')
-  const [txnTime] = useState('12:00:00')
-  const [txnAmount, setTxnAmount] = useState('800')
-  const [adjustedAmount, setAdjustedAmount] = useState('0')
-  const [disputeAmount, setDisputeAmount] = useState('800')
-  const [errorDesc, setErrorDesc] = useState('TRXN STATUS JAM')
-  const [filesCount, setFilesCount] = useState(3)
+  const atmOfType = (type: 'sf' | 'ffm') => sites.find((s) => s.atmId && s.siteType === (type === 'sf' ? 'SF' : 'FFM'))?.atmId ?? ''
+  const [typedAtmId, setAtmId] = useState<string | null>(draft.atmId ?? null)
+  const atmId = typedAtmId ?? atmOfType(fundingType)
+  const [natureOfIncident, setNatureOfIncident] = useState(draft.natureOfIncident ?? NATURES_OF_INCIDENT[0])
+  const natures = useMasterOptions('cbNatureOfIncident', { fallback: NATURES_OF_INCIDENT }).options.filter(
+    (o) => o.value !== SF_NATURE_OF_INCIDENT,
+  )
+  const [cardNo, setCardNo] = useState(draft.cardNo ?? '')
+  const [rrn, setRrn] = useState(draft.rrn ?? '')
+  const [txnDate, setTxnDate] = useState(draft.txnDate ?? '')
+  const [txnTime, setTxnTime] = useState(draft.txnTime ?? '')
+  const [txnAmount, setTxnAmount] = useState(draft.txnAmount ?? '')
+  const [adjustedAmount, setAdjustedAmount] = useState(draft.adjustedAmount ?? '0')
+  const [disputeAmount, setDisputeAmount] = useState(draft.disputeAmount ?? '')
+  const [errorDesc, setErrorDesc] = useState(draft.errorDesc ?? 'TRXN STATUS JAM')
+  const [files, setFiles] = useState<File[]>([])
+  const filesCount = files.length
+  const fileInput = useRef<HTMLInputElement>(null)
+  const uploaded = useRef(new Map<File, { fileId: string; name: string }>())
+  const [saving, setSaving] = useState(false)
 
   // Communication & Remarks
-  const [wlaoRemark, setWlaoRemark] = useState('Done')
-  const [hitachiEmailDate, setHitachiEmailDate] = useState('03-10-2026')
-  const [emailResponseDate, setEmailResponseDate] = useState('05-10-2026')
-  const [frRemark, setFrRemark] = useState('FR Confirm No Overage Found.')
-  const [remarks, setRemarks] = useState('Customer debited but cash jammed in dispenser cassette #2.')
+  const [wlaoRemark, setWlaoRemark] = useState(draft.wlaoRemark ?? '')
+  const [hitachiEmailDate, setHitachiEmailDate] = useState(draft.hitachiEmailDate ?? '')
+  const [emailResponseDate, setEmailResponseDate] = useState(draft.emailResponseDate ?? '')
+  const [frRemark, setFrRemark] = useState(draft.frRemark ?? '')
+  const [remarks, setRemarks] = useState(draft.remarks ?? '')
 
   // Charge Back Logs state
   const [searchQuery, setSearchQuery] = useState('')
   const [logFundingFilter, setLogFundingFilter] = useState<'All' | 'SF' | 'FFM'>('All')
   const [logStatusFilter, setLogStatusFilter] = useState<'All' | 'Pending' | 'In Progress' | 'Resolved'>('All')
-  const [selectedDetailRecord, setSelectedDetailRecord] = useState<ChargeBackDisputeRecord | null>(null)
+  const [selectedDetailRecord, setSelectedDetailRecord] = useState<ChargeBackLog | null>(null)
 
   const handleFundingSwitch = (type: 'sf' | 'ffm') => {
     setFundingType(type)
-    if (type === 'sf') {
-      setAtmId('MCRM7303')
-      setCardNo('6173********6088')
-      setRrn('629118042198')
-      setTxnAmount('800')
-      setDisputeAmount('800')
-      setErrorDesc('TRXN STATUS JAM')
-    } else {
-      setAtmId('MBP12121')
-      setCardNo('6682********2456')
-      setRrn('GZG215372411')
-      setTxnAmount('5000')
-      setDisputeAmount('400')
-      setErrorDesc('POWER INTERRUPTION D TRXN STATUS JAM')
-    }
+    setAtmId(null) // back to the first own ATM of that funding type
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    addRecord({
-      fundingType: fundingType === 'sf' ? 'SF' : 'FFM',
+  const resetForm = () => {
+    setAtmId(null)
+    setNatureOfIncident(NATURES_OF_INCIDENT[0])
+    setCardNo('')
+    setRrn('')
+    setTxnDate('')
+    setTxnTime('')
+    setTxnAmount('')
+    setAdjustedAmount('0')
+    setDisputeAmount('')
+    setErrorDesc('TRXN STATUS JAM')
+    setFiles([])
+    setWlaoRemark('')
+    setHitachiEmailDate('')
+    setEmailResponseDate('')
+    setFrRemark('')
+    setRemarks('')
+    uploaded.current.clear()
+    localStorage.removeItem(draftKey(frId))
+  }
+
+  const handleSaveDraft = () => {
+    const d: Draft = {
+      fundingType,
       atmId,
-      cardNumber: cardNo,
-      rrnNumber: rrn,
-      txnAmt: txnAmount,
-      adjustedAmt: adjustedAmount,
-      disputeAmt: disputeAmount,
-      mspReferenceNo: '4192',
-      sendStatus: 'Send',
-      natureOfIncident: fundingType === 'ffm' ? natureOfIncident : 'Chargeback Raised',
-      errorDescription: errorDesc,
+      natureOfIncident,
+      cardNo: maskCard(cardNo),
+      rrn,
       txnDate,
       txnTime,
-      txnType: 'Withdrawal - Card',
-      txnId: `TXN${Math.floor(10000000 + Math.random() * 90000000)}`,
-      utr: `UTR${Math.floor(10000000 + Math.random() * 90000000)}`,
+      txnAmount,
+      adjustedAmount,
+      disputeAmount,
+      errorDesc,
       wlaoRemark,
       hitachiEmailDate,
       emailResponseDate,
       frRemark,
-      uploadedDocuments: ['dispute_proof.pdf'],
       remarks,
-      status: 'Pending',
-    })
-    alert('Charge Back Dispute submitted and recorded in Charge Back Logs!')
-    setMainTab('logs')
+    }
+    try {
+      localStorage.setItem(draftKey(frId), JSON.stringify(d))
+      alert(`Draft saved successfully!${files.length ? ' Files are not kept in a draft: choose them again before you submit.' : ''}`)
+    } catch {
+      alert('The draft could not be saved on this phone.')
+    }
+  }
+
+  const handleViewFiles = () => {
+    if (!files.length) return alert('No file chosen yet.')
+    let i = 0
+    if (files.length > 1) {
+      const pick = prompt(`Which file do you want to open?\n${files.map((x, n) => `${n + 1}. ${x.name}`).join('\n')}`, '1')
+      if (pick === null) return
+      i = Number(pick) - 1
+    }
+    if (!files[i]) return alert('There is no file with that number.')
+    const url = URL.createObjectURL(files[i])
+    window.open(url, '_blank', 'noopener')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  const viewDocument = (fileId?: string) => {
+    if (!fileId) return alert('This file is not stored on the server.')
+    openFile(fileId).catch((err) => alert(errMsg(err)))
+  }
+
+  /** Uploads the chosen files once; a second try after an error reuses them. */
+  const uploadAll = async () => {
+    for (const x of files) {
+      if (uploaded.current.has(x)) continue
+      // the server takes MP4 only under its video purpose; the entity keeps the file in the charge-back module
+      const purpose = x.type.startsWith('video/') ? 'evidence' : 'chargeback-evidence'
+      const up = await uploadFile(x, { purpose, entity: 'ChargeBack' })
+      uploaded.current.set(x, { fileId: up.fileId, name: up.name })
+    }
+    return files.map((x) => uploaded.current.get(x)!)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (saving) return
+    const site = sites.find((s) => s.atmId && s.atmId.toUpperCase() === atmId.trim().toUpperCase())
+    if (!site) return alert('This ATM ID is not mapped to your franchise.')
+    const funding = fundingOf(site.siteType)
+    if (funding !== (fundingType === 'sf' ? 'Self Funding' : 'Full Funding'))
+      return alert(`ATM ${site.atmId} is a ${funding} site. Please check the ATM ID or use the other tab.`)
+    if (!/^\d{12}$/.test(rrn.trim())) return alert('RRN Number must be 12 digits.')
+    if (!txnDate || !txnTime) return alert('Please select the TXN Date and TXN Time.')
+    const [txn, adjusted, dispute] = [rupees(txnAmount), rupees(adjustedAmount || '0'), rupees(disputeAmount)]
+    if (!(txn > 0)) return alert('Please enter the TXN Amt.')
+    if (!(dispute > 0) || dispute > txn) return alert('Dispute Amt must be more than zero and not more than the TXN Amt.')
+    if (!(adjusted >= 0) || adjusted > txn) return alert('Adjusted Amt cannot be more than the TXN Amt.')
+
+    const incident = fundingType === 'ffm' ? natureOfIncident : SF_NATURE_OF_INCIDENT
+    const mail = (v: string) => normaliseDate(v.trim()) || v.trim()
+    const existing = mine.find((r) => r.atmId === site.atmId && r.rrn === rrn.trim() && !r.closure)
+    setSaving(true)
+    try {
+      const documents = await uploadAll()
+      if (existing) {
+        // Dexter already has a case for this transaction: the details go on that case, not on a second one
+        const note = [frRemark.trim(), remarks.trim()].filter(Boolean).join(' - ')
+        // Dexter's own remark on the case is never overwritten from here
+        const keepWlao = !!existing.wlaoRemark && !!wlaoRemark.trim() && existing.wlaoRemark !== wlaoRemark.trim()
+        const saved = await saveCbCommunicationAsync(existing.id, {
+          ...(fundingType === 'ffm' ? { natureOfIncident: incident } : {}),
+          ...(adjusted > 0 ? { adjustedAmount: adjusted } : {}),
+          ...(hitachiEmailDate.trim() ? { hitachiEmailDate: mail(hitachiEmailDate) } : {}),
+          ...(emailResponseDate.trim() ? { emailResponseDate: mail(emailResponseDate) } : {}),
+          ...(note ? { frRemark: note.slice(0, 500) } : {}),
+          ...(wlaoRemark.trim() && !keepWlao ? { wlaoRemark: wlaoRemark.trim() } : {}),
+        })
+        if (!saved.ok && !(saved.error === 'Nothing changed' && documents.length)) return alert(saved.error)
+        // files last: a second try after an error does not attach them twice
+        const added = await attachCbDocumentsAsync(existing.id, documents)
+        if (!added.ok) return alert(added.error)
+        alert(
+          `Case ${existing.id} is already open for this RRN. Your remarks, dates and ${documents.length} file(s) were added to it. The amounts and transaction details of the case were not changed.${keepWlao ? ' The WLAO remark already on the case was kept.' : ''}`,
+        )
+      } else {
+        const created = await post<{ cbId?: string }>('/my/chargebacks', {
+          atmId: site.atmId,
+          natureOfIncident: incident,
+          cardNumber: maskCard(cardNo),
+          rrn: rrn.trim(),
+          txnDate,
+          txnTime,
+          txnAmountPaise: toPaise(txn),
+          adjustedAmountPaise: toPaise(adjusted),
+          disputeAmountPaise: toPaise(dispute),
+          reason: errorDesc,
+          hitachiEmailDate: mail(hitachiEmailDate) || undefined,
+          emailResponseDate: mail(emailResponseDate) || undefined,
+          frRemark: frRemark.trim() || undefined,
+          wlaoRemark: wlaoRemark.trim() || undefined,
+          remarks: remarks.trim() || undefined,
+          documents,
+        })
+        void cbLoader.reload()
+        alert(`Charge Back Dispute ${created.cbId ?? ''} submitted and recorded in Charge Back Logs!`.replace('  ', ' '))
+      }
+      resetForm()
+      setMainTab('logs')
+    } catch (err) {
+      alert(`The dispute was not submitted: ${errMsg(err)}`)
+    } finally {
+      setSaving(false)
+    }
   }
 
   // Filtered Logs
@@ -203,9 +427,11 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
                     onChange={(e) => setNatureOfIncident(e.target.value)}
                     className="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 font-bold text-slate-800"
                   >
-                    <option value="Pre-Arbitration Raise">Pre-Arbitration Raise</option>
-                    <option value="Good Faith Claim">Good Faith Claim</option>
-                    <option value="Chargeback Representation">Chargeback Representation</option>
+                    {natures.map((n) => (
+                      <option key={n.value} value={n.value}>
+                        {n.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -238,16 +464,33 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-700 block mb-1">TXN Date *</label>
-                  <div className="flex items-center justify-between h-9 rounded-xl border border-slate-300 bg-white px-2.5 font-bold text-slate-800">
-                    <span>{txnDate}</span>
+                  <div className="relative flex items-center justify-between h-9 rounded-xl border border-slate-300 bg-white px-2.5 font-bold text-slate-800">
+                    <span>{fmtSheetDay(txnDate, 'dd-mm-yyyy')}</span>
                     <Calendar size={13} className="text-blue-600" />
+                    <input
+                      type="date"
+                      aria-label="TXN Date"
+                      max={todayIso()}
+                      value={txnDate}
+                      onChange={(e) => setTxnDate(e.target.value)}
+                      onClick={(e) => e.currentTarget.showPicker?.()}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
                   </div>
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-700 block mb-1">TXN Time *</label>
-                  <div className="flex items-center justify-between h-9 rounded-xl border border-slate-300 bg-white px-2.5 font-bold text-slate-800">
-                    <span>{txnTime}</span>
+                  <div className="relative flex items-center justify-between h-9 rounded-xl border border-slate-300 bg-white px-2.5 font-bold text-slate-800">
+                    <span>{txnTime || 'hh:mm'}</span>
                     <Clock size={13} className="text-blue-600" />
+                    <input
+                      type="time"
+                      aria-label="TXN Time"
+                      value={txnTime}
+                      onChange={(e) => setTxnTime(e.target.value)}
+                      onClick={(e) => e.currentTarget.showPicker?.()}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
                   </div>
                 </div>
               </div>
@@ -307,14 +550,26 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
                 <div className="flex gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setFilesCount((prev) => prev + 1)}
+                    onClick={() => fileInput.current?.click()}
                     className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold flex items-center gap-1"
                   >
                     <Upload size={12} /> Choose Files
                   </button>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    multiple
+                    accept="image/*,video/mp4,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const picked = Array.from(e.target.files ?? [])
+                      e.target.value = ''
+                      setFiles((prev) => [...prev, ...picked])
+                    }}
+                  />
                   <button
                     type="button"
-                    onClick={() => alert('Viewing 3 uploaded proof documents')}
+                    onClick={handleViewFiles}
                     className="px-2 py-1 rounded-lg border border-blue-600 text-blue-700 text-[10px] font-bold"
                   >
                     View
@@ -333,7 +588,7 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
             <div className="p-3.5 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-600 block mb-1">Email Received Date</label>
+                  <label className="text-[10px] font-bold text-slate-600 block mb-1">Hitachi Email Date</label>
                   <input
                     type="text"
                     value={hitachiEmailDate}
@@ -379,6 +634,7 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
                 </div>
                 <textarea
                   rows={2}
+                  maxLength={500}
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 p-2 text-xs text-slate-800 bg-slate-50/50"
@@ -400,13 +656,14 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
             )}
             <button
               type="button"
-              onClick={() => alert('Draft saved successfully!')}
+              onClick={handleSaveDraft}
               className="flex-1 h-11 rounded-xl border border-blue-600 text-blue-700 text-xs font-bold hover:bg-blue-50 flex items-center justify-center gap-1.5"
             >
               <Save size={15} /> Save Draft
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="flex-1 h-11 rounded-xl bg-gradient-to-r from-[#0C3E98] to-[#1453CA] text-white text-xs font-bold shadow-md hover:shadow-lg flex items-center justify-center gap-1.5"
             >
               <Send size={15} /> Submit Dispute
@@ -543,7 +800,7 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-400 block font-semibold">Dispute Amount</span>
-                        <span className="font-black text-rose-600">₹{Number(log.disputeAmt).toLocaleString()}</span>
+                        <span className="font-black text-rose-600">₹{log.disputeAmt}</span>
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-400 block font-semibold">TXN Date</span>
@@ -571,8 +828,8 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
             ) : (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
                 <FileText size={28} className="mx-auto text-slate-300 mb-2" />
-                <p className="text-xs font-bold text-slate-600">No charge back logs found</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Try adjusting your filters or raise a new dispute</p>
+                <p className="text-xs font-bold text-slate-600">{load.loading ? 'Loading...' : 'No charge back logs found'}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">{load.error ?? 'Try adjusting your filters or raise a new dispute'}</p>
                 <button
                   type="button"
                   onClick={() => setMainTab('dispute')}
@@ -685,7 +942,7 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
               <div className="p-3 rounded-xl border border-slate-200 space-y-1.5 text-[11px]">
                 <span className="text-[10px] font-bold text-slate-600 block">Communication Timeline</span>
                 <div className="flex justify-between text-slate-600">
-                  <span>Email Received Date:</span>
+                  <span>Hitachi Email Date:</span>
                   <span className="font-bold text-slate-800">{selectedDetailRecord.hitachiEmailDate || '—'}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
@@ -711,7 +968,7 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
               )}
 
               {/* Documents */}
-              {selectedDetailRecord.uploadedDocuments && selectedDetailRecord.uploadedDocuments.length > 0 && (
+              {selectedDetailRecord.uploadedDocuments.length > 0 && (
                 <div>
                   <span className="text-[10px] font-bold text-slate-600 block mb-1">
                     Attached Evidence ({selectedDetailRecord.uploadedDocuments.length})
@@ -722,8 +979,10 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
                         key={idx}
                         className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px]"
                       >
-                        <span className="font-mono text-slate-700 truncate">{doc}</span>
-                        <span className="text-blue-600 font-bold hover:underline cursor-pointer">View</span>
+                        <span className="font-mono text-slate-700 truncate">{doc.name}</span>
+                        <span onClick={() => viewDocument(doc.fileId)} className="text-blue-600 font-bold hover:underline cursor-pointer">
+                          View
+                        </span>
                       </div>
                     ))}
                   </div>

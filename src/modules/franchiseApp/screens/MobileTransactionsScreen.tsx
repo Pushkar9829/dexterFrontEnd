@@ -12,89 +12,30 @@ import {
   ChevronDown,
   Building2,
 } from 'lucide-react'
-import { SIX_DAYS_TXN_DATA } from '../data/mobileMockData'
+import { errMsg } from '@/data/opsApi'
+import { txnLoader, useTxnStore, type TxnRecord } from '@/data/txnData'
+import { todayIso } from '@/lib/format'
+import { useMyScope } from '@/mobile/data/mobileSession'
+import { saveFile } from '@/mobile/saveFile'
 
-export interface MultiSiteTxnProfile {
-  id: string
-  siteCode: string
-  name: string
-  frName: string
-  atmId: string
-  location: string
-  status: 'Active' | 'Under Maintenance' | 'Operational'
-  totalTxns: number
-  deposit: string
-  withdrawal: string
-  sixDaysMultiplier: number
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "2026-11-06" → "06 Nov" */
+const dayMonth = (iso: string) => `${iso.slice(8, 10)} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
+/** "2026-11-06" → "Nov 06" */
+const monthDay = (iso: string) => dayMonth(iso).split(' ').reverse().join(' ')
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+type NumKey = { [K in keyof TxnRecord]-?: TxnRecord[K] extends number | undefined ? K : never }[keyof TxnRecord]
+/** Total of a column; undefined when no record carries it (shown as "—", never as 0). */
+const sum = (rows: TxnRecord[], key: NumKey): number | undefined => {
+  const values = rows.map((r) => r[key]).filter((v): v is number => v != null)
+  return values.length ? values.reduce((a, b) => a + b, 0) : undefined
 }
-
-export const MULTI_SITES: MultiSiteTxnProfile[] = [
-  {
-    id: 'S-1045',
-    siteCode: 'S-1045',
-    name: 'City Center',
-    frName: 'Rohit Sharma',
-    atmId: 'ATM7821',
-    location: 'MG Road, Lucknow, UP',
-    status: 'Active',
-    totalTxns: 336,
-    deposit: '₹9,62,000',
-    withdrawal: '₹20,14,000',
-    sixDaysMultiplier: 1.0,
-  },
-  {
-    id: 'S-1046',
-    siteCode: 'S-1046',
-    name: 'Mainpuri Market Site',
-    frName: 'Ranjeet Pal',
-    atmId: 'ATM012345',
-    location: 'Bewar, Mainpuri, UP',
-    status: 'Active',
-    totalTxns: 412,
-    deposit: '₹12,45,000',
-    withdrawal: '₹24,80,000',
-    sixDaysMultiplier: 1.2,
-  },
-  {
-    id: 'S-1047',
-    siteCode: 'S-1047',
-    name: 'Gomti Nagar Hub',
-    frName: 'Amit Verma',
-    atmId: 'MPZ14409',
-    location: 'Vibhuti Khand, Lucknow, UP',
-    status: 'Active',
-    totalTxns: 289,
-    deposit: '₹8,15,000',
-    withdrawal: '₹18,50,000',
-    sixDaysMultiplier: 0.9,
-  },
-  {
-    id: 'S-1048',
-    siteCode: 'S-1048',
-    name: 'Hazratganj Plaza',
-    frName: 'Sanjay Sharma',
-    atmId: 'ATM012346',
-    location: 'Hazratganj, Lucknow, UP',
-    status: 'Active',
-    totalTxns: 365,
-    deposit: '₹10,90,000',
-    withdrawal: '₹21,30,000',
-    sixDaysMultiplier: 1.1,
-  },
-  {
-    id: 'S-1049',
-    siteCode: 'S-1049',
-    name: 'Civil Lines Branch',
-    frName: 'Naveen Singh',
-    atmId: 'AXIS277823',
-    location: 'Civil Lines, Kanpur, UP',
-    status: 'Active',
-    totalTxns: 245,
-    deposit: '₹6,80,000',
-    withdrawal: '₹15,40,000',
-    sixDaysMultiplier: 0.75,
-  },
-]
+const num = (v?: number) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'))
+const rs = (v?: number, gap = '') => (v == null ? '—' : `₹${gap}${num(v)}`)
+/** Lakh / crore short form */
+const short = (v?: number) =>
+  v == null ? '—' : v >= 1e7 ? `₹${(v / 1e7).toFixed(1)}Cr` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)}L` : `₹${num(v)}`
 
 interface MobileTransactionsScreenProps {
   onBackToMore?: () => void
@@ -102,21 +43,120 @@ interface MobileTransactionsScreenProps {
 
 export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScreenProps) {
   const [tab, setTab] = useState<'overview' | 'sitewise' | 'performance'>('overview')
-  const [selectedSiteId, setSelectedSiteId] = useState<string>('S-1045')
+  const [selectedSiteId, setSelectedSiteId] = useState<string>('all')
+  const [pickedEnd, setPickedEnd] = useState('')
 
-  const currentSite = MULTI_SITES.find((s) => s.id === selectedSiteId) || MULTI_SITES[0]
+  const { sites, siteIds, franchise } = useMyScope()
+  const load = txnLoader.use()
+  const store = useTxnStore()
+  const records = load.loaded ? store.records.filter((r) => siteIds.has(r.siteId)) : []
 
-  const siteTxnData = SIX_DAYS_TXN_DATA.map((row) => {
-    const mult = currentSite.sixDaysMultiplier
+  const mySites = sites.map((s) => ({
+    id: s.siteId,
+    siteCode: s.siteId,
+    name: s.location,
+    frName: franchise?.name ?? '—',
+    atmId: s.atmId || '—',
+    location: [...new Set([s.address || s.location, s.district, s.state].filter(Boolean))].join(', ') || '—',
+    status: s.operational ? 'Active' : 'Not Active',
+  }))
+  const currentSite = mySites.find((s) => s.id === selectedSiteId) ??
+    mySites[0] ?? { id: '', siteCode: '—', name: '—', frName: franchise?.name ?? '—', atmId: '—', location: '—', status: '—' }
+
+  // Six days up to the chosen date; by default up to today, or yesterday while today has no data yet
+  const today = todayIso()
+  const endDay = pickedEnd || (records.some((r) => r.txnDate === today) ? today : addDays(today, -1))
+  const days = [5, 4, 3, 2, 1, 0].map((n) => addDays(endDay, -n))
+  const inWindow = records.filter((r) => r.txnDate >= days[0] && r.txnDate <= endDay)
+  const ofSite = (siteId: string) => inWindow.filter((r) => r.siteId === siteId)
+
+  // Overview: all sites or the chosen one
+  const allSites = !mySites.some((s) => s.id === selectedSiteId)
+  const overview = allSites ? inWindow : ofSite(selectedSiteId)
+  const trend = days.map((day) => {
+    const rows = overview.filter((r) => r.txnDate === day)
+    return { date: dayMonth(day), dep: sum(rows, 'depositAmount'), with: sum(rows, 'amount') }
+  })
+  const trendMax = Math.max(1, ...trend.flatMap((t) => [t.dep ?? 0, t.with ?? 0]))
+  const barHeight = (v?: number) => Math.round(((v ?? 0) / trendMax) * 88)
+
+  // Site wise
+  const siteRows = ofSite(currentSite.id)
+  const siteTxnData = days.map((day) => {
+    const rows = siteRows.filter((r) => r.txnDate === day)
     return {
-      ...row,
-      txns: Math.round(row.txns * mult),
-      cardDepositCount: Math.round(row.cardDepositCount * mult),
-      cardWithdrawalCount: Math.round(row.cardWithdrawalCount * mult),
-      upiDepositCount: Math.round(row.upiDepositCount * mult),
-      upiWithdrawalCount: Math.round(row.upiWithdrawalCount * mult),
+      date: `${dayMonth(day)} ${day.slice(0, 4)}`,
+      day,
+      txns: num(sum(rows, 'txnCount')),
+      cardDepositCount: num(sum(rows, 'cardDepositCount')),
+      cardWithdrawalCount: num(sum(rows, 'cardWithdrawalCount')),
+      upiDepositCount: num(sum(rows, 'upiDepositCount')),
+      upiWithdrawalCount: num(sum(rows, 'upiWithdrawalCount')),
     }
   })
+
+  // Performance: daily average over the recorded days of the last 30 days; monthly = 30 such days
+  const performance = mySites.map((site) => {
+    const month = records.filter((r) => r.siteId === site.id && r.txnDate > addDays(endDay, -30) && r.txnDate <= endDay)
+    const count = new Set(month.map((r) => r.txnDate)).size
+    const avg = (key: NumKey) => {
+      const total = sum(month, key)
+      return total == null ? undefined : total / count
+    }
+    const six = ofSite(site.id)
+    const bars = days.map((day) => ({
+      date: dayMonth(day),
+      txns: sum(
+        six.filter((r) => r.txnDate === day),
+        'txnCount',
+      ),
+    }))
+    const dailyTxns = avg('txnCount')
+    const dailyAmount = avg('amount')
+    return {
+      ...site,
+      bars,
+      max: Math.max(1, ...bars.map((b) => b.txns ?? 0)),
+      dailyTxns,
+      dailyAmount,
+      monthlyTxns: dailyTxns == null ? undefined : dailyTxns * 30,
+      monthlyAmount: dailyAmount == null ? undefined : dailyAmount * 30,
+    }
+  })
+
+  // The table as a file that opens in Excel, with the amounts next to the counts
+  const handleDownload = async () => {
+    if (!siteRows.length) return alert('No transaction data for these days.')
+    const columns: [string, NumKey][] = [
+      ['Card Deposit Count', 'cardDepositCount'],
+      ['Card Deposit Amount', 'cardDepositAmount'],
+      ['Card Withdrawal Count', 'cardWithdrawalCount'],
+      ['Card Withdrawal Amount', 'cardWithdrawalAmount'],
+      ['UPI Deposit Count', 'upiDepositCount'],
+      ['UPI Deposit Amount', 'upiDepositAmount'],
+      ['UPI Withdrawal Count', 'upiWithdrawalCount'],
+      ['UPI Withdrawal Amount', 'upiWithdrawalAmount'],
+      ['Total Deposit', 'depositAmount'],
+      ['Total Withdrawal', 'amount'],
+      ['Total TXNs', 'txnCount'],
+    ]
+    const lines = [
+      ['Site ID', 'ATM ID', 'Date', ...columns.map(([label]) => label)],
+      ...days.map((day) => {
+        const rows = siteRows.filter((r) => r.txnDate === day)
+        return [currentSite.siteCode, currentSite.atmId, day, ...columns.map(([, key]) => String(sum(rows, key) ?? ''))]
+      }),
+    ]
+    const csv = lines.map((l) => l.map((v) => `"${v.replace(/"/g, '""')}"`).join(',')).join('\r\n')
+    try {
+      await saveFile(`transactions-${currentSite.siteCode}-${days[0]}-to-${endDay}.csv`, new Blob([`\ufeff${csv}`], { type: 'text/csv' }))
+    } catch (err) {
+      alert(errMsg(err))
+    }
+  }
+
+  // One short line while there is nothing to show
+  const emptyNote = load.loading ? 'Loading...' : (load.error ?? (inWindow.length ? '' : 'No records yet.'))
 
   return (
     <div className="space-y-4 pb-6 pt-3 px-3">
@@ -174,18 +214,29 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
         <div className="space-y-3.5">
           {/* Filter Bar */}
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-2">
-              <span className="font-bold text-slate-700">Nov 01 – Nov 06</span>
+            <div className="relative flex items-center justify-between rounded-xl border border-slate-200 bg-white p-2">
+              <span className="font-bold text-slate-700">
+                {monthDay(days[0])} – {monthDay(endDay)}
+              </span>
               <Calendar size={13} className="text-blue-600" />
+              <input
+                type="date"
+                aria-label="Last day of the six days"
+                max={today}
+                value={endDay}
+                onChange={(e) => setPickedEnd(e.target.value)}
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
             </div>
             <div className="relative">
               <select
-                value={selectedSiteId}
+                value={allSites ? 'all' : selectedSiteId}
                 onChange={(e) => setSelectedSiteId(e.target.value)}
                 className="w-full h-8.5 pl-2.5 pr-7 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 appearance-none focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
               >
-                <option value="all">All Sites ({MULTI_SITES.length})</option>
-                {MULTI_SITES.map((s) => (
+                <option value="all">All Sites ({mySites.length})</option>
+                {mySites.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.siteCode} ({s.atmId})
                   </option>
@@ -204,19 +255,19 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
             <div className="grid grid-cols-4 gap-1.5 text-center">
               <div className="rounded-xl bg-slate-50 p-2 border border-slate-100">
                 <span className="text-[9px] text-slate-500 font-bold block">Total Sites</span>
-                <span className="text-sm font-black text-slate-800">5</span>
+                <span className="text-sm font-black text-slate-800">{allSites ? mySites.length : 1}</span>
               </div>
               <div className="rounded-xl bg-blue-50 p-2 border border-blue-100">
                 <span className="text-[9px] text-blue-700 font-bold block">Total TXNs</span>
-                <span className="text-sm font-black text-blue-700">1,618</span>
+                <span className="text-sm font-black text-blue-700">{num(sum(overview, 'txnCount'))}</span>
               </div>
               <div className="rounded-xl bg-emerald-50 p-2 border border-emerald-100">
                 <span className="text-[9px] text-emerald-700 font-bold block">Total Deposit</span>
-                <span className="text-xs font-black text-emerald-700 truncate block">₹45.8L</span>
+                <span className="text-xs font-black text-emerald-700 truncate block">{short(sum(overview, 'depositAmount'))}</span>
               </div>
               <div className="rounded-xl bg-rose-50 p-2 border border-rose-100">
                 <span className="text-[9px] text-rose-700 font-bold block">Withdrawal</span>
-                <span className="text-xs font-black text-rose-700 truncate block">₹92.7L</span>
+                <span className="text-xs font-black text-rose-700 truncate block">{short(sum(overview, 'amount'))}</span>
               </div>
             </div>
           </div>
@@ -235,8 +286,8 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
                 <ArrowUpRight size={13} /> Deposit
               </span>
               <div className="flex gap-4 font-bold text-slate-800">
-                <span>426</span>
-                <span>₹ 12,48,000</span>
+                <span>{num(sum(overview, 'cardDepositCount'))}</span>
+                <span>{rs(sum(overview, 'cardDepositAmount'), ' ')}</span>
               </div>
             </div>
             <div className="flex items-center justify-between text-xs py-1">
@@ -244,8 +295,8 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
                 <ArrowDownRight size={13} /> Withdrawal
               </span>
               <div className="flex gap-4 font-bold text-slate-800">
-                <span>1,012</span>
-                <span>₹ 64,20,000</span>
+                <span>{num(sum(overview, 'cardWithdrawalCount'))}</span>
+                <span>{rs(sum(overview, 'cardWithdrawalAmount'), ' ')}</span>
               </div>
             </div>
           </div>
@@ -264,8 +315,8 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
                 <ArrowUpRight size={13} /> Deposit
               </span>
               <div className="flex gap-4 font-bold text-slate-800">
-                <span>98</span>
-                <span>₹ 3,74,000</span>
+                <span>{num(sum(overview, 'upiDepositCount'))}</span>
+                <span>{rs(sum(overview, 'upiDepositAmount'), ' ')}</span>
               </div>
             </div>
             <div className="flex items-center justify-between text-xs py-1">
@@ -273,8 +324,8 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
                 <ArrowDownRight size={13} /> Withdrawal
               </span>
               <div className="flex gap-4 font-bold text-slate-800">
-                <span>82</span>
-                <span>₹ 5,08,000</span>
+                <span>{num(sum(overview, 'upiWithdrawalCount'))}</span>
+                <span>{rs(sum(overview, 'upiWithdrawalAmount'), ' ')}</span>
               </div>
             </div>
           </div>
@@ -295,27 +346,25 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
 
             {/* Visual Bar Chart */}
             <div className="flex h-36 items-end justify-between gap-2 pt-4 border-b border-slate-100">
-              {[
-                { date: '01 Nov', dep: '6.8L', with: '13.7L', depH: 35, withH: 70 },
-                { date: '02 Nov', dep: '7.4L', with: '15.1L', depH: 40, withH: 78 },
-                { date: '03 Nov', dep: '7.1L', with: '14.9L', depH: 38, withH: 76 },
-                { date: '04 Nov', dep: '7.8L', with: '15.5L', depH: 43, withH: 80 },
-                { date: '05 Nov', dep: '8.2L', with: '16.7L', depH: 46, withH: 86 },
-                { date: '06 Nov', dep: '8.4L', with: '16.8L', depH: 48, withH: 88 },
-              ].map((item) => (
+              {trend.map((item) => (
                 <div key={item.date} className="flex-1 flex flex-col items-center gap-1">
                   <div className="flex items-end gap-1 h-28 w-full justify-center">
-                    <div style={{ height: `${item.depH}%` }} className="w-2.5 rounded-t-xs bg-[#0C3E98]" title={`Deposit: ${item.dep}`} />
                     <div
-                      style={{ height: `${item.withH}%` }}
+                      style={{ height: `${barHeight(item.dep)}%` }}
+                      className="w-2.5 rounded-t-xs bg-[#0C3E98]"
+                      title={`Deposit: ${short(item.dep)}`}
+                    />
+                    <div
+                      style={{ height: `${barHeight(item.with)}%` }}
                       className="w-2.5 rounded-t-xs bg-sky-400"
-                      title={`Withdrawal: ${item.with}`}
+                      title={`Withdrawal: ${short(item.with)}`}
                     />
                   </div>
                   <span className="text-[9px] font-bold text-slate-500 whitespace-nowrap">{item.date}</span>
                 </div>
               ))}
             </div>
+            {emptyNote && <p className="text-center text-[11px] text-slate-400">{emptyNote}</p>}
           </div>
         </div>
       )}
@@ -334,16 +383,16 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
                   <span className="text-red-500">*</span>
                 </label>
                 <span className="text-[10px] text-blue-600 font-extrabold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                  {MULTI_SITES.length} Sites Linked
+                  {mySites.length} Sites Linked
                 </span>
               </div>
               <div className="relative">
                 <select
-                  value={selectedSiteId}
+                  value={currentSite.id}
                   onChange={(e) => setSelectedSiteId(e.target.value)}
                   className="w-full h-10 pl-9 pr-9 rounded-xl border border-slate-300 bg-slate-50/70 text-xs font-bold text-[#0B2A6B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none shadow-2xs cursor-pointer"
                 >
-                  {MULTI_SITES.map((site) => (
+                  {mySites.map((site) => (
                     <option key={site.id} value={site.id}>
                       {site.siteCode} – {site.name} ({site.atmId})
                     </option>
@@ -365,7 +414,11 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
                 </p>
                 <p className="text-[10px] text-slate-400 font-medium">{currentSite.location}</p>
               </div>
-              <span className="rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2.5 py-0.5">
+              <span
+                className={`rounded-full text-[10px] font-extrabold px-2.5 py-0.5 ${
+                  currentSite.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
+                }`}
+              >
                 {currentSite.status}
               </span>
             </div>
@@ -374,15 +427,15 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
             <div className="grid grid-cols-3 gap-1.5 text-center">
               <div className="rounded-xl bg-blue-50 p-2">
                 <span className="text-[9px] font-bold text-slate-500 block">Total TXNs</span>
-                <span className="text-sm font-black text-blue-700">{currentSite.totalTxns}</span>
+                <span className="text-sm font-black text-blue-700">{num(sum(siteRows, 'txnCount'))}</span>
               </div>
               <div className="rounded-xl bg-emerald-50 p-2">
                 <span className="text-[9px] font-bold text-slate-500 block">Deposit</span>
-                <span className="text-xs font-black text-emerald-700">{currentSite.deposit}</span>
+                <span className="text-xs font-black text-emerald-700">{rs(sum(siteRows, 'depositAmount'))}</span>
               </div>
               <div className="rounded-xl bg-rose-50 p-2">
                 <span className="text-[9px] font-bold text-slate-500 block">Withdrawal</span>
-                <span className="text-xs font-black text-rose-700">{currentSite.withdrawal}</span>
+                <span className="text-xs font-black text-rose-700">{rs(sum(siteRows, 'amount'))}</span>
               </div>
             </div>
           </div>
@@ -391,10 +444,7 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
             <div className="flex items-center justify-between bg-gradient-to-r from-[#0C3E98] to-[#1453CA] px-3.5 py-2 text-white">
               <span className="text-xs font-bold">Transaction Data – Last 6 Days ({currentSite.siteCode})</span>
-              <button
-                onClick={() => alert(`Downloading Excel report for ${currentSite.siteCode} (${currentSite.atmId})`)}
-                className="text-white hover:text-blue-100"
-              >
+              <button onClick={() => void handleDownload()} className="text-white hover:text-blue-100">
                 <Download size={15} />
               </button>
             </div>
@@ -411,7 +461,7 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {siteTxnData.map((row) => (
-                    <tr key={row.date} className="hover:bg-slate-50">
+                    <tr key={row.day} className="hover:bg-slate-50">
                       <td className="py-2 px-2 text-left font-bold text-slate-800">{row.date}</td>
                       <td className="py-2 px-2 font-mono text-slate-700">
                         {row.cardDepositCount}/{row.cardWithdrawalCount}
@@ -432,52 +482,63 @@ export function MobileTransactionsScreen({ onBackToMore }: MobileTransactionsScr
       {/* TAB 3: SITE PERFORMANCE (Matching 7.59.44 AM Screen) */}
       {tab === 'performance' && (
         <div className="space-y-3.5">
-          {/* Site 1 Card */}
-          <div className="rounded-2xl border border-blue-200 bg-white p-3.5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b pb-2">
-              <div>
-                <h4 className="text-xs font-black text-[#0B2A6B]">ATM-100234 • Om Sai Enterprises</h4>
-                <p className="text-[10px] text-slate-400">Site : ST-MH-PUN-00124</p>
+          {mySites.length === 0 && <p className="py-3 text-center text-[11px] text-slate-400">No records yet.</p>}
+          {/* One card per site */}
+          {performance.map((site) => (
+            <div key={site.id} className="rounded-2xl border border-blue-200 bg-white p-3.5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between border-b pb-2">
+                <div>
+                  <h4 className="text-xs font-black text-[#0B2A6B]">
+                    {site.atmId} • {site.frName}
+                  </h4>
+                  <p className="text-[10px] text-slate-400">Site : {site.siteCode}</p>
+                </div>
+                <button
+                  onClick={() => {
+                    setSelectedSiteId(site.id)
+                    setTab('sitewise')
+                  }}
+                  className="text-[10px] font-bold text-blue-600 hover:underline"
+                >
+                  View Details &gt;
+                </button>
               </div>
-              <button onClick={() => setTab('sitewise')} className="text-[10px] font-bold text-blue-600 hover:underline">
-                View Details &gt;
-              </button>
-            </div>
 
-            {/* 4 Metric Pills */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl bg-blue-50/70 p-2 border border-blue-100">
-                <span className="text-[9.5px] text-slate-500 font-semibold block">Monthly Avg. TXNs</span>
-                <span className="text-base font-black text-blue-700">1,170</span>
+              {/* 4 Metric Pills */}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-xl bg-blue-50/70 p-2 border border-blue-100">
+                  <span className="text-[9.5px] text-slate-500 font-semibold block">Monthly Avg. TXNs</span>
+                  <span className="text-base font-black text-blue-700">{num(site.monthlyTxns)}</span>
+                </div>
+                <div className="rounded-xl bg-emerald-50/70 p-2 border border-emerald-100">
+                  <span className="text-[9.5px] text-slate-500 font-semibold block">Monthly Avg. Withdrawal</span>
+                  <span className="text-sm font-black text-emerald-700">{rs(site.monthlyAmount, ' ')}</span>
+                </div>
+                <div className="rounded-xl bg-blue-50/70 p-2 border border-blue-100">
+                  <span className="text-[9.5px] text-slate-500 font-semibold block">Daily Avg. TXNs</span>
+                  <span className="text-base font-black text-blue-700">{num(site.dailyTxns)}</span>
+                </div>
+                <div className="rounded-xl bg-emerald-50/70 p-2 border border-emerald-100">
+                  <span className="text-[9.5px] text-slate-500 font-semibold block">Daily Avg. Withdrawal</span>
+                  <span className="text-sm font-black text-emerald-700">{rs(site.dailyAmount, ' ')}</span>
+                </div>
               </div>
-              <div className="rounded-xl bg-emerald-50/70 p-2 border border-emerald-100">
-                <span className="text-[9.5px] text-slate-500 font-semibold block">Monthly Avg. Withdrawal</span>
-                <span className="text-sm font-black text-emerald-700">₹ 5,52,000</span>
-              </div>
-              <div className="rounded-xl bg-blue-50/70 p-2 border border-blue-100">
-                <span className="text-[9.5px] text-slate-500 font-semibold block">Daily Avg. TXNs</span>
-                <span className="text-base font-black text-blue-700">39</span>
-              </div>
-              <div className="rounded-xl bg-emerald-50/70 p-2 border border-emerald-100">
-                <span className="text-[9.5px] text-slate-500 font-semibold block">Daily Avg. Withdrawal</span>
-                <span className="text-sm font-black text-emerald-700">₹ 18,400</span>
-              </div>
-            </div>
 
-            {/* Performance Mini Bar Table */}
-            <div className="rounded-xl bg-slate-50 p-2 border border-slate-100 text-[10.5px]">
-              <span className="font-bold text-slate-700 block mb-1">Last 06 Days TXN Performance</span>
-              <div className="flex justify-between items-end h-16 pt-2">
-                {SIX_DAYS_TXN_DATA.map((d) => (
-                  <div key={d.date} className="flex flex-col items-center gap-0.5">
-                    <span className="text-[8.5px] font-bold text-blue-700">{d.txns}</span>
-                    <div style={{ height: `${(d.txns / 260) * 40}px` }} className="w-4 rounded-t-sm bg-blue-600" />
-                    <span className="text-[8px] text-slate-400">{d.date.split(' ')[0]}</span>
-                  </div>
-                ))}
+              {/* Performance Mini Bar Table */}
+              <div className="rounded-xl bg-slate-50 p-2 border border-slate-100 text-[10.5px]">
+                <span className="font-bold text-slate-700 block mb-1">Last 06 Days TXN Performance</span>
+                <div className="flex justify-between items-end h-16 pt-2">
+                  {site.bars.map((d) => (
+                    <div key={d.date} className="flex flex-col items-center gap-0.5">
+                      <span className="text-[8.5px] font-bold text-blue-700">{num(d.txns)}</span>
+                      <div style={{ height: `${((d.txns ?? 0) / site.max) * 40}px` }} className="w-4 rounded-t-sm bg-blue-600" />
+                      <span className="text-[8px] text-slate-400">{d.date.split(' ')[0]}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          ))}
         </div>
       )}
     </div>

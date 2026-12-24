@@ -11,6 +11,7 @@ import {
   Upload,
   Download,
   CheckCircle,
+  Clock,
   FileKey,
   Plus,
   Eye,
@@ -21,27 +22,27 @@ import {
   Building2,
 } from 'lucide-react'
 import { CardCornerAccent } from '../components/CardCornerAccent'
-import { KycLive, LegalDocsLive } from '../components/LiveViews'
+import { toIsoDate } from '../data/dates'
+import { openStored, slashToIso, useFileInfo } from '../data/legalFiles'
+import { cardNote, currentVersion, recordAccess, submitSignedUpload, type DocKind, type LegalDoc } from '@/data/legal'
+import { isoToSlash } from '@/data/legalApi'
+import { useChequeRecords, type ChequeAllottedTo, type ChequeEntry, type ChequeRecord } from '@/data/legalCheques'
+import { franchiseUploadsLoader, submitFranchiseUpload, useFranchiseUploads } from '@/data/franchiseUploads'
+import { errMsg } from '@/data/opsApi'
+import { del, get, post, uploadFile } from '@/lib/api'
+import { useMasterOptions } from '@/lib/masters'
+import { useApi } from '@/lib/useApi'
+import { fmtDate } from '@/mobile/data/mobileSession'
+import { fileProblem } from '@/mobile/screens/legal/files'
+import { useLegalData, type KycDoc } from '@/mobile/screens/legal/useLegalData'
+import { amountInWords } from '@/modules/finance/amountInWords'
+import type { Cert, Compliance } from '@/modules/legal/pvc'
 
 interface MobileLegalScreenProps {
   onBackToMore: () => void
 }
 
 type LegalSub = 'list' | 'pvc' | 'kyc' | 'cheques' | 'agreement' | 'loi' | 'affidavit' | 'notice'
-
-export interface MobileKycDocument {
-  id: string
-  docType: string
-  customName?: string
-  docNumber: string
-  fileName: string
-  fileSizeKb: number
-  uploadedAt: string
-  status: 'Verified' | 'Under Verification' | 'Uploaded' | 'Pending Review'
-  verificationBadge?: string
-  isMandatory?: boolean
-  notes?: string
-}
 
 export const KYC_DOC_TYPES = [
   'Aadhaar Card (Front & Back)',
@@ -61,112 +62,75 @@ export const KYC_DOC_TYPES = [
 
 export interface MobileChequeItem {
   id: string
-  sn: number
-  chequeNumber: string
-  bankName: string
-  accountNumber: string
-  allottedTo: 'Hitachi' | 'Dexter' | 'Bank' | 'Both'
-  amount?: string
-  status: 'Collected' | 'Under Clearing' | 'Verified' | 'Pending'
-  purpose: string
-  copyDocName?: string
-  copyDocSize?: string
+  entry: ChequeEntry & { amount?: number }
+  rec: ChequeRecord
 }
 
 export interface ChequeCopyDocument {
   id: string
   name: string
-  sizeKb: number
+  sizeKb?: number
+  /** Empty when the record does not say which of its cheques the scan shows. */
   chequeNumber: string
   uploadedAt: string
-  type: string
+  recordId?: string
+  fileId?: string
 }
+
+type SiteRow = { key: string; name: string; note: string; ok: boolean; open: () => void }
+type MyFranchise = { kyc?: string; status?: string; state?: string; city?: string; registeredAddress?: string }
+type MyPvc = { person: { compliance: Compliance; certificates?: Cert[] } | null }
+
+/** Sumit's word for each review state of a KYC document. */
+const KYC_STATUS: Record<KycDoc['status'], string> = {
+  Approved: 'Verified',
+  'To review': 'Pending Review',
+  Uploaded: 'Uploaded',
+  Rejected: 'Rejected',
+}
+const DOC_KINDS_OF: Partial<Record<LegalSub, DocKind[]>> = { agreement: ['AGR', 'MFA', 'SMFA'], loi: ['LOI'], affidavit: ['AFF'] }
+const PAYEE: Record<ChequeAllottedTo, string> = {
+  Hitachi: 'HITACHI PAYMENT SERVICES',
+  Dexter: 'DEXTER INDIA',
+  Bank: 'SPONSOR BANK',
+  Both: 'HITACHI PAYMENT SERVICES / DEXTER INDIA',
+}
+/** Green once approved, red when refused, amber while waiting. */
+const pill = (status?: string) =>
+  /^(approved|acknowledged|verified|active)/i.test(status ?? '')
+    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    : /reject/i.test(status ?? '')
+      ? 'bg-red-50 text-red-700 border-red-200'
+      : 'bg-amber-50 text-amber-700 border-amber-200'
+/** Title of a cheque scan sent through "Upload Copy" (franchise upload), followed by the cheque number when known. */
+const COPY_TITLE = 'Cheque copy'
+const emptyNote = (l: { loading: boolean; loaded: boolean; error: string | null }) => l.error ?? (l.loaded ? 'No records yet.' : 'Loading…')
+const dashDate = (d?: string | null) => isoToSlash(d).replace(/\//g, '-') || '—'
 
 export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
   const [activeSub, setActiveSub] = useState<LegalSub>('list')
 
-  // KYC & Bank Details State (Docs can add or delete as per franchise availability)
-  const [address] = useState('12, Main Market, Bewar')
-  const [pincode] = useState('205301')
-  const [state] = useState('Uttar Pradesh')
-  const [city] = useState('Mainpuri')
-  const [kycStatus] = useState('VERIFIED')
+  // Everything below comes from this franchise's own records on the server
+  const data = useLegalData()
+  const { data: franchise } = useApi(() => get<MyFranchise>('/my/franchise'), [])
+  const { list: uploads } = useFranchiseUploads()
+  const [saving, setSaving] = useState(false)
 
-  // Bank Details State
-  const [bankName] = useState('HDFC Bank')
-  const [accountNumber] = useState('50200049182012')
-  const [ifscCode] = useState('HDFC0001824')
-  const [accountType] = useState('Current Account')
-  const [beneficiaryName] = useState('Shree Ganesh Enterprises / Rohit Sharma')
-  const [branchName] = useState('Bewar Branch, Mainpuri (UP)')
-
-  // Dynamic KYC Documents collection (Add / Delete as per availability from franchise end)
-  const [kycDocs, setKycDocs] = useState<MobileKycDocument[]>([
-    {
-      id: 'kyc-aadhaar',
-      docType: 'Aadhaar Card (Front & Back)',
-      docNumber: '5481 9283 1029',
-      fileName: 'Aadhaar_Card_Front_Back.pdf',
-      fileSizeKb: 840,
-      uploadedAt: '10 Oct 2026',
-      status: 'Verified',
-      verificationBadge: 'Verified via UIDAI OTP',
-      isMandatory: true,
-      notes: 'Biometrically verified via Aadhaar OTP',
-    },
-    {
-      id: 'kyc-pan',
-      docType: 'PAN Card',
-      docNumber: 'ABCDE1234F',
-      fileName: 'PAN_Card_NSDL_Verified.pdf',
-      fileSizeKb: 320,
-      uploadedAt: '10 Oct 2026',
-      status: 'Verified',
-      verificationBadge: 'Verified against NSDL Database',
-      isMandatory: true,
-      notes: 'Matches entity name: Shree Ganesh Enterprises',
-    },
-    {
-      id: 'kyc-bank',
-      docType: 'Bank Cancelled Cheque / Passbook',
-      docNumber: 'HDFC - 50200049182012',
-      fileName: 'Cancelled_Cheque_HDFC.jpg',
-      fileSizeKb: 480,
-      uploadedAt: '12 Oct 2026',
-      status: 'Verified',
-      verificationBadge: 'Penny Drop Verified (100% Match)',
-      isMandatory: true,
-      notes: 'IFSC: HDFC0001824 • Current A/C',
-    },
-    {
-      id: 'kyc-gst',
-      docType: 'GSTIN Registration Certificate',
-      docNumber: '09ABCDE1234F1Z5',
-      fileName: 'GST_Reg_Certificate_09A.pdf',
-      fileSizeKb: 650,
-      uploadedAt: '11 Oct 2026',
-      status: 'Verified',
-      verificationBadge: 'Active Regular Taxpayer',
-      isMandatory: false,
-      notes: 'GSTIN state code 09 (Uttar Pradesh)',
-    },
-    {
-      id: 'kyc-rent',
-      docType: 'Shop Rent Agreement / Possession Letter',
-      docNumber: 'Shop #12 Main Market, Bewar',
-      fileName: 'Shop_Rent_Agreement_Signed.pdf',
-      fileSizeKb: 1420,
-      uploadedAt: '14 Oct 2026',
-      status: 'Verified',
-      verificationBadge: 'Premises Landlord Verified',
-      isMandatory: false,
-      notes: 'Valid lease tenure through Oct 2029',
-    },
-  ])
+  // KYC & Bank Details
+  const { bank, kycDocs } = data
+  const address = franchise?.registeredAddress || '—'
+  const pincode = address.match(/\b[1-9]\d{5}\b(?!.*\b[1-9]\d{5}\b)/)?.[0] ?? '—'
+  const state = franchise?.state || '—'
+  const city = franchise?.city || '—'
+  const kycStatus = franchise?.kyc?.toUpperCase() ?? '—'
+  const kycVerified = franchise?.kyc === 'Verified'
+  const BankIcon = bank.approval === 'Approved' ? CheckCircle : Clock
 
   // KYC Modal States
   const [isAddKycModalOpen, setIsAddKycModalOpen] = useState(false)
-  const [newKycType, setNewKycType] = useState(KYC_DOC_TYPES[0])
+  const [newKycType, setNewKycType] = useState('')
+  const kycTypes = useMasterOptions('mobileKycDocTypes', { fallback: KYC_DOC_TYPES }).options
+  const kycType = newKycType || kycTypes[0]?.value || KYC_DOC_TYPES[0]
   const [newKycCustomName, setNewKycCustomName] = useState('')
   const [newKycNumber, setNewKycNumber] = useState('')
   const [newKycNotes, setNewKycNotes] = useState('')
@@ -175,212 +139,352 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
   const kycModalFileInputRef = useRef<HTMLInputElement>(null)
 
   // Delete & Preview State
-  const [deletingKycDoc, setDeletingKycDoc] = useState<MobileKycDocument | null>(null)
-  const [previewingKycDoc, setPreviewingKycDoc] = useState<MobileKycDocument | null>(null)
+  const [deletingKycDoc, setDeletingKycDoc] = useState<KycDoc | null>(null)
+  const [previewingKycDoc, setPreviewingKycDoc] = useState<KycDoc | null>(null)
 
-  const handleAddKycDoc = (e: React.FormEvent) => {
+  const handleAddKycDoc = async (e: React.FormEvent) => {
     e.preventDefault()
-    const isOther = newKycType === 'Other Document'
-    const finalTitle = isOther ? newKycCustomName.trim() || 'Custom Document' : newKycType
-
-    const fileName = newKycFile?.name || `${finalTitle.replace(/[^a-zA-Z0-9]/g, '_')}_Upload.pdf`
-    const fileSizeKb = newKycFile ? Math.round(newKycFile.size / 1024) : 485
-
-    const newDoc: MobileKycDocument = {
-      id: `kyc-doc-${Date.now()}`,
-      docType: finalTitle,
-      customName: isOther ? newKycCustomName.trim() : undefined,
-      docNumber: newKycNumber.trim() || 'DOC-' + Math.floor(100000 + Math.random() * 900000),
-      fileName,
-      fileSizeKb,
-      uploadedAt: 'Today, Just now',
-      status: 'Uploaded',
-      verificationBadge: 'Uploaded by Franchise • Pending Review',
-      notes: newKycNotes.trim() || 'Uploaded as per franchise end availability',
-      isMandatory: false,
+    if (saving) return
+    const finalTitle = kycType === 'Other Document' ? newKycCustomName.trim() : kycType
+    if (!newKycFile) {
+      alert('Please attach the document file (PDF / Image)')
+      return
     }
+    const problem = fileProblem(newKycFile)
+    if (problem) {
+      alert(problem)
+      return
+    }
+    setSaving(true)
+    try {
+      await submitFranchiseUpload({
+        kind: 'KYC',
+        category: 'KYC',
+        docType: finalTitle,
+        docNumber: newKycNumber.trim(),
+        remarks: newKycNotes.trim(),
+        file: newKycFile,
+      })
+      setIsAddKycModalOpen(false)
+      setNewKycType('')
+      setNewKycCustomName('')
+      setNewKycNumber('')
+      setNewKycNotes('')
+      setNewKycFile(null)
 
-    setKycDocs((prev) => [newDoc, ...prev])
-    setIsAddKycModalOpen(false)
-    setNewKycType(KYC_DOC_TYPES[0])
-    setNewKycCustomName('')
-    setNewKycNumber('')
-    setNewKycNotes('')
-    setNewKycFile(null)
-
-    setKycNotification(`"${finalTitle}" added to KYC documents as per franchise availability.`)
-    setTimeout(() => setKycNotification(null), 4000)
+      setKycNotification(`"${finalTitle}" added to KYC documents as per franchise availability.`)
+      setTimeout(() => setKycNotification(null), 4000)
+    } catch (err) {
+      alert(errMsg(err))
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleConfirmDeleteKycDoc = () => {
-    if (!deletingKycDoc) return
-    const docName = deletingKycDoc.docType
-    setKycDocs((prev) => prev.filter((d) => d.id !== deletingKycDoc.id))
-    setDeletingKycDoc(null)
-    setKycNotification(`"${docName}" removed from KYC documents.`)
-    setTimeout(() => setKycNotification(null), 4000)
+  // Only the franchise's own upload that nobody has reviewed yet can be deleted; the server refuses the rest
+  const handleConfirmDeleteKycDoc = async () => {
+    const doc = deletingKycDoc
+    if (!doc || saving) return
+    if (doc.status !== 'To review' || !uploads.some((u) => u.uploadId === doc.id)) {
+      setDeletingKycDoc(null)
+      alert('This document is already on the CRM record and cannot be deleted. To replace it, ask your CRM manager.')
+      return
+    }
+    setSaving(true)
+    try {
+      await del(`/franchise-uploads/${encodeURIComponent(doc.id)}`)
+      await franchiseUploadsLoader.reload()
+      setKycNotification(`"${doc.docType}" deleted.`)
+      setTimeout(() => setKycNotification(null), 4000)
+    } catch (err) {
+      alert(errMsg(err))
+    } finally {
+      setDeletingKycDoc(null)
+      setSaving(false)
+    }
   }
 
-  // PVC State
-  const [pvcIssueDate] = useState('12-01-2026')
-  const [pvcExpiryDate] = useState('11-01-2027')
-  const [pvcStatus] = useState('Verified by CRM Team')
+  // PVC: the certificate in force, else the last one sent, else the site register
+  const pvc = useApi(() => (activeSub === 'pvc' ? get<MyPvc>('/my/pvc') : Promise.resolve(null)), [activeSub === 'pvc'])
+  const pvcFileInputRef = useRef<HTMLInputElement>(null)
+  const pvcCompliance = pvc.data?.person?.compliance
+  const pvcCerts = [...(pvc.data?.person?.certificates ?? [])].sort((a, b) => b.versionNo - a.versionNo)
+  const pvcCurrent = pvcCerts.find((c) => c.certId === pvcCompliance?.currentPvcId)
+  const pvcLatest = pvcCerts[0]
+  const pvcCert = pvcCurrent ?? pvcLatest
+  const pvcSite = pvcCert ? undefined : data.pvcRec
+  const pvcIssueDate = dashDate(pvcCert?.issueDate ?? pvcSite?.pvcDate)
+  const pvcExpiryDate = dashDate(pvcCert?.expiryDate ?? pvcSite?.expiryDate)
+  const pvcOk = pvcCert ? !!pvcCompliance?.compliant : pvcSite?.status === 'Active'
+  const certText = (c: Cert) => [c.displayStatus || c.status, c.rejectionReason || c.modificationReason].filter(Boolean).join(' – ')
+  const pvcStatus = pvcCert
+    ? certText(pvcCert) + (pvcLatest && pvcLatest !== pvcCert ? ` • New certificate: ${certText(pvcLatest)}` : '')
+    : (pvcSite?.status ?? (pvc.error || (pvc.loading ? 'Loading…' : 'No PVC on record')))
 
-  // Cheques Management Multi-Cheque State (01 to more)
-  const [postalMethod] = useState('Speed Post')
-  const [docketNo] = useState('EU992817291IN')
-  const [podStatus] = useState('Delivered & Stored in Vault')
-  const [podDate] = useState('16 Oct 2026')
+  const handlePvcUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || saving) return
+    const problem = fileProblem(file)
+    if (problem) {
+      alert(problem)
+      return
+    }
+    setSaving(true)
+    try {
+      // A site PVC the Legal team is waiting for takes the file alone; otherwise it is a new certificate of the franchisee
+      const waiting =
+        data.legalDocs.find((d) => d.kind === 'PVC' && d.status === 'Resubmission Required') ??
+        data.legalDocs.find((d) => d.kind === 'PVC' && d.status === 'Action Required')
+      if (waiting) {
+        if (!(await submitSignedUpload(waiting.id, { name: file.name, size: file.size, file })))
+          throw new Error('This document cannot take a new upload right now.')
+        alert(`PVC certificate "${file.name}" for site ${waiting.siteId} sent to the Legal team for verification.`)
+      } else {
+        // The page has only an upload button; the Legal team needs these three to verify a certificate
+        const certificateNumber = window.prompt('Certificate number, as printed on the PVC')?.trim()
+        if (!certificateNumber) return
+        const askDate = (what: string) => {
+          const typed = window.prompt(`${what} (DD MMM YYYY, for example 04 Oct 2026)`)
+          if (typed === null) return ''
+          const iso = toIsoDate(typed)
+          if (!iso) alert('Enter the date as DD MMM YYYY, for example 04 Oct 2026.')
+          return iso
+        }
+        const issueDate = askDate('Issue date')
+        const expiryDate = issueDate && askDate('Expiry date')
+        if (!expiryDate) return
+        const f = await uploadFile(file, { purpose: 'legal', entity: 'LegalPvc' })
+        await post('/my/pvc/upload', {
+          certificateNumber,
+          issueDate,
+          expiryDate,
+          fileId: f.fileId,
+          fileName: file.name,
+          fileSizeKb: Math.max(1, Math.round(file.size / 1024)),
+          source: 'Mobile app',
+        })
+        alert(`PVC certificate "${file.name}" sent to the Legal team for verification.`)
+        pvc.reload()
+      }
+    } catch (err) {
+      alert(errMsg(err))
+    } finally {
+      setSaving(false)
+    }
+  }
 
-  const [cheques, setCheques] = useState<MobileChequeItem[]>([
-    {
-      id: 'chq-1',
-      sn: 1,
-      chequeNumber: '449102',
-      bankName: 'HDFC Bank',
-      accountNumber: '50200049182012',
-      allottedTo: 'Hitachi',
-      amount: '₹2,50,000',
-      status: 'Verified',
-      purpose: 'Security Deposit Guarantee',
-      copyDocName: 'Cheque_01_Copy_449102.pdf',
-      copyDocSize: '420 KB',
-    },
-    {
-      id: 'chq-2',
-      sn: 2,
-      chequeNumber: '449103',
-      bankName: 'HDFC Bank',
-      accountNumber: '50200049182012',
-      allottedTo: 'Dexter',
-      amount: '₹2,50,000',
-      status: 'Collected',
-      purpose: 'WLA ATM Cash Floating Security',
-      copyDocName: 'Cheque_02_Copy_449103.pdf',
-      copyDocSize: '385 KB',
-    },
-    {
-      id: 'chq-3',
-      sn: 3,
-      chequeNumber: '449104',
-      bankName: 'HDFC Bank',
-      accountNumber: '50200049182012',
-      allottedTo: 'Both',
-      amount: '₹1,00,000',
-      status: 'Verified',
-      purpose: 'Operational SLA Reserve',
-      copyDocName: 'Cheque_03_Copy_449104.pdf',
-      copyDocSize: '410 KB',
-    },
-  ])
+  // Cheques: each cheque with its collection record; the dispatch card shows the record changed last
+  const { load: chequeLoad } = useChequeRecords()
+  const cheques: MobileChequeItem[] = data.cheques
+  const lastRecord = [...data.chequeRecords].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const postalMethod = lastRecord?.courierName || '—'
+  const docketNo = lastRecord?.frPod || '—'
+  const podStatus = lastRecord?.acknowledgement ?? '—'
+  const podDate = fmtDate(slashToIso(lastRecord?.frPodDate))
 
-  const [chequeDocuments, setChequeDocuments] = useState<ChequeCopyDocument[]>([
-    {
-      id: 'doc-1',
-      name: 'Cheque_01_Copy_449102.pdf',
-      sizeKb: 420,
-      chequeNumber: '449102',
-      uploadedAt: '12 Oct 2026',
-      type: 'application/pdf',
-    },
-    {
-      id: 'doc-2',
-      name: 'Cheque_02_Copy_449103.pdf',
-      sizeKb: 385,
-      chequeNumber: '449103',
-      uploadedAt: '12 Oct 2026',
-      type: 'application/pdf',
-    },
-    {
-      id: 'doc-3',
-      name: 'Cheque_03_Copy_449104.pdf',
-      sizeKb: 410,
-      chequeNumber: '449104',
-      uploadedAt: '14 Oct 2026',
-      type: 'application/pdf',
-    },
-  ])
+  // Scans on the cheque records, plus copies sent with "Upload Copy" (they go to the CRM as franchise uploads)
+  const fileInfo = useFileInfo(activeSub === 'cheques' ? data.chequeCopies.map((d) => d.fileId) : [])
+  const chequeDocuments: ChequeCopyDocument[] = [
+    ...data.chequeCopies.map((d) => ({
+      id: d.id,
+      name: d.name,
+      sizeKb: d.sizeKb,
+      chequeNumber:
+        d.rec.chequeEntries.length === 1
+          ? d.rec.chequeEntries[0].chequeNumber
+          : (d.rec.chequeEntries.find((x) => d.name.includes(x.chequeNumber))?.chequeNumber ?? ''),
+      uploadedAt: fmtDate(fileInfo.get(d.fileId ?? '')?.createdAt),
+      recordId: d.rec.id,
+      fileId: d.fileId,
+    })),
+    ...uploads
+      .filter((u) => u.kind === 'Upload' && u.title.startsWith(COPY_TITLE))
+      .map((u) => ({
+        id: u.uploadId,
+        name: u.file.name,
+        sizeKb: Math.max(1, Math.round(u.file.size / 1024)),
+        chequeNumber: u.title.slice(COPY_TITLE.length).trim(),
+        uploadedAt: fmtDate(u.uploadedAt),
+        fileId: u.file.fileId,
+      })),
+  ]
 
   // Modals for Cheques
   const [previewingDoc, setPreviewingDoc] = useState<ChequeCopyDocument | null>(null)
   const [isAddChequeModalOpen, setIsAddChequeModalOpen] = useState(false)
+  const previewCheque = previewingDoc?.chequeNumber
+    ? cheques.find(
+        (c) => c.entry.chequeNumber === previewingDoc.chequeNumber && (!previewingDoc.recordId || c.rec.id === previewingDoc.recordId),
+      )
+    : undefined
+  const previewAmount = previewCheque?.entry.amount
+  // Branch / IFSC are known only when the cheque is drawn on the mapped account
+  const previewOnMapped =
+    !!previewCheque &&
+    previewCheque.entry.bankName.toLowerCase() === bank.bankName.toLowerCase() &&
+    previewCheque.entry.accountNumber.slice(-4) === bank.accountNumber.slice(-4)
 
   // New Cheque Form
   const [newChqNum, setNewChqNum] = useState('')
-  const [newBankName, setNewBankName] = useState('HDFC Bank')
-  const [newAccNum, setNewAccNum] = useState('50200049182012')
-  const [newAllottedTo, setNewAllottedTo] = useState<'Hitachi' | 'Dexter' | 'Bank' | 'Both'>('Hitachi')
-  const [newAmount, setNewAmount] = useState('250000')
+  const [newBankName, setNewBankName] = useState<string | null>(null)
+  const chequeBank = newBankName ?? (bank.bankName === '—' ? '' : bank.bankName)
+  const [newAccNum, setNewAccNum] = useState('')
+  const [newAllottedTo, setNewAllottedTo] = useState<ChequeAllottedTo>('Hitachi')
+  const [newAmount, setNewAmount] = useState('')
   const [newPurpose, setNewPurpose] = useState('Security Deposit Guarantee')
   const newFileInputRef = useRef<HTMLInputElement>(null)
-  const [newUploadedFileName, setNewUploadedFileName] = useState<string>('')
+  const [newChequeFile, setNewChequeFile] = useState<File | null>(null)
+  /** Already stored scan, so a second try after a server error does not store it again. */
+  const storedScan = useRef<{ file: File; fileId: string } | null>(null)
 
-  const handleAddNewCheque = (e: React.FormEvent) => {
+  const handleAddNewCheque = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (saving) return
     if (!newChqNum.trim()) {
       alert('Please enter a cheque number')
       return
     }
 
+    const chequeNumber = newChqNum.trim()
+    // The form has no site field: with several sites the ATM ID is asked
+    let site = data.sites.length === 1 ? data.sites[0] : undefined
+    if (!site) {
+      const typed = window.prompt(`Which ATM is this cheque for? ${data.sites.map((s) => s.atmId || s.siteId).join(', ')}`)
+      if (typed === null) return
+      const key = typed.trim().toUpperCase()
+      site = data.sites.find((s) => key && (s.atmId?.toUpperCase() === key || s.siteId.toUpperCase() === key))
+      if (!site) return alert('Enter one of your own ATM IDs.')
+    }
+    const siteId = site.siteId
     const nextSn = cheques.length + 1
     const padSn = nextSn < 10 ? `0${nextSn}` : `${nextSn}`
-    const fileName = newUploadedFileName || `Cheque_${padSn}_Copy_${newChqNum.trim()}.pdf`
 
-    const newChequeItem: MobileChequeItem = {
-      id: `chq-${Date.now()}`,
-      sn: nextSn,
-      chequeNumber: newChqNum.trim(),
-      bankName: newBankName.trim() || 'HDFC Bank',
-      accountNumber: newAccNum.trim() || '50200049182012',
-      allottedTo: newAllottedTo,
-      amount: newAmount ? `₹${Number(newAmount).toLocaleString()}` : '₹2,50,000',
-      status: 'Collected',
-      purpose: newPurpose.trim() || 'Security Deposit Guarantee',
-      copyDocName: fileName,
-      copyDocSize: '390 KB',
+    setSaving(true)
+    try {
+      if (newChequeFile && storedScan.current?.file !== newChequeFile) {
+        const up = await uploadFile(newChequeFile, { purpose: 'legal', entity: 'LegalCheque', ref: siteId })
+        storedScan.current = { file: newChequeFile, fileId: up.fileId }
+      }
+      await post('/my/legal/cheques', {
+        siteId,
+        chequeNumber,
+        bankName: chequeBank.trim(),
+        accountNumber: newAccNum.trim(),
+        allottedTo: newAllottedTo,
+        purpose: newPurpose.trim(),
+        ...(newChequeFile && storedScan.current
+          ? {
+              chequeFile: {
+                fileId: storedScan.current.fileId,
+                // the cheque number in the name ties the scan to its cheque
+                name: `Cheque_${padSn}_Copy_${chequeNumber}.${newChequeFile.name.split('.').pop()?.toLowerCase()}`,
+                sizeKb: Math.max(1, Math.round(newChequeFile.size / 1024)),
+                type: newChequeFile.type || 'application/pdf',
+              },
+            }
+          : {}),
+      })
+      await data.reload()
+      setIsAddChequeModalOpen(false)
+      setNewChqNum('')
+      setNewAmount('')
+      setNewChequeFile(null)
+      storedScan.current = null
+      alert(
+        `Cheque ${padSn} (#${chequeNumber})${newChequeFile ? ' and its Cheque Copy document' : ''} added successfully!` +
+          (Number(newAmount) ? ' The amount is recorded as ₹0: a security cheque is always for ₹0.' : ''),
+      )
+    } catch (err) {
+      alert(errMsg(err))
+    } finally {
+      setSaving(false)
     }
-
-    const newDocItem: ChequeCopyDocument = {
-      id: `doc-${Date.now()}`,
-      name: fileName,
-      sizeKb: 390,
-      chequeNumber: newChqNum.trim(),
-      uploadedAt: 'Today',
-      type: 'application/pdf',
-    }
-
-    setCheques([...cheques, newChequeItem])
-    setChequeDocuments([...chequeDocuments, newDocItem])
-    setIsAddChequeModalOpen(false)
-    setNewChqNum('')
-    setNewUploadedFileName('')
-    alert(`Cheque ${padSn} (#${newChqNum.trim()}) and its Cheque Copy document added successfully!`)
   }
 
   const handleFileUploadDoc = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      setNewUploadedFileName(file.name)
+    if (!file) return
+    const problem = fileProblem(file)
+    if (problem) {
+      e.target.value = ''
+      alert(problem)
+    }
+    setNewChequeFile(problem ? null : file)
+  }
+
+  // The server has no "add a copy to a cheque record" for the franchise, so the copy goes to the CRM as a franchise upload
+  const handleQuickUploadCopy = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || saving) return
+    const problem = fileProblem(file)
+    if (problem) {
+      alert(problem)
+      return
+    }
+    const only = cheques.length === 1 ? cheques[0].entry.chequeNumber : ''
+    setSaving(true)
+    try {
+      await submitFranchiseUpload({
+        kind: 'Upload',
+        siteId: lastRecord?.siteId ?? data.sites[0]?.siteId,
+        category: 'Additional Documents',
+        title: `${COPY_TITLE} ${only}`.trim(),
+        remarks: only
+          ? ''
+          : `Cheque and site not chosen in the app (${cheques.length} cheques on ${data.chequeRecords.length} site records).`,
+        file,
+      })
+      alert(`Cheque Copy document "${file.name}" uploaded successfully! Sent to CRM Team for verification.`)
+    } catch (err) {
+      alert(errMsg(err))
+    } finally {
+      setSaving(false)
     }
   }
 
-  const handleQuickUploadCopy = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      const nextSn = cheques.length + 1
-      const padSn = nextSn < 10 ? `0${nextSn}` : `${nextSn}`
-      const newDoc: ChequeCopyDocument = {
-        id: `doc-${Date.now()}`,
-        name: file.name,
-        sizeKb: Math.round(file.size / 1024) || 350,
-        chequeNumber: `CHQ-${padSn}`,
-        uploadedAt: 'Today',
-        type: file.type || 'application/pdf',
-      }
-      setChequeDocuments((prev) => [...prev, newDoc])
-      alert(`Cheque Copy document "${file.name}" uploaded successfully!`)
+  // Agreement / LOI / Affidavit: every site with its document; Notice: the legal notices issued to the franchise
+  const openLegalDoc = async (d: LegalDoc) => {
+    if (d.kind === 'AGR' && d.status !== 'Approved') {
+      alert('The agreement can be opened once Admin has approved it.')
+      return
     }
+    const signed = d.status === 'Approved' ? [...d.uploads].reverse().find((u) => u.decision === 'Approved' && u.fileId) : undefined
+    const v = currentVersion(d)
+    if (await openStored(signed?.fileId ?? v?.fileId))
+      recordAccess(d.id, 'Viewed', 'Mobile app', { name: data.user?.name ?? 'Franchisee', role: 'Franchisee' }, signed?.file ?? v?.file)
   }
+  const kinds = DOC_KINDS_OF[activeSub]
+  const siteRows: SiteRow[] = kinds
+    ? data.sites.flatMap<SiteRow>((site) => {
+        const place = [site.location, site.district].filter(Boolean).join(', ')
+        const name = `Site: ${site.siteId}${place ? ` (${place})` : ''}`
+        const docs = data.legalDocs.filter((d) => d.siteId === site.siteId && kinds.includes(d.kind))
+        if (!docs.length)
+          return [{ key: site.siteId, name, note: 'Not shared yet', ok: false, open: () => alert('The Legal team has not shared it yet.') }]
+        return docs.map((d) => ({
+          key: d.id,
+          name: d.kind === 'MFA' ? `${name} – MF Agreement` : d.kind === 'SMFA' ? `${name} – SMF Agreement` : name,
+          note: d.status === 'Approved' ? 'Active Signed Copy' : cardNote(d),
+          ok: d.status === 'Approved',
+          open: () => void openLegalDoc(d),
+        }))
+      })
+    : data.notices.map((n) => ({
+        key: n.id,
+        name: `Site: ${n.siteId} (${n.docTitle || 'Legal notice'})`,
+        note:
+          [
+            n.noticeType,
+            n.issueDate && `dated ${n.issueDate}`,
+            n.replyDueDate && `${n.overdue ? 'reply overdue since' : 'reply by'} ${n.replyDueDate}`,
+          ]
+            .filter(Boolean)
+            .join(' • ') || n.status,
+        ok: !n.overdue,
+        open: () => void openStored(n.documents.find((d) => d.fileId)?.fileId),
+      }))
 
   const submodules = [
     { id: 'pvc' as LegalSub, title: 'PVC', icon: FileCheck, desc: 'Police Verification Certificate & validity' },
@@ -391,16 +495,6 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
     { id: 'affidavit' as LegalSub, title: 'Affidavite', icon: Scale, desc: 'E-Stamp legal affidavits & notary verification' },
     { id: 'notice' as LegalSub, title: 'Notice', icon: Bell, desc: 'Official compliance circulars & notices' },
   ]
-
-  // Live (backend) legal data: LOI / Agreement / Affidavit / PVC per site with the signed-copy upload, and the KYC case
-  // (Sumit's mock views for these subs below are kept but no longer reached)
-  const liveSub: string = activeSub
-  if (liveSub === 'loi' || liveSub === 'agreement' || liveSub === 'affidavit' || liveSub === 'pvc') {
-    return <LegalDocsLive sub={liveSub} onBack={() => setActiveSub('list')} />
-  }
-  if (liveSub === 'kyc') {
-    return <KycLive onBack={() => setActiveSub('list')} />
-  }
 
   if (activeSub === 'list') {
     return (
@@ -422,7 +516,9 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
               <h1 className="text-xl font-black text-white">Legal</h1>
             </div>
           </div>
-          <span className="rounded-xl bg-white/20 px-2.5 py-1 text-xs font-bold text-white border border-white/20">7 Documents</span>
+          <span className="rounded-xl bg-white/20 px-2.5 py-1 text-xs font-bold text-white border border-white/20">
+            {submodules.length} Documents
+          </span>
         </div>
 
         {/* 7 Full-width Submodule Cards matching screenshot */}
@@ -477,7 +573,13 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold">
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                kycVerified
+                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
+                  : 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+              }`}
+            >
               {kycStatus}
             </span>
             <span className="rounded-full bg-white/20 text-white border border-white/30 px-2 py-0.5 text-[10px] font-bold">
@@ -510,34 +612,34 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
               <Landmark size={15} className="text-blue-600" />
               <h3 className="text-xs font-black text-[#0B2A6B]">Primary Bank Account</h3>
             </div>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold border border-emerald-200 flex items-center gap-1">
-              <CheckCircle size={10} /> Penny Drop Verified
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border flex items-center gap-1 ${pill(bank.approval)}`}>
+              <BankIcon size={10} /> {bank.approval ?? 'Not mapped'}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-[10px] text-slate-400 font-semibold block">Bank Name</span>
-              <span className="font-bold text-slate-800">{bankName}</span>
+              <span className="font-bold text-slate-800">{bank.bankName}</span>
             </div>
             <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-[10px] text-slate-400 font-semibold block">Account Type</span>
-              <span className="font-bold text-slate-800">{accountType}</span>
+              <span className="font-bold text-slate-800">{bank.accountType}</span>
             </div>
             <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-[10px] text-slate-400 font-semibold block">Account Number</span>
-              <span className="font-mono font-bold text-blue-700">{accountNumber}</span>
+              <span className="font-mono font-bold text-blue-700">{bank.accountNumber}</span>
             </div>
             <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-[10px] text-slate-400 font-semibold block">IFSC Code</span>
-              <span className="font-mono font-bold text-slate-800">{ifscCode}</span>
+              <span className="font-mono font-bold text-slate-800">{bank.ifsc}</span>
             </div>
           </div>
 
           <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 text-[11px]">
             <span className="text-[10px] text-slate-400 font-semibold block">Beneficiary / Account Holder</span>
-            <span className="font-bold text-slate-800 block truncate">{beneficiaryName}</span>
-            <span className="text-[9.5px] text-slate-500 block mt-0.5 truncate">{branchName}</span>
+            <span className="font-bold text-slate-800 block truncate">{bank.beneficiary}</span>
+            <span className="text-[9.5px] text-slate-500 block mt-0.5 truncate">{bank.branch}</span>
           </div>
         </div>
 
@@ -581,7 +683,8 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
             /* Documents List */
             <div className="space-y-2.5">
               {kycDocs.map((doc) => {
-                const isVerified = doc.status === 'Verified'
+                const isVerified = doc.status === 'Approved'
+                const isRejected = !!doc.rejected
                 const isUploaded = doc.status === 'Uploaded'
 
                 return (
@@ -604,10 +707,12 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : isUploaded
                               ? 'bg-blue-50 text-blue-700 border-blue-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                              : isRejected
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
                         }`}
                       >
-                        {doc.status}
+                        {KYC_STATUS[doc.status]}
                       </span>
                     </div>
 
@@ -632,8 +737,12 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                       </div>
 
                       {doc.verificationBadge && (
-                        <div className="flex items-center gap-1 text-[10px] text-emerald-600 font-semibold">
-                          <CheckCircle size={11} className="shrink-0" />
+                        <div
+                          className={`flex items-center gap-1 text-[10px] font-semibold ${
+                            isVerified ? 'text-emerald-600' : isRejected ? 'text-red-600' : 'text-amber-600'
+                          }`}
+                        >
+                          {isVerified ? <CheckCircle size={11} className="shrink-0" /> : <Clock size={11} className="shrink-0" />}
                           <span className="truncate">{doc.verificationBadge}</span>
                         </div>
                       )}
@@ -714,8 +823,12 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
         </div>
 
         {/* Verification Status Banner */}
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-center">
-          <span className="text-[11px] font-black text-emerald-800 block">VERIFICATION STATUS: ACTIVE & VERIFIED</span>
+        <div
+          className={`rounded-xl border p-3 text-center ${kycVerified ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}
+        >
+          <span className={`text-[11px] font-black block ${kycVerified ? 'text-emerald-800' : 'text-amber-800'}`}>
+            VERIFICATION STATUS: {franchise?.status ? `${franchise.status.toUpperCase()} & ${kycStatus}` : kycStatus}
+          </span>
         </div>
 
         {/* ======================================================== */}
@@ -747,20 +860,20 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                     Document Type <span className="text-red-500">*</span>
                   </label>
                   <select
-                    value={newKycType}
+                    value={kycType}
                     onChange={(e) => setNewKycType(e.target.value)}
                     className="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 font-semibold text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    {KYC_DOC_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
+                    {kycTypes.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 {/* Custom Title if Other */}
-                {newKycType === 'Other Document' && (
+                {kycType === 'Other Document' && (
                   <div>
                     <label className="text-[11px] font-bold text-slate-700 block mb-1">
                       Custom Document Name <span className="text-red-500">*</span>
@@ -769,6 +882,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                       type="text"
                       required
                       placeholder="e.g. Shop Possession Certificate"
+                      maxLength={60}
                       value={newKycCustomName}
                       onChange={(e) => setNewKycCustomName(e.target.value)}
                       className="w-full h-9 rounded-xl border border-slate-300 px-3 font-medium text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -782,6 +896,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   <input
                     type="text"
                     placeholder="e.g. 12-digit Aadhaar / 10-digit PAN / Reg No"
+                    maxLength={40}
                     value={newKycNumber}
                     onChange={(e) => setNewKycNumber(e.target.value)}
                     className="w-full h-9 rounded-xl border border-slate-300 px-3 font-mono font-medium text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -830,6 +945,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   <input
                     type="text"
                     placeholder="e.g. Self-attested copy provided by franchise"
+                    maxLength={1000}
                     value={newKycNotes}
                     onChange={(e) => setNewKycNotes(e.target.value)}
                     className="w-full h-9 rounded-xl border border-slate-300 px-3 font-medium text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -847,6 +963,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   </button>
                   <button
                     type="submit"
+                    disabled={saving}
                     className="flex-1 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md active:scale-95 transition-all flex items-center justify-center gap-1"
                   >
                     <Plus size={14} /> Add Document
@@ -946,8 +1063,17 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                     </span>
                   </div>
 
-                  <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                    <CheckCircle size={12} /> {previewingKycDoc.verificationBadge || 'Document Verified'}
+                  <div
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                      previewingKycDoc.status === 'Approved'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : previewingKycDoc.rejected
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {previewingKycDoc.status === 'Approved' ? <CheckCircle size={12} /> : <Clock size={12} />}{' '}
+                    {previewingKycDoc.verificationBadge || KYC_STATUS[previewingKycDoc.status]}
                   </div>
 
                   {previewingKycDoc.notes && (
@@ -964,14 +1090,24 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   </div>
                   <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
                     <span className="text-[10px] text-slate-400 font-semibold block">Status</span>
-                    <span className="font-bold text-emerald-600">{previewingKycDoc.status}</span>
+                    <span
+                      className={`font-bold ${
+                        previewingKycDoc.status === 'Approved'
+                          ? 'text-emerald-600'
+                          : previewingKycDoc.rejected
+                            ? 'text-red-600'
+                            : 'text-amber-600'
+                      }`}
+                    >
+                      {KYC_STATUS[previewingKycDoc.status]}
+                    </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => alert(`Downloading ${previewingKycDoc.fileName}...`)}
+                    onClick={() => void openStored(previewingKycDoc.fileId)}
                     className="flex-1 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all"
                   >
                     <Download size={13} /> Download Doc
@@ -1017,13 +1153,17 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
             </div>
           </div>
 
-          <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between">
+          <div
+            className={`p-2.5 rounded-xl border flex items-center justify-between ${
+              pvcOk ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
+            }`}
+          >
             <div>
-              <span className="font-bold text-emerald-800 block">Current Status</span>
-              <span className="text-[10px] text-emerald-600">{pvcStatus}</span>
+              <span className={`font-bold block ${pvcOk ? 'text-emerald-800' : 'text-amber-800'}`}>Current Status</span>
+              <span className={`text-[10px] ${pvcOk ? 'text-emerald-600' : 'text-amber-600'}`}>{pvcStatus}</span>
             </div>
             <button
-              onClick={() => alert('Downloading Police Verification Certificate')}
+              onClick={() => void openStored(pvcCert ? pvcCert.fileId : pvcSite?.fileId)}
               className="text-xs font-bold text-blue-600 underline"
             >
               View Document
@@ -1033,8 +1173,10 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
           <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center">
             <Upload size={20} className="mx-auto text-blue-600 mb-1" />
             <p className="text-[11px] font-bold text-slate-700">Upload New Annual PVC Certificate</p>
+            <input type="file" ref={pvcFileInputRef} accept="application/pdf,image/*" className="hidden" onChange={handlePvcUpload} />
             <button
-              onClick={() => alert('PVC file upload dialog')}
+              onClick={() => pvcFileInputRef.current?.click()}
+              disabled={saving}
               className="mt-2 px-3 py-1 bg-blue-600 text-white rounded-lg font-bold text-[10px]"
             >
               Upload PDF
@@ -1074,9 +1216,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Truck size={14} className="text-blue-600" /> Dispatch & Vault Custody
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold border border-emerald-200">
-              {podStatus}
-            </span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${pill(podStatus)}`}>{podStatus}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
@@ -1112,9 +1252,12 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
 
           {/* Cheque Cards List (01 to More) */}
           <div className="space-y-2.5">
+            {!cheques.length && <p className="text-[10px] text-slate-400">{emptyNote(chequeLoad)}</p>}
             {cheques.map((c, idx) => {
               const padIndex = idx + 1 < 10 ? `0${idx + 1}` : `${idx + 1}`
-              const linkedDoc = chequeDocuments.find((d) => d.chequeNumber === c.chequeNumber)
+              const linkedDoc = chequeDocuments.find(
+                (d) => d.chequeNumber === c.entry.chequeNumber && (!d.recordId || d.recordId === c.rec.id),
+              )
 
               return (
                 <div
@@ -1127,15 +1270,15 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                       <span className="h-5 px-1.5 rounded-md bg-[#0C3E98] text-white text-[10px] font-black flex items-center justify-center">
                         Cheque {padIndex}
                       </span>
-                      <span className="font-mono font-bold text-xs text-slate-800">#{c.chequeNumber}</span>
+                      <span className="font-mono font-bold text-xs text-slate-800">#{c.entry.chequeNumber}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-extrabold border border-blue-200">
-                        Allotted: {c.allottedTo}
+                        Allotted: {c.entry.allottedTo}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-extrabold border border-emerald-200">
-                        {c.status}
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${pill(c.rec.acknowledgement)}`}>
+                        {c.rec.acknowledgement}
                       </span>
                     </div>
                   </div>
@@ -1144,19 +1287,21 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   <div className="grid grid-cols-2 gap-2 text-[11px] bg-white rounded-lg p-2 border border-slate-100">
                     <div>
                       <span className="text-[9.5px] text-slate-400 font-semibold block">Bank</span>
-                      <span className="font-bold text-slate-700">{c.bankName}</span>
+                      <span className="font-bold text-slate-700">{c.entry.bankName || '—'}</span>
                     </div>
                     <div>
                       <span className="text-[9.5px] text-slate-400 font-semibold block">Account No</span>
-                      <span className="font-mono font-bold text-slate-700">{c.accountNumber}</span>
+                      <span className="font-mono font-bold text-slate-700">{c.entry.accountNumber || '—'}</span>
                     </div>
                     <div>
                       <span className="text-[9.5px] text-slate-400 font-semibold block">Cheque Amount</span>
-                      <span className="font-bold text-slate-800">{c.amount || '₹2,50,000'}</span>
+                      <span className="font-bold text-slate-800">
+                        {c.entry.amount === undefined ? '—' : `₹${c.entry.amount.toLocaleString('en-IN')}`}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[9.5px] text-slate-400 font-semibold block">Purpose</span>
-                      <span className="font-semibold text-slate-600 truncate block">{c.purpose}</span>
+                      <span className="font-semibold text-slate-600 truncate block">{c.entry.purpose || '—'}</span>
                     </div>
                   </div>
 
@@ -1164,8 +1309,8 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 text-[11px]">
                     <div className="flex items-center gap-1.5 text-slate-600 truncate pr-2">
                       <FileText size={13} className="text-blue-600 shrink-0" />
-                      <span className="font-medium truncate">{c.copyDocName || `Cheque_${padIndex}_Copy.pdf`}</span>
-                      <span className="text-[10px] text-slate-400">({c.copyDocSize || '420 KB'})</span>
+                      <span className="font-medium truncate">{linkedDoc?.name ?? '—'}</span>
+                      <span className="text-[10px] text-slate-400">({linkedDoc?.sizeKb ? `${linkedDoc.sizeKb} KB` : '—'})</span>
                     </div>
 
                     <button
@@ -1174,11 +1319,10 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                         setPreviewingDoc(
                           linkedDoc || {
                             id: `doc-${c.id}`,
-                            name: c.copyDocName || `Cheque_${padIndex}_Copy.pdf`,
-                            sizeKb: 420,
-                            chequeNumber: c.chequeNumber,
-                            uploadedAt: '12 Oct 2026',
-                            type: 'application/pdf',
+                            name: '—',
+                            chequeNumber: c.entry.chequeNumber,
+                            uploadedAt: '—',
+                            recordId: c.rec.id,
                           },
                         )
                       }
@@ -1215,6 +1359,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
               <button
                 type="button"
                 onClick={() => newFileInputRef.current?.click()}
+                disabled={saving}
                 className="px-2.5 py-1 rounded-xl border border-blue-600 bg-blue-50 text-blue-700 text-[11px] font-bold hover:bg-blue-100 flex items-center gap-1"
               >
                 <Upload size={12} /> Upload Copy
@@ -1224,6 +1369,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
 
           {/* Document list */}
           <div className="space-y-2">
+            {!chequeDocuments.length && <p className="text-[10px] text-slate-400">No records yet.</p>}
             {chequeDocuments.map((doc) => (
               <div
                 key={doc.id}
@@ -1236,9 +1382,9 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   <div className="truncate">
                     <div className="font-bold text-slate-800 text-[11.5px] truncate">{doc.name}</div>
                     <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
-                      <span>{doc.sizeKb} KB</span>
+                      <span>{doc.sizeKb ? `${doc.sizeKb} KB` : '—'}</span>
                       <span>•</span>
-                      <span className="font-mono text-blue-700 font-bold">Chq #{doc.chequeNumber}</span>
+                      <span className="font-mono text-blue-700 font-bold">Chq #{doc.chequeNumber || '—'}</span>
                       <span>•</span>
                       <span>{doc.uploadedAt}</span>
                     </div>
@@ -1256,7 +1402,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => alert(`Downloading ${doc.name}...`)}
+                    onClick={() => void openStored(doc.fileId)}
                     className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
                     title="Download document"
                   >
@@ -1297,14 +1443,16 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   {/* Bank Header */}
                   <div className="flex justify-between items-start border-b border-emerald-200 pb-1.5">
                     <div>
-                      <span className="font-extrabold text-xs text-[#0C3E98] block">HDFC BANK</span>
-                      <span className="text-[9px] text-slate-500">BEWAR BRANCH, MAINPURI (UP) • IFSC: HDFC0001824</span>
+                      <span className="font-extrabold text-xs text-[#0C3E98] block">
+                        {previewCheque?.entry.bankName.toUpperCase() || '—'}
+                      </span>
+                      <span className="text-[9px] text-slate-500">
+                        {previewOnMapped ? bank.branch.toUpperCase() : '—'} • IFSC: {previewOnMapped ? bank.ifsc : '—'}
+                      </span>
                     </div>
                     <div className="text-right">
                       <span className="text-[8.5px] text-slate-400 block">VALID FOR 3 MONTHS</span>
-                      <span className="font-mono font-bold text-[10px] border border-slate-300 bg-white px-1.5 py-0.5 rounded">
-                        12-10-2026
-                      </span>
+                      <span className="font-mono font-bold text-[10px] border border-slate-300 bg-white px-1.5 py-0.5 rounded">—</span>
                     </div>
                   </div>
 
@@ -1312,32 +1460,34 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   <div className="py-2 space-y-1">
                     <div className="flex justify-between text-slate-700">
                       <span className="text-[10px] text-slate-400 font-semibold">PAY:</span>
-                      <span className="font-bold underline">HITACHI PAYMENT SERVICES / DEXTER INDIA</span>
+                      <span className="font-bold underline">{previewCheque ? PAYEE[previewCheque.entry.allottedTo] : '—'}</span>
                     </div>
                     <div className="flex justify-between text-slate-700">
                       <span className="text-[10px] text-slate-400 font-semibold">RUPEES:</span>
-                      <span className="font-medium italic">Two Lakh Fifty Thousand Only</span>
+                      <span className="font-medium italic">
+                        {previewAmount === undefined ? '—' : amountInWords(previewAmount).replace('Rupees ', '')}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center pt-1">
-                      <span className="font-mono text-[10px] text-slate-500">A/C: 50200049182012</span>
+                      <span className="font-mono text-[10px] text-slate-500">A/C: {previewCheque?.entry.accountNumber || '—'}</span>
                       <div className="px-2 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold text-xs text-slate-800">
-                        ₹ 2,50,000/-
+                        {previewAmount === undefined ? '₹ —' : `₹ ${previewAmount.toLocaleString('en-IN')}/-`}
                       </div>
                     </div>
                   </div>
 
                   {/* Cheque MICR Band */}
                   <div className="mt-2 pt-1 border-t border-dashed border-emerald-300 font-mono text-center text-[10px] text-slate-600 tracking-widest bg-white/70 py-1 rounded">
-                    ⑈ {previewingDoc.chequeNumber} ⑈ 110240015 ⑆ 004918 ⑈ 29
+                    ⑈ {previewingDoc.chequeNumber || '—'} ⑈
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between text-xs text-slate-500 px-1">
                   <span>
-                    Linked Cheque: <strong className="text-slate-800 font-mono">#{previewingDoc.chequeNumber}</strong>
+                    Linked Cheque: <strong className="text-slate-800 font-mono">#{previewingDoc.chequeNumber || '—'}</strong>
                   </span>
                   <span>
-                    Size: <strong className="text-slate-800">{previewingDoc.sizeKb} KB</strong>
+                    Size: <strong className="text-slate-800">{previewingDoc.sizeKb ? `${previewingDoc.sizeKb} KB` : '—'}</strong>
                   </span>
                 </div>
               </div>
@@ -1345,7 +1495,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
               <div className="p-3 bg-slate-50 border-t border-slate-100 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => alert(`Downloading document ${previewingDoc.name}`)}
+                  onClick={() => void openStored(previewingDoc.fileId)}
                   className="flex-1 h-9 rounded-xl border border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-1.5"
                 >
                   <Download size={13} /> Download
@@ -1400,7 +1550,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                     <label className="text-[10.5px] font-bold text-slate-700 block mb-1">Bank Name</label>
                     <input
                       type="text"
-                      value={newBankName}
+                      value={chequeBank}
                       onChange={(e) => setNewBankName(e.target.value)}
                       className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2.5 font-bold text-slate-800"
                     />
@@ -1409,7 +1559,7 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                     <label className="text-[10.5px] font-bold text-slate-700 block mb-1">Allotted To</label>
                     <select
                       value={newAllottedTo}
-                      onChange={(e) => setNewAllottedTo(e.target.value as any)}
+                      onChange={(e) => setNewAllottedTo(e.target.value as ChequeAllottedTo)}
                       className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2 font-bold text-slate-800"
                     >
                       <option value="Hitachi">Hitachi</option>
@@ -1460,8 +1610,8 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                     onChange={handleFileUploadDoc}
                     className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700"
                   />
-                  {newUploadedFileName && (
-                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">Attached: {newUploadedFileName}</span>
+                  {newChequeFile && (
+                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">Attached: {newChequeFile.name}</span>
                   )}
                 </div>
 
@@ -1473,7 +1623,11 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="flex-1 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex-1 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md"
+                  >
                     Add Cheque
                   </button>
                 </div>
@@ -1501,14 +1655,15 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
         <p className="text-slate-600">Official statutory documents mapped to your registered site IDs:</p>
 
         <div className="space-y-2">
-          {['Site: 2014124545 (Bewar, Mainpuri)', 'Site: 2014124546 (Mainpuri City)'].map((siteName, idx) => (
-            <div key={idx} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50">
+          {!siteRows.length && <p className="text-[10px] text-slate-400">{emptyNote(data.load)}</p>}
+          {siteRows.map((row) => (
+            <div key={row.key} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50">
               <div>
-                <span className="font-bold text-slate-800 block">{siteName}</span>
-                <span className="text-[10px] text-emerald-600 font-semibold">Active Signed Copy</span>
+                <span className="font-bold text-slate-800 block">{row.name}</span>
+                <span className={`text-[10px] font-semibold ${row.ok ? 'text-emerald-600' : 'text-amber-600'}`}>{row.note}</span>
               </div>
               <button
-                onClick={() => alert(`Downloading ${activeSub.toUpperCase()} for ${siteName}`)}
+                onClick={row.open}
                 className="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold text-[10px] flex items-center gap-1"
               >
                 <Download size={12} /> Download
