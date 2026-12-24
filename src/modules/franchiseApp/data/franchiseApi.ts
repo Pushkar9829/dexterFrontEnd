@@ -7,7 +7,7 @@
 //   Legal (LOI / Agreement / Affidavit / PVC / KYC) and Accounts (settlement, payout, SD, GST, CLF) → /my/legal, /my/accounts, /my/finance
 // The operational modules (complaints, CBR, EOD, payout, …) still run on Sumit's mock data.
 import { useSyncExternalStore } from 'react'
-import { api, hasTokens, uploadFile } from '@/lib/api'
+import { ApiError, api, hasTokens, uploadFile } from '@/lib/api'
 import {
   mobileApiLogin,
   mobileApiResend,
@@ -228,7 +228,11 @@ export async function loadFranchiseData(): Promise<MobileUser | null> {
   try {
     const [fr, siteList, inst] = await Promise.all([
       api<ApiFranchise>('/my/franchise').catch(() => null),
-      api<{ items: ApiSite[] }>('/my/sites', { query: { limit: 200 } }),
+      // a team member whose role has no Site Master still gets in, without the site list
+      api<{ items: ApiSite[] }>('/my/sites', { query: { limit: 200 } }).catch((e) => {
+        if (e instanceof ApiError && e.status === 403 && e.code === 'ROLE_NOT_ALLOWED') return { items: [] as ApiSite[] }
+        throw e
+      }),
       api<{ items: ApiInstall[] }>('/my/installations').catch(() => ({ items: [] as ApiInstall[] })),
     ])
     const byInstallSite = new Map<string, ApiInstall>()
