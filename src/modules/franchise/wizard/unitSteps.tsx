@@ -638,13 +638,15 @@ export function ImagesOffice({ c }: { c: Ctx }) {
           )
         })}
       </div>
-      <Group title="Office use only · Site sourcing SSE / SSM details">
-        <div className={grid3}>
-          <TextF c={c} k="siteNumber" label="Site Number" req ph="e.g. SIT-JAI-0001" />
-          <SourcePicker c={c} label="Site Sourced By" typeKey="sourcedByType" nameKey="sourcedBy" codeKey="sourcedByCode" />
-          <TextF c={c} k="sourcingCode" label="Site Sourcing Code" ph="e.g. SRC-PUN-019" />
-        </div>
-      </Group>
+      {c.applicant ? null : (
+        <Group title="Office use only · Site sourcing SSE / SSM details">
+          <div className={grid3}>
+            <TextF c={c} k="siteNumber" label="Site Number" req ph="e.g. SIT-JAI-0001" />
+            <SourcePicker c={c} label="Site Sourced By" typeKey="sourcedByType" nameKey="sourcedBy" codeKey="sourcedByCode" />
+            <TextF c={c} k="sourcingCode" label="Site Sourcing Code" ph="e.g. SRC-PUN-019" />
+          </div>
+        </Group>
+      )}
     </div>
   )
 }

@@ -25,6 +25,8 @@ export type Ctx = {
   readOnly: boolean
   /** Server application id once saved (tags uploaded files). */
   appRef?: string
+  /** Filled in by the applicant through the link: what only the office enters is left out. */
+  applicant?: boolean
 }
 export type Key = keyof ApplicationForm
 

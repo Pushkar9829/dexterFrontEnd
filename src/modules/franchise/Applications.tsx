@@ -1,3 +1,5 @@
+import { apiEnabled } from '@/lib/api'
+import { ApplicantLink } from './ApplicantLink'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { applicationLoader, getApplication, setStatus, useApplications } from '@/data/applicationStore'
@@ -57,6 +59,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [selected, setSelected] = useState<string[]>([])
   const [rejecting, setRejecting] = useState<string[] | null>(null)
+  const [invite, setInvite] = useState(false)
   const tab = (APP_STATUSES as string[]).includes(values.tab) ? (values.tab as AppStatus) : 'all'
   // As the current grid (re-keyed on every filter): the selection is dropped when the tab, search, filters or page change,
   // so a bulk decision never reaches rows that are no longer shown.
@@ -173,6 +176,11 @@ export default function Applications({ creating = false }: { creating?: boolean 
             <Button variant="secondary" size="sm" icon="refresh" onClick={() => applicationLoader.reload()}>
               Refresh
             </Button>
+            {apiEnabled && allow('Create') ? (
+              <Button variant="brand-outline" size="sm" icon="send" onClick={() => setInvite(true)}>
+                Send form to applicant
+              </Button>
+            ) : null}
             {allow('Create') ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/franchise/registrations/new')}>
                 New application
@@ -182,6 +190,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
         }
       />
       <ViewOnlyNote module="Onboarding" />
+      {invite ? <ApplicantLink onClose={() => setInvite(false)} onDone={() => applicationLoader.reload()} /> : null}
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <ListBar
           count={rows.length}

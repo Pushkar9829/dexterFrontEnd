@@ -37,6 +37,7 @@ import { useApi } from '@/lib/useApi'
 import { fmtDateTime } from '@/lib/dates'
 import { KycReview } from './Kyc'
 import { AppDocuments, GstCard, type AppGst } from './ApplicationDocs'
+import { ApplicantLink, ApplicantState } from './ApplicantLink'
 import { KYC_LABEL, maskTail, message, useRights, type AppStatus, type KycCase } from './shared'
 
 // Application record: what was applied for, the KYC review in place, decisions and history.
@@ -72,6 +73,8 @@ type ApiApplication = {
   createdByName?: string
   checked?: { by: string; orgName: string; at: string; note?: string }
   submittedAt?: string
+  /** The applicant fills in the form by link: open until filled or expired. */
+  applicantLink?: { by: string; createdAt: string; expiresAt: string; filledAt?: string }
   createdAt?: string
   updatedAt?: string
 }
@@ -112,6 +115,7 @@ export default function ApplicationRecord() {
     [app.data?.kycCaseId],
   )
   const [wizard, setWizard] = useState(false)
+  const [invite, setInvite] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | 'return' | 'checkReturn' | null>(null)
   const [confirm, setConfirm] = useState<null | { key: string; title: string; text: string; label: string; run: () => Promise<unknown> }>(
@@ -202,6 +206,7 @@ export default function ApplicationRecord() {
           <>
             <StatusBadge value={a.status} />
             <Badge tone="indigo">{a.type}</Badge>
+            {a.status === 'Draft' ? <ApplicantState link={a.applicantLink} /> : null}
           </>
         }
         actions={
@@ -211,6 +216,11 @@ export default function ApplicationRecord() {
                 {allow('Delete') || allow('Edit') ? (
                   <Button variant="danger-outline" size="sm" icon="trash" onClick={() => setReasonFor('delete')}>
                     Delete draft
+                  </Button>
+                ) : null}
+                {apiEnabled && allow('Edit') ? (
+                  <Button variant="brand-outline" size="sm" icon="send" onClick={() => setInvite(true)}>
+                    Send to applicant
                   </Button>
                 ) : null}
                 {allow('Edit') ? (
@@ -694,6 +704,7 @@ export default function ApplicationRecord() {
           hint="Recorded in the history and the audit trail"
         />
       ) : null}
+      {invite ? <ApplicantLink app={a} onClose={() => setInvite(false)} onDone={() => app.reload()} /> : null}
       {wizard ? (
         <ApplicationWizard
           key={a.appId}

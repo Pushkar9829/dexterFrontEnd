@@ -166,7 +166,7 @@ export function MasterFranchiseTerritory({ c }: { c: Ctx }) {
           ph="Select source channel"
           onValue={(v) => c.set({ applicationSource: v as ApplicationForm['applicationSource'], referredBy: '', referredByCode: '' })}
         />
-        {src === 'Employee' || src === 'Vendor' ? (
+        {!c.applicant && (src === 'Employee' || src === 'Vendor') ? (
           <SourcePicker
             c={c}
             num={20}
@@ -731,20 +731,22 @@ export function MasterReferencesPolice({ c }: { c: Ctx }) {
       />
       <Referee c={c} n={1} />
       <Referee c={c} n={2} />
-      <Group title="Police & background verification" aside="S. No. 111 – 116">
-        <div className={grid2}>
-          <ChoiceF c={c} k="policeVerificationRequired" num={111} label="Police Verification Required" />
-          <SelectF
-            c={c}
-            k="backgroundVerificationStatus"
-            master="verificationStatuses"
-            num={113}
-            label="Police / Background Verification Status"
-            options={['Pending Verification', 'Clear / No Adverse Record', 'Under Process', 'Adverse Finding', 'Not Required']}
-            ph="Select status"
-          />
-        </div>
-      </Group>
+      {c.applicant ? null : (
+        <Group title="Police & background verification" aside="S. No. 111 – 116">
+          <div className={grid2}>
+            <ChoiceF c={c} k="policeVerificationRequired" num={111} label="Police Verification Required" />
+            <SelectF
+              c={c}
+              k="backgroundVerificationStatus"
+              master="verificationStatuses"
+              num={113}
+              label="Police / Background Verification Status"
+              options={['Pending Verification', 'Clear / No Adverse Record', 'Under Process', 'Adverse Finding', 'Not Required']}
+              ph="Select status"
+            />
+          </div>
+        </Group>
+      )}
     </div>
   )
 }

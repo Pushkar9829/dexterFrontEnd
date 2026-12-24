@@ -145,7 +145,16 @@ type Opts = {
   raw?: boolean
 }
 
-export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
+/**
+ * Registration form opened by the applicant (/apply/<token>): every call goes to the public routes of that one link,
+ * never with a sign-in that may be saved in this browser.
+ */
+let applicantToken = ''
+export const setApplicantToken = (token: string) => void (applicantToken = token)
+
+export async function api<T = unknown>(route: string, options: Opts = {}): Promise<T> {
+  const path = applicantToken ? `/apply/${applicantToken}${route}` : route
+  const opts = applicantToken ? { ...options, auth: false } : options
   if (!apiEnabled) throw new ApiError(0, 'API_DISABLED', 'Backend API is not configured (VITE_API_URL).')
   const q = opts.query
     ? '?' +

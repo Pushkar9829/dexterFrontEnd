@@ -737,7 +737,7 @@ function TaskDialog({
           <Button variant="secondary" disabled={busy} onClick={() => switchMode('view')}>
             Cancel
           </Button>
-          <Button variant="danger" icon="cornerUpLeft" loading={busy} onClick={() => check('back')}>
+          <Button variant="danger" icon="arrowLeft" loading={busy} onClick={() => check('back')}>
             Send back
           </Button>
         </>
@@ -776,7 +776,7 @@ function TaskDialog({
           ) : null}
           {open && checks ? (
             <>
-              <Button variant="danger-outline" icon="cornerUpLeft" disabled={busy} onClick={() => switchMode('back')}>
+              <Button variant="danger-outline" icon="arrowLeft" disabled={busy} onClick={() => switchMode('back')}>
                 Send back
               </Button>
               <Button icon="checkCircle" loading={busy} onClick={() => check('ok')}>

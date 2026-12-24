@@ -45,6 +45,8 @@ export interface ApplicationWizardProps {
   onClose: () => void
   initialTier?: Tier
   onFranchiseAdded?: (franchise: Franchise) => void
+  /** Opened by the applicant through the link (pages/Apply): no login, saved to that link; called once the form is sent. */
+  onApplicantSent?: () => void
 }
 
 const timeNow = () => new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }).toUpperCase()
@@ -89,10 +91,13 @@ function initialForm(app: Application | null | undefined, initialTier?: Tier): A
   return form
 }
 
-export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded }: ApplicationWizardProps) {
+export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded, onApplicantSent }: ApplicationWizardProps) {
   const toast = useToast()
+  const applicant = !!onApplicantSent
+  const sections = applicant ? MASTER_SECTIONS.filter((s) => s.key < 'J') : MASTER_SECTIONS // fee, approvals and checklist: the office
   const can = useRights('Onboarding')
-  const org = useAccessMe()?.organisation
+  const me = useAccessMe()
+  const org = applicant ? undefined : me?.organisation
   const picked = getShowing(getSession()?.userId ?? '')
   const savedParent = String((app?.form as { parentFranchiseId?: string } | undefined)?.parentFranchiseId ?? '')
   const placedUnder = savedParent || picked?.name || org?.name
@@ -137,7 +142,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
 
   const appType = (f: ApplicationForm): ApplicantType =>
     !isMaster ? 'Franchise' : f.franchiseCategory === 'Super Master Franchise' ? 'Super Master Franchise' : 'Master Franchise'
-  const canSave = () => can(idRef.current ? 'Edit' : 'Create')
+  const canSave = () => applicant || can(idRef.current ? 'Edit' : 'Create')
 
   /** Save the form. Server: one request at a time (the first POST's appId is used by the later PUTs). */
   const persist = useCallback(
@@ -149,6 +154,10 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
         return Promise.resolve({ id: saved.id, status: saved.status })
       }
       const run = async () => {
+        if (applicant) {
+          const out = await put<ApiApplication>('', { form: f as unknown as Record<string, unknown>, submit })
+          return { id: out.appId, status: out.status }
+        }
         const existing = idRef.current ? getApplication(idRef.current) : undefined
         // master / super master form: name from franchise / legal / applicant name, e-mail from the business e-mail
         // (the server checks each category's own mandatory fields on submit)
@@ -249,6 +258,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
   const checkStep = (s: number) => {
     const e = validateStep(s, form)
     if (e.accountNumber && isMasked(form.accountNumber)) delete e.accountNumber
+    if (applicant) delete e.siteNumber // entered by the office
     return e
   }
 
@@ -271,12 +281,12 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
   // ── Master navigation ──
   const sIndex = Math.max(
     0,
-    MASTER_SECTIONS.findIndex((s) => s.key === sectionKey),
+    sections.findIndex((s) => s.key === sectionKey),
   )
-  const sMeta = MASTER_SECTIONS[sIndex]
+  const sMeta = sections[sIndex]
   const goSection = (i: number) => {
-    if (i < 0 || i >= MASTER_SECTIONS.length) return
-    setSectionKey(MASTER_SECTIONS[i].key)
+    if (i < 0 || i >= sections.length) return
+    setSectionKey(sections[i].key)
     setErrors({})
     top()
   }
@@ -312,8 +322,8 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
   const submit = async () => {
     if (!canSave()) return denied()
     if (isMaster) {
-      for (let i = 0; i < MASTER_SECTIONS.length; i++) {
-        const sec = MASTER_SECTIONS[i]
+      for (let i = 0; i < sections.length; i++) {
+        const sec = sections[i]
         if (!MASTER_REQUIRED.includes(sec.key)) continue
         const e = validateMasterSection(sec.key, form)
         if (Object.keys(e).length) {
@@ -349,6 +359,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
     }
     setBusy(null)
 
+    if (onApplicantSent) return onApplicantSent()
     if (apiEnabled) {
       // The server creates the franchise when the application is approved (record › Create network records).
       toast.success(`${saved.id} submitted for review`, 'The franchise is added to the network once the application is approved.')
@@ -390,8 +401,8 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
   }
 
   // ── Render ──
-  const ctx: Ctx = { form, set, errors, readOnly, appRef: shownId ?? undefined }
-  const total = isMaster ? MASTER_SECTIONS.length : 7
+  const ctx: Ctx = { form, set, errors, readOnly, appRef: shownId ?? undefined, applicant }
+  const total = isMaster ? sections.length : 7
   const current = isMaster ? sIndex + 1 : step
   const currentTitle = isMaster ? sMeta.title : UNIT_STEPS[step - 1].title
   const errorCount = Object.keys(errors).length
@@ -409,7 +420,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
     onClick: () => void
   }
   const nav: NavItem[] = isMaster
-    ? MASTER_SECTIONS.map((s, i) => {
+    ? sections.map((s, i) => {
         const st = masterSectionStatus(s.key, form)
         const n = i + 1
         return {
@@ -477,7 +488,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {!readOnly && !initialTier ? (
+            {!readOnly && !initialTier && !applicant ? (
               <label className="flex items-center gap-2 text-xs text-muted">
                 Category
                 <Select
@@ -496,7 +507,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
                 </Select>
               </label>
             ) : null}
-            <Button variant="ghost" size="icon" icon="x" aria-label="Close" onClick={onClose} />
+            {applicant ? null : <Button variant="ghost" size="icon" icon="x" aria-label="Close" onClick={onClose} />}
           </div>
         </header>
 
@@ -589,9 +600,11 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
             <span>{readOnly ? 'View only' : saving ? 'Saving…' : savedAt ? `Autosaved at ${savedAt}` : 'Not saved yet'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" icon="x" onClick={onClose}>
-              Close
-            </Button>
+            {applicant ? null : (
+              <Button variant="secondary" icon="x" onClick={onClose}>
+                Close
+              </Button>
+            )}
             {!readOnly ? (
               <Button variant="brand-outline" icon="file" loading={busy === 'draft'} disabled={busy === 'submit'} onClick={saveDraft}>
                 Save draft
@@ -611,7 +624,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
               </Button>
             ) : !readOnly ? (
               <Button icon="checkCircle" loading={busy === 'submit'} disabled={busy === 'draft'} onClick={submit}>
-                Submit application
+                {applicant ? 'Send form' : 'Submit application'}
               </Button>
             ) : null}
           </div>

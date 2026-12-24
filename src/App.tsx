@@ -26,6 +26,7 @@ const CreatePassword = lazy(() => import('@/pages/auth/CreatePassword'))
 const AuthSuccess = lazy(() => import('@/pages/auth/AuthResult').then((m) => ({ default: m.AuthSuccess })))
 const ResetSuccess = lazy(() => import('@/pages/auth/AuthResult').then((m) => ({ default: m.ResetSuccess })))
 const Activate = lazy(() => import('@/pages/Activate'))
+const Apply = lazy(() => import('@/pages/Apply'))
 
 /** Routes toasts raised by the shared data layer into the toast stack. */
 function ToastBridge() {
@@ -52,6 +53,8 @@ export default function App() {
             <Route path="/auth-success" element={<AuthSuccess />} />
             {/* public: franchise network-registration activation link (PORTAL_URL/activate/<token>), no session */}
             <Route path="/activate/:token" element={<Activate />} />
+            {/* public: registration form filled in by the applicant (PORTAL_URL/apply/<token>), no session */}
+            <Route path="/apply/:token" element={<Apply />} />
             {authRoutes}
             {mobileRoutes}
             <Route element={<AppShell />}>
