@@ -9,6 +9,8 @@ import { ReasonDialog } from '@/ds/ReasonDialog'
 import { Tabs } from '@/ds/kit'
 import { ClientList, fmtDT, type Col } from './shared'
 import { ALERT_TONE, SEVERITY_TONE, runAlertAction, type AlertAction, type DeviceAction } from './securityActions'
+import { getSession, isNetworkCrm } from '@/lib/auth'
+import { OrgAudit } from '@/modules/organisation/OrgAudit'
 import { useAlertsList, useAuditList, useDevicesList, useLoginsList, useSessionsList } from './securityLists'
 import {
   DeviceButtons,
@@ -380,8 +382,12 @@ export function AlertsPage() {
 }
 
 type AuditRow = SecurityAuditEvent
-// Admin and configuration actions only. Sign-ins are the Login history page (same group); they are not repeated here.
+/** Dexter: the whole log. The super admin of an SMF, MF or franchise: what happened in its own organisation. */
 export function AuditPage() {
+  return isNetworkCrm(getSession()) ? <OrgAudit /> : <DexterAudit />
+}
+// Admin and configuration actions only. Sign-ins are the Login history page (same group); they are not repeated here.
+function DexterAudit() {
   const load = useAuditList()
   const policy = usePolicy()
   const columns: Col<AuditRow>[] = [

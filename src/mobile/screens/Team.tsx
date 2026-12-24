@@ -95,6 +95,8 @@ export default function Team() {
       </MButton>
       {used >= d.limit ? <p className="px-1 text-[12px] text-slate-500">All logins are used. Disable one to add another.</p> : null}
 
+      <Devices />
+
       <MSheet open={!!open} title={open?.name} subtitle={open ? roleNames(open) : ''} onClose={() => setOpen(null)}>
         {open ? (
           <>
@@ -171,6 +173,54 @@ export default function Team() {
         <p className="text-[13px] text-slate-600">Shown only now. Give it to the person; it must be changed at the first sign-in.</p>
       </MSheet>
     </MScreen>
+  )
+}
+
+/** Phones and computers of the team that wait for the super admin (the owner's own device is approved by Dexter). */
+function Devices() {
+  const load = useApi(api.devices, [])
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const waiting = (load.data?.items ?? []).filter((d) => d.status === 'Pending Approval' && d.orgTeam)
+  if (!waiting.length) return null
+  const decide = async (deviceId: string, what: 'approve' | 'reject') => {
+    setBusy(deviceId + what)
+    setError('')
+    try {
+      load.setData(await api.decideDevice(deviceId, what))
+    } catch (e) {
+      setError(errMsg(e))
+    }
+    setBusy('')
+  }
+  return (
+    <MSection title={`Devices waiting for approval · ${waiting.length}`}>
+      {error ? <MBanner tone="error">{error}</MBanner> : null}
+      <MList>
+        {waiting.map((d) => (
+          <div key={d.deviceId} className="space-y-2 p-3">
+            <p className="text-[14px] font-semibold text-slate-900">{d.name}</p>
+            <p className="text-[12px] text-slate-500">
+              {d.model} · {fmtDateTime(d.registeredAt)}
+            </p>
+            <div className="flex gap-2">
+              <MButton size="md" loading={busy === `${d.deviceId}approve`} disabled={!!busy} onClick={() => decide(d.deviceId, 'approve')}>
+                Approve
+              </MButton>
+              <MButton
+                size="md"
+                variant="danger"
+                loading={busy === `${d.deviceId}reject`}
+                disabled={!!busy}
+                onClick={() => decide(d.deviceId, 'reject')}
+              >
+                Reject
+              </MButton>
+            </div>
+          </div>
+        ))}
+      </MList>
+    </MSection>
   )
 }
 

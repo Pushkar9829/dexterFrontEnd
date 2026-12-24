@@ -57,17 +57,19 @@ type Spec<T> = {
   filters: Record<string, string>
   query?: Query
   sort?: string
+  /** false = a screen of the network, which cannot read Dexter's security policy. */
+  policy?: boolean
 }
 
 /** Security policy facts shown on these screens (idle time, device rules, alert recipients …). */
-export function usePolicyLoad() {
+export function usePolicyLoad(wanted = true) {
   useEffect(() => {
-    if (apiEnabled) void loadPolicy().catch(() => undefined)
-  }, [])
+    if (apiEnabled && wanted) void loadPolicy().catch(() => undefined)
+  }, [wanted])
 }
 
-function useList<T>(s: Spec<T>) {
-  usePolicyLoad()
+export function useList<T>(s: Spec<T>) {
+  usePolicyLoad(s.policy)
   const local = useSecurity()[s.slice] as unknown as T[]
   const { values, page, update } = useUrlFilters(['q', 'tab', 'from', 'to', ...Object.keys(s.filters)])
   const [limit] = usePageSize(25)

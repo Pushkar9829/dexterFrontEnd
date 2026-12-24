@@ -58,8 +58,26 @@ export const orgApi = (org?: string) => ({
   createLogin: (b: Contact) => post<{ userId: string; temporaryPassword: string }>(at('/super-admin-login', org), b),
   readyRoles: () => post(at('/roles/ready', org)),
   addRole: (b: RoleInput) => post(at('/roles', org), b),
+  devices: () => get<{ items: OrgDevice[] }>(at('/devices', org)),
+  decideDevice: (deviceId: string, decision: DeviceDecision, note?: string) =>
+    post<{ items: OrgDevice[] }>(at(`/devices/${id(deviceId)}/decision`, org), { decision, note }),
   editRole: (key: string, b: RoleInput) => patch(at(`/roles/${id(key)}`, org), b),
 })
+export type OrgDevice = {
+  deviceId: string
+  userId: string
+  name: string
+  /** false = a super admin of the organisation, whose devices Dexter decides. */
+  orgTeam: boolean
+  platform: string
+  model: string
+  status: string
+  registeredAt: string
+  lastSeenAt?: string
+  approvedBy?: string
+  note?: string
+}
+export type DeviceDecision = 'approve' | 'reject' | 'deactivate'
 export type OrgData = Awaited<ReturnType<ReturnType<typeof orgApi>['load']>>
 
 export type Member = { frId: string; name: string; tier: string; status: string }
@@ -72,5 +90,8 @@ export type NetworkPermissionsData = {
   boxes: (OrgBox & { allowed: Record<NetworkTier, string[]> })[]
 }
 export const loadNetworkPermissions = () => get<NetworkPermissionsData>('/organisation/network-permissions')
-export const saveNetworkPermissions = (changes: { tier: NetworkTier; key: string; actions: string[] }[], reason: string) =>
-  put<NetworkPermissionsData>('/organisation/network-permissions', { changes, reason })
+export const saveNetworkPermissions = (
+  changes: { tier: NetworkTier; key: string; actions: string[] }[],
+  reason: string,
+  limits?: Partial<Record<NetworkTier, number>>,
+) => put<NetworkPermissionsData>('/organisation/network-permissions', { changes, reason, limits })

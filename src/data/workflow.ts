@@ -330,6 +330,8 @@ export type WfTask = {
   assignedTo: string // employee id; user id for a task of an SMF / MF / franchise (orgId)
   orgId?: string
   orgName?: string
+  /** The record waits for the organisation's own check, or (confirm) for the member's yes to a new bank account. */
+  hold?: { maker: string; checkers: string[]; confirm: boolean }
   assignedToName?: string
   assignedBy: string
   createdAt: string

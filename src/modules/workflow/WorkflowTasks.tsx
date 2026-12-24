@@ -9,6 +9,7 @@
 // server's own message is shown when it refuses, success only when it accepted, then the task list is reloaded.
 // 21.12.2026: search, filters, pages and counts come from the server, over every task (before: the newest 200 only).
 // Filters live in the URL (?q, module, status, priority, who, level, page, limit).
+import { getSession } from '@/lib/auth'
 import { PRIORITY_TONE, errMsg } from '@/lib/helpers'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -577,7 +578,7 @@ function TaskDialog({
   onChanged: () => void
   onClose: () => void
 }) {
-  const [mode, setMode] = useState<'view' | 'reassign' | 'complete'>('view')
+  const [mode, setMode] = useState<'view' | 'reassign' | 'complete' | 'back'>('view')
   const [to, setTo] = useState('')
   const [remark, setRemark] = useState('')
   const [err, setErr] = useState<{ to?: string; remark?: string }>({})
@@ -597,6 +598,13 @@ function TaskDialog({
   const options = task.orgId ? (team.data?.items ?? []) : h.employees.filter((e) => e.status === 'Active' && e.id !== task.assignedTo)
   const access = useAccess()
   const canAssign = !net || access.can('comm.tasks', 'Assign', false)
+  const me = getSession()
+  const checks =
+    !!task.hold &&
+    (net
+      ? (access.perms?.organisation?.superAdmin && access.perms.organisation.orgId === task.orgId) ||
+        task.hold.checkers.includes(me?.userId ?? '')
+      : me?.role === 'Super Admin')
 
   const patchLocal = (fn: (t: WfTask) => WfTask) =>
     wfStore.set((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === task.id ? fn(t) : t)) }))
@@ -713,9 +721,27 @@ function TaskDialog({
     setRemark('')
   }
 
+  const check = async (decision: 'ok' | 'back') => {
+    if (decision === 'back' && remark.trim().length < 3) return setErr({ remark: 'Say what needs correcting.' })
+    const body = { decision, ...(decision === 'back' ? { note: remark.trim() } : {}) }
+    if (!(await send(() => apiPost(`/workflow/tasks/${encodeURIComponent(task.id)}/check`, body), 'The check was not saved.'))) return
+    toast(decision === 'ok' ? `${task.refId} is with Dexter now.` : `${task.refId} was sent back.`)
+    setMode('view')
+    setRemark('')
+  }
+
   const footer = (
     <>
-      {canEdit && open && mode !== 'view' ? (
+      {open && checks && mode === 'back' ? (
+        <>
+          <Button variant="secondary" disabled={busy} onClick={() => switchMode('view')}>
+            Cancel
+          </Button>
+          <Button variant="danger" icon="cornerUpLeft" loading={busy} onClick={() => check('back')}>
+            Send back
+          </Button>
+        </>
+      ) : canEdit && open && mode !== 'view' ? (
         <>
           <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => switchMode('view')}>
             Cancel
@@ -741,8 +767,20 @@ function TaskDialog({
                   Reassign
                 </Button>
               ) : null}
-              <Button icon="checkCircle" disabled={busy} onClick={() => switchMode('complete')}>
-                Complete
+              {task.hold ? null : (
+                <Button icon="checkCircle" disabled={busy} onClick={() => switchMode('complete')}>
+                  Complete
+                </Button>
+              )}
+            </>
+          ) : null}
+          {open && checks ? (
+            <>
+              <Button variant="danger-outline" icon="cornerUpLeft" disabled={busy} onClick={() => switchMode('back')}>
+                Send back
+              </Button>
+              <Button icon="checkCircle" loading={busy} onClick={() => check('ok')}>
+                {task.hold?.confirm ? 'Confirm' : 'Send to Dexter'}
               </Button>
             </>
           ) : null}
@@ -763,6 +801,34 @@ function TaskDialog({
       >
         <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
           {serverErr ? <Alert tone="error">{serverErr}</Alert> : null}
+          {task.hold && open ? (
+            <Alert tone="info">
+              {task.hold.confirm
+                ? 'A master above asks for another bank account. Dexter decides only after the member confirms it.'
+                : 'Dexter gets this record after the check inside the organisation.'}
+            </Alert>
+          ) : null}
+          {open && checks && mode === 'back' ? (
+            <Field
+              label="What needs correcting"
+              required
+              error={err.remark}
+              htmlFor="wf-back"
+              hint="The person who entered it gets this text."
+            >
+              <Textarea
+                id="wf-back"
+                rows={3}
+                maxLength={500}
+                value={remark}
+                invalid={!!err.remark}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+                  setRemark(e.target.value)
+                  setErr({})
+                }}
+              />
+            </Field>
+          ) : null}
           {canEdit && open && mode === 'reassign' ? (
             <div className="space-y-3 rounded-lg border border-brand-100 bg-brand-50/40 p-3">
               <Field label="Reassign to" required error={err.to}>

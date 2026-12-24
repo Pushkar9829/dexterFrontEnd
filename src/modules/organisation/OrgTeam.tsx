@@ -26,6 +26,7 @@ import { StatusBadge } from '@/ds/StatusBadge'
 import { useToast } from '@/ds/useToast'
 import { orgApi, type Contact, type OrgData, type OrgPerson, type OrgRole } from './api'
 import { Grants } from './Grants'
+import { TeamDevices } from './TeamDevices'
 
 type Ask = { person: OrgPerson; what: 'disable' | 'enable' | 'password' | 'promote' | 'demote' }
 const ASK: Record<Ask['what'], { title: string; confirm: string; tone?: 'danger' | 'success'; text: string }> = {
@@ -270,6 +271,8 @@ export function OrgTeam({ org, canChange = true }: { org?: string; canChange?: b
           ]}
         />
       </Card>
+
+      <TeamDevices api={api} org={org} mayDecide={(x) => canChange && (x.orgTeam || dexter)} />
 
       {person ? (
         <PersonDialog

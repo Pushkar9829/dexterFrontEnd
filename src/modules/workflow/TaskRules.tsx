@@ -5,7 +5,21 @@ import { get, put } from '@/lib/api'
 import { errMsg } from '@/lib/helpers'
 import { toast } from '@/lib/toast'
 import { useApi } from '@/lib/useApi'
-import { Alert, Button, Card, CardHeader, DataTable, DetailList, ErrorState, Field, Input, Loading, Modal, PIN_ACTIONS } from '@/ds/ui'
+import {
+  Alert,
+  Button,
+  Card,
+  CardHeader,
+  Choice,
+  DataTable,
+  DetailList,
+  ErrorState,
+  Field,
+  Input,
+  Loading,
+  Modal,
+  PIN_ACTIONS,
+} from '@/ds/ui'
 
 type ModuleRule = {
   module: string
@@ -16,16 +30,29 @@ type ModuleRule = {
   levels: { level: number; designation: string; hours: number }[]
 }
 type NetworkRule = { dueHours: number; remindBefore: number; remindEvery: number; owner: number; master: number; dexter: number }
-type Rules = { modules: ModuleRule[]; network: { rule: NetworkRule; limit: NetworkRule }; canEdit: boolean }
+type Check = { modules: string[]; people: string[] }
+type Rules = {
+  modules: ModuleRule[]
+  network: { rule: NetworkRule; limit: NetworkRule }
+  canEdit: boolean
+  /** Only for an SMF, MF or franchise: its own check before Dexter. */
+  check?: Check
+  checkModules?: { module: string; label: string }[]
+  people?: { id: string; name: string; designation: string }[]
+}
 
 const h = (n: number) => `${n} h`
 const late = (n: number) => (n ? `${n} h late` : 'At the due time')
 const dueText = (r: ModuleRule) => (r.dueHours ? h(r.dueHours) : r.standardDue ? `Standard (${r.standardDue} h)` : 'Standard of the step')
 
+const namesOf = <T extends Record<string, string>>(ids: string[], rows: T[] | undefined, id: keyof T, name: keyof T) =>
+  ids.map((x) => rows?.find((r) => r[id] === x)?.[name] ?? x).join(', ')
+
 export function TaskRules({ network }: { network: boolean }) {
   const q = useApi(() => get<Rules>('/workflow/rules'))
   const [edit, setEdit] = useState<ModuleRule | null>(null)
   const [net, setNet] = useState(false)
+  const [own, setOwn] = useState(false)
   if (q.error) return <ErrorState message={q.error} onRetry={q.reload} />
   if (!q.data) return <Loading />
   const { rule, limit } = q.data.network
@@ -91,6 +118,30 @@ export function TaskRules({ network }: { network: boolean }) {
           />
         </div>
       </Card>
+      {q.data.check ? (
+        <Card>
+          <CardHeader
+            title="Own check before Dexter"
+            description="What your team submits waits for your own check first."
+            action={
+              q.data.canEdit ? (
+                <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setOwn(true)}>
+                  Edit
+                </Button>
+              ) : null
+            }
+          />
+          <div className="p-4">
+            <DetailList
+              items={[
+                { label: 'Checked', value: namesOf(q.data.check.modules, q.data.checkModules, 'module', 'label') || 'Nothing (off)' },
+                { label: 'Checked by', value: namesOf(q.data.check.people, q.data.people, 'id', 'name') || 'Super admin' },
+              ]}
+            />
+          </div>
+        </Card>
+      ) : null}
+      {own ? <CheckDialog rules={q.data} onClose={() => setOwn(false)} onSaved={() => (setOwn(false), q.reload())} /> : null}
       {network ? null : (
         <Card className="shrink-0 overflow-hidden">
           <CardHeader title="Dexter staff, per module" />
@@ -250,5 +301,67 @@ function NetworkDialog(p: { rule: NetworkRule; limit: NetworkRule | null; onClos
       ]}
       save={(v) => put('/workflow/rules', v)}
     />
+  )
+}
+
+function CheckDialog({ rules, onClose, onSaved }: { rules: Rules; onClose: () => void; onSaved: () => void }) {
+  const [v, setV] = useState<Check>(rules.check!)
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+  const flip = (k: keyof Check, id: string) => (on: boolean) =>
+    setV((c) => ({ ...c, [k]: on ? [...c[k], id] : c[k].filter((x) => x !== id) }))
+  // someone who has left, or whose role no longer opens the tasks, is dropped on the next save
+  const team = rules.people ?? []
+  const save = async () => {
+    setBusy(true)
+    setProblem('')
+    try {
+      await put('/workflow/rules/check', { modules: v.modules, people: v.people.filter((id) => team.some((p) => p.id === id)) })
+      toast('Own check saved.')
+      onSaved()
+    } catch (x) {
+      setProblem(errMsg(x, 'The check was not saved.'))
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      size="xl"
+      title="Own check before Dexter"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button icon="check" loading={busy} onClick={save}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {problem ? <Alert tone="error">{problem}</Alert> : null}
+        <Field label="Entries to check" hint="Nothing chosen = the check is off. Entries of the super admin go to Dexter at once.">
+          <div className="flex flex-wrap gap-1.5">
+            {(rules.checkModules ?? []).map((m) => (
+              <Choice key={m.module} checked={v.modules.includes(m.module)} onChange={flip('modules', m.module)}>
+                {m.label}
+              </Choice>
+            ))}
+          </div>
+        </Field>
+        <Field label="Who checks" hint="Nobody chosen = the super admin. The super admin can always check.">
+          <div className="flex flex-wrap gap-1.5">
+            {team.map((p) => (
+              <Choice key={p.id} checked={v.people.includes(p.id)} onChange={flip('people', p.id)}>
+                {`${p.name} · ${p.designation}`}
+              </Choice>
+            ))}
+          </div>
+        </Field>
+      </div>
+    </Modal>
   )
 }

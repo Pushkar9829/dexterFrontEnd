@@ -77,8 +77,8 @@ const under = (p: string, prefix: string) => p === prefix || p.startsWith(`${pre
 export function networkBlock(at: string, me: Pick<AccessMeData, 'superAdmin' | 'keys' | 'organisation'>): string | null {
   const path = at === '/franchise' ? '/franchise/master-data' : at // the list and its records under one address
   if (path === '/' || ALWAYS.some((x) => under(path, x))) return null
-  if (path === '/governance/users-access')
-    return me.organisation?.superAdmin ? null : 'Only the super admin of your organisation can manage its team.'
+  if (path === '/governance/users-access' || path === '/governance/security-audit')
+    return me.organisation?.superAdmin ? null : 'Only the super admin of your organisation can open this.'
   const page = CLOSED.some((x) => under(path, x)) ? undefined : PAGES.find(([p]) => under(path, p))
   if (!page) return 'This part of the CRM is not open to your organisation.'
   return ['View', 'View Own'].some((a) => allows(me, page[1], a))
