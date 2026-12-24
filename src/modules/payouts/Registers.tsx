@@ -36,6 +36,8 @@ import {
 import { CRISP_SCOPE, Button, Card, Input, Modal, PageHeader } from '@/ds/ui'
 import { fmtDay } from '@/lib/format'
 import { Tabs } from '@/ds/kit'
+import { isNetworkCrm } from '@/lib/auth'
+import ReleasedPayouts from './ReleasedPayouts'
 import { AreaTabs, NoteLine, PayoutDataNotice, dateTime } from './shared'
 import { BAR, FIn, FSel, Kv, Pill, RowSel, XTable, type XCol, type XFilter } from './table'
 import { Table } from '@/ds/Table'
@@ -203,7 +205,11 @@ export function FrDetail({ row, onClose }: { row: FrRow; onClose: () => void }) 
 
 // ── Franchisee payout register ───────────────────────────────────────────
 type RegRow = { r: FrRow; l: PayoutLine }
+/** An SMF / MF / franchise sees the released payouts of its network; the register itself is Dexter's working paper. */
 export function FranchiseRegister() {
+  return isNetworkCrm() ? <ReleasedPayouts /> : <FranchisePayouts />
+}
+function FranchisePayouts() {
   const { m, month, get, set } = useRegisterFilters()
   const role = useRole()
   const showPan = accessCan('finance.payouts', 'Edit', FIN_ROLES.includes(role), role)

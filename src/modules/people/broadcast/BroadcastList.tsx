@@ -1,4 +1,6 @@
+import AnnouncementInbox from './AnnouncementInbox'
 import BroadcastMis from './BroadcastMis'
+import { isNetworkCrm } from '@/lib/auth'
 import { isReportView } from '@/lib/reportView'
 import { accessCanChain } from '@/lib/access'
 import { useEffect, useState } from 'react'
@@ -73,6 +75,7 @@ export { isOwnBroadcast }
 
 /** MIS & Reports has its own view-only page (BroadcastMis); the register is for the Communication Hub. */
 export default function BroadcastList(props: { preset?: string }) {
+  if (isNetworkCrm()) return <AnnouncementInbox /> // an SMF, MF or franchise reads what was sent to it
   return isReportView() ? <BroadcastMis /> : <BroadcastRegister {...props} />
 }
 

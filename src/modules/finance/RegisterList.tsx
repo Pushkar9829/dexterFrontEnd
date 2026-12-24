@@ -6,6 +6,8 @@ import { del, get, patch, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
 import { useRole } from '@/lib/rbac'
+import { isNetworkCrm } from '@/lib/auth'
+import { routeGate } from '@/shell/access'
 import { useReportMode } from '@/lib/useReportMode'
 import {
   CRISP_CARD,
@@ -116,10 +118,13 @@ export function ViewOnlyBanner() {
   const role = useRole()
   if (isReportView()) return null
   if (allow('Create') || allow('Edit') || allow('Approve')) return null
+  const text = isNetworkCrm()
+    ? 'View only: Dexter enters and approves these records.'
+    : `View only: your role (${role}) cannot create, edit or approve in Finance.`
   return (
     <Alert tone="warning" className="mb-2 shrink-0 !py-1.5 text-label">
-      <span className="block truncate" title={`Your role (${role}) cannot create, edit or approve in Finance.`}>
-        View only: your role ({role}) cannot create, edit or approve in Finance.
+      <span className="block truncate" title={text}>
+        {text}
       </span>
     </Alert>
   )
@@ -168,6 +173,7 @@ function RegisterDesk({ cfg, report: reportProp = false }: { cfg: Register; repo
   const navigate = useNavigate()
   const toast = useToast()
   const allow = useCanIn('Finance')
+  const role = useRole()
   const { isReport } = useReportMode()
   const report = reportProp || isReport
   const departments = useDepartments()
@@ -599,7 +605,7 @@ function RegisterDesk({ cfg, report: reportProp = false }: { cfg: Register; repo
                 <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
                   Refresh
                 </Button>
-                {!report && RELATED[cfg.key] ? (
+                {!report && RELATED[cfg.key] && !routeGate(RELATED[cfg.key]!.to.split('?')[0], role) ? (
                   <LinkButton variant="brand-outline" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
                     {RELATED[cfg.key]!.label}
                   </LinkButton>

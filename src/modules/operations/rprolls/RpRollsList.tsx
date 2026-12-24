@@ -11,6 +11,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
 import { accessCan } from '@/lib/access'
+import { isNetworkCrm } from '@/lib/auth'
 import { downloadCsv } from '@/lib/export'
 import { readTable } from '@/modules/payouts/monthly/parse'
 import {
@@ -128,6 +129,7 @@ function DeliveryBadge({ status }: { status: string }) {
 }
 
 export default function RpRollsList() {
+  const net = isNetworkCrm() // an SMF, MF or franchise follows its dispatches; Dexter enters them
   const machineLabel = useMasterLabel('rpMachineTypes')
   const navigate = useNavigate()
   const role = useRole()
@@ -310,20 +312,26 @@ export default function RpRollsList() {
             <Button variant="secondary" size="sm" icon="file" disabled={!total} onClick={() => exportCsv('excel')}>
               For Excel
             </Button>
-            <Button variant="secondary" size="sm" icon="mail" onClick={() => setEmailOpen(true)}>
-              Email
-            </Button>
-            <Button variant="secondary" size="sm" icon="layers" onClick={() => setUploadOpen(true)}>
-              Bulk upload
-            </Button>
-            <Button size="sm" icon="plus" onClick={() => navigate('/operations/rp-rolls/entry')}>
-              RP roll request
-            </Button>
+            {net ? null : (
+              <>
+                <Button variant="secondary" size="sm" icon="mail" onClick={() => setEmailOpen(true)}>
+                  Email
+                </Button>
+                <Button variant="secondary" size="sm" icon="layers" onClick={() => setUploadOpen(true)}>
+                  Bulk upload
+                </Button>
+                <Button size="sm" icon="plus" onClick={() => navigate('/operations/rp-rolls/entry')}>
+                  RP roll request
+                </Button>
+              </>
+            )}
           </>
         }
       />
       {(() => {
-        const note = `Manage RP roll dispatch, courier and delivery details.${!apiEnabled ? ' Sample data — not saved to the server: without a server connection this register is a demo sheet kept in this browser only.' : ''}`
+        const note = net
+          ? 'RP roll dispatches to your sites, with courier and delivery details.'
+          : `Manage RP roll dispatch, courier and delivery details.${!apiEnabled ? ' Sample data — not saved to the server: without a server connection this register is a demo sheet kept in this browser only.' : ''}`
         return (
           <div className="-mt-1 mb-2 flex shrink-0 items-center gap-3 text-label">
             <p className={`min-w-0 flex-1 truncate ${apiEnabled ? 'text-muted' : 'text-warning-700'}`} title={note}>
@@ -538,7 +546,7 @@ export default function RpRollsList() {
                     >
                       View
                     </Button>
-                    {apiEnabled ? (
+                    {net ? null : apiEnabled ? (
                       <Button
                         size="sm"
                         icon="edit"
@@ -565,16 +573,18 @@ export default function RpRollsList() {
                         Edit
                       </Button>
                     )}
-                    <Button
-                      size="sm"
-                      icon="trash"
-                      aria-label={`Delete ${r.atmId}`}
-                      title="Delete record"
-                      onClick={(e: React.MouseEvent) => (e.stopPropagation(), askDelete(r))}
-                      variant="danger-outline"
-                    >
-                      Delete
-                    </Button>
+                    {net ? null : (
+                      <Button
+                        size="sm"
+                        icon="trash"
+                        aria-label={`Delete ${r.atmId}`}
+                        title="Delete record"
+                        onClick={(e: React.MouseEvent) => (e.stopPropagation(), askDelete(r))}
+                        variant="danger-outline"
+                      >
+                        Delete
+                      </Button>
+                    )}
                   </span>
                 ),
               },
@@ -645,9 +655,11 @@ function ViewModal({ record: r, onClose, onEdit }: { record: RpRollRecord; onClo
       onClose={onClose}
       footer={
         <>
-          <Button variant="edit-outline" icon="edit" onClick={onEdit}>
-            Edit in entry form
-          </Button>
+          {isNetworkCrm() ? null : (
+            <Button variant="edit-outline" icon="edit" onClick={onEdit}>
+              Edit in entry form
+            </Button>
+          )}
           <Button icon="x" variant="secondary" onClick={onClose}>
             Close
           </Button>

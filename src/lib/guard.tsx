@@ -7,6 +7,7 @@ import { createStore } from './store'
 import { ACTIONS, ROLES, can, currentRole, onServerRights, useRole, usePerms, type Action, type Role } from './rbac'
 import { LEGACY_MODULE_KEY, accessCan } from './access'
 import { toast } from './toast'
+import { boxRight } from '@/shell/networkPages'
 
 export type AppModule =
   'Legal' | 'Finance' | 'Onboarding' | 'Franchise' | 'Tasks' | 'Reports' | 'HRMS' | 'Email' | 'Broadcast' | 'Users' | 'Complaints' | 'Setup'
@@ -130,7 +131,7 @@ onServerRights((r) => {
 export function canIn(module: AppModule, action: Action, role: Role = currentRole()): boolean {
   // engine 'new': the module's canonical catalogue key decides (same mapping as the server's requireRight)
   return accessCan(
-    LEGACY_MODULE_KEY[module],
+    boxRight(action) ?? LEGACY_MODULE_KEY[module],
     action,
     () => {
       if (role === 'Super Admin') return true

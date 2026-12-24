@@ -6,6 +6,7 @@
 //   HR Payments        → Staff Salary | Expenses
 // Each box opens the next level; boxes the role cannot open are left out (same rules as the sidebar).
 import { useRole } from '@/lib/rbac'
+import { isNetworkCrm } from '@/lib/auth'
 import { routeGate } from '@/shell/access'
 import { CRISP_SCOPE, PageHeader } from '@/ds/ui'
 import { HubTiles } from '@/shell/HubTiles'
@@ -81,7 +82,7 @@ export function SettlementBankHub() {
       breadcrumbs={[{ label: 'Account Management', to: '/finance/account-management' }]}
       links={[
         {
-          to: '/finance/settlement-account',
+          to: isNetworkCrm() ? '/finance/account-mapping' : '/finance/settlement-account',
           label: 'Account Mapping',
           icon: 'arrowLeftRight',
           desc: 'Map the settlement account of an ATM: WLA, Axis indent or ICICI SR',

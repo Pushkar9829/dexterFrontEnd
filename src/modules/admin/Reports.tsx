@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, del } from '@/lib/api'
-import { getSession } from '@/lib/auth'
+import { getSession, isNetworkCrm } from '@/lib/auth'
 import { downloadCsv } from '@/lib/export'
 import { canIn, guardAct, useModuleRights } from '@/lib/guard'
 import { useRole, type Role } from '@/lib/rbac'
@@ -115,14 +115,22 @@ function reportBlock(id: string, role: Role): string | null {
 export function ReportsCatalogue() {
   const navigate = useNavigate()
   const role = useRole()
-  const entries = useMemo(() => ENTRIES.filter((e) => !reportBlock(e.key, role)), [role])
-  const groups = useMemo(() => [...new Set(entries.map((e) => e.group))], [entries])
   const [live, setLive] = useState<Set<string> | null>(null)
   const [modal, setModal] = useState<'schedules' | 'saved' | null>(null)
   useEffect(() => {
     if (!apiEnabled) return
     backendReportIds().then(setLive, () => setLive(new Set()))
   }, [])
+  // an SMF / MF / franchise has the registers it may open and the data reports the server runs on its own network
+  const net = isNetworkCrm()
+  const entries = useMemo(
+    () =>
+      ENTRIES.filter((e) => !reportBlock(e.key, role)).filter(
+        (e) => !net || (e.kind === 'Data report' ? !!live?.has(e.key) : !routeGate(e.to.split('?')[0], role)),
+      ),
+    [role, net, live],
+  )
+  const groups = useMemo(() => [...new Set(entries.map((e) => e.group))], [entries])
   const columns: Col<Entry>[] = [
     {
       key: 'name',
@@ -191,14 +199,16 @@ export function ReportsCatalogue() {
         ]}
         filters={[{ key: 'group', label: 'Category', options: groups, get: (e) => e.group, width: 'w-48' }]}
         actions={
-          <>
-            <Button size="sm" variant="secondary" icon="calendar" onClick={() => setModal('schedules')}>
-              Scheduled exports
-            </Button>
-            <Button size="sm" variant="secondary" icon="star" onClick={() => setModal('saved')}>
-              Saved views
-            </Button>
-          </>
+          net ? null : (
+            <>
+              <Button size="sm" variant="secondary" icon="calendar" onClick={() => setModal('schedules')}>
+                Scheduled exports
+              </Button>
+              <Button size="sm" variant="secondary" icon="star" onClick={() => setModal('saved')}>
+                Saved views
+              </Button>
+            </>
+          )
         }
         onRowClick={(e) => navigate(e.to)}
         emptyTitle="No reports"
@@ -403,10 +413,12 @@ export function ReportView() {
         singleLine
         actions={
           <>
-            <Button size="sm" variant="ghost" icon="star" onClick={() => setSaving(true)}>
-              Save view
-            </Button>
-            {canExport ? (
+            {isNetworkCrm() ? null : (
+              <Button size="sm" variant="ghost" icon="star" onClick={() => setSaving(true)}>
+                Save view
+              </Button>
+            )}
+            {canExport && !isNetworkCrm() ? (
               <>
                 <Button size="sm" variant="ghost" icon="calendar" onClick={() => setScheduling(true)}>
                   Schedule

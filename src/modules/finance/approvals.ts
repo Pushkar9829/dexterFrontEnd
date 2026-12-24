@@ -7,6 +7,7 @@ import { get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { useRole, type Action } from '@/lib/rbac'
 import { useAccess, ownEntryOk } from '@/lib/access'
+import { isNetworkCrm } from '@/lib/auth'
 import { isTwoStage, type FinRec } from './lib'
 
 export type Chain = { verify: string[]; approve: string[] }
@@ -17,6 +18,7 @@ export const invalidateChains = () => {
   cache = null
 }
 export function loadChains() {
+  if (isNetworkCrm()) return Promise.resolve<Record<string, Chain>>({}) // who approves is Dexter's own setting
   cache ??= get<{ items: ({ key: string } & Chain)[] }>('/finance/approval-chain')
     .then((r) => Object.fromEntries(r.items.map((i) => [i.key, { verify: i.verify, approve: i.approve }])))
     .catch(() => ({}) as Record<string, Chain>)

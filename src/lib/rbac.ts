@@ -3,6 +3,7 @@
 import { toAccessPath } from './pathAlias'
 import { useSyncExternalStore } from 'react'
 import { getSession, isNetworkCrm, setSessionRole } from './auth'
+import { boxRight } from '@/shell/networkPages'
 import { apiEnabled } from './api'
 import { BASELINE_KEY, accessCan, allows, engineActive } from './access'
 
@@ -135,7 +136,7 @@ export function usePerms() {
 
 /** Global (baseline) action right. Engine 'new': Identity & Access › Access control › Baseline action rights (lib/access). */
 export const can = (action: Action, role: Role = currentRole()) =>
-  accessCan(BASELINE_KEY, action, () => (perms[role] ?? []).includes(action), role)
+  accessCan(boxRight(action) ?? BASELINE_KEY, action, () => (perms[role] ?? []).includes(action), role)
 /** Master Data level. Engine 'new': derived from the master-data catalogue keys (overview = full, else the part). */
 export const masterAccess = (role: Role = currentRole()): MasterAccess => {
   const m = engineActive(role)

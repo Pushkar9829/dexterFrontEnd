@@ -1,4 +1,5 @@
 import { onLiveChange } from '@/lib/live'
+import { isNetworkCrm } from '@/lib/auth'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
@@ -427,8 +428,13 @@ export default function LegalDocuments() {
             label: DOC_META[k].short,
             count: counts.ready ? (counts.byKind[k] ?? 0) : undefined,
           })),
-          { value: 'PVC', label: 'PVC' },
-          { value: NOTICE_TAB, label: 'Notice' },
+          // police checks and notices are Dexter's own registers
+          ...(isNetworkCrm()
+            ? []
+            : [
+                { value: 'PVC', label: 'PVC' },
+                { value: NOTICE_TAB, label: 'Notice' },
+              ]),
         ]}
       />
 

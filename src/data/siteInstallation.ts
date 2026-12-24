@@ -16,7 +16,7 @@ import { siteStore, updateSite, type Site, type StepState, type TisDetails } fro
 import { franchiseStore, dossierFor } from './franchises'
 import { apiEnabled, api, get, post, put, patch as apiPatch, uploadFile } from '@/lib/api'
 import { createLoader, errMsg, fetchAll, toastError } from './bizApi'
-import { ownPapersClosed } from '@/lib/access'
+import { accessCan, ownPapersClosed } from '@/lib/access'
 
 // ── Types ────────────────────────────────────────────────────────────────
 export type StageKey = 'info' | 'tis' | 'readiness' | 'equipment' | 'activation' | 'documentation' | 'final'
@@ -1546,8 +1546,9 @@ function remote(id: string, fn: () => Promise<unknown>) {
 }
 
 export const installLoader = createLoader('site installations', async () => {
-  if (isNetworkCrm() || (await ownPapersClosed())) return // installations are not open to the network
-  const franchisee = currentRole() === 'Franchisee'
+  if (await ownPapersClosed()) return // not open in the phone app of a team member
+  if (isNetworkCrm() && !accessCan('projects.installation', 'View', false)) return
+  const franchisee = currentRole() === 'Franchisee' && !isNetworkCrm()
   const [items, cfg] = await Promise.all([
     franchisee ? get<{ items: ApiInstall[] }>('/my/installations').then((r) => r.items) : fetchAll<ApiInstall>('/installations'),
     franchisee

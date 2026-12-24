@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { api, apiEnabled, get, post, uploadFile } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
 import { useCanIn } from '@/lib/guard'
+import { isNetworkCrm } from '@/lib/auth'
 import { useReportMode } from '@/lib/useReportMode'
 import { errMsg } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
@@ -265,7 +266,7 @@ export function StatusPill({ status }: { status: string }) {
 
 /** Signed-in user is a franchise user (API mode): same rule as the current app's legalIsFranchisee(). */
 export function useIsFranchisee() {
-  return useRole() === 'Franchisee' && apiEnabled
+  return useRole() === 'Franchisee' && apiEnabled && !isNetworkCrm() // in the CRM the network reads the staff lists, limited to its own sites
 }
 
 /**
@@ -300,7 +301,9 @@ export function ViewOnlyNote() {
   const text = a.franchisee
     ? "Your franchise's legal records. Ask the legal team for any correction."
     : a.viewOnly
-      ? 'View only: your role cannot create, edit or approve in Legal.'
+      ? isNetworkCrm()
+        ? 'View only: Dexter prepares and approves these papers.'
+        : 'View only: your role cannot create, edit or approve in Legal.'
       : null
   if (!text) return null
   // One slim line (full text in the tooltip when it is cut).
