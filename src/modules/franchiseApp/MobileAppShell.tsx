@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { Sparkles } from 'lucide-react'
 
 import { DEMO_MOBILE_USERS, type MobileUser } from './data/mobileMockData'
@@ -30,13 +30,18 @@ import { MobileOperationsScreen } from './screens/MobileOperationsScreen'
 import { MobileProfileScreen } from './screens/MobileProfileScreen'
 import { MobileTermsScreen } from './screens/MobileTermsScreen'
 import { MobilePrivacyScreen } from './screens/MobilePrivacyScreen'
-import { JourneyView } from './components/LiveViews'
+import { MobileIndentConfirmationScreen } from './screens/MobileIndentConfirmationScreen'
+import { MobileCashBalanceScreen } from './screens/MobileCashBalanceScreen'
+import { syncFranchiseContext, useMobileUser } from '@/mobile/data/mobileSession'
+import { useFranchiseBroadcasts, useMobileAlerts } from '@/mobile/data/mobileFeeds'
+import { nativeApp } from '@/mobile/data/nativeApp'
+import { syncMySites } from '@/mobile/syncSites'
+import { clearAccessMe, loadAccessMe } from '@/lib/access'
 
 type ScreenId =
   | 'login'
   | 'home'
   | 'sites'
-  | 'journey'
   | 'operations'
   | 'payout'
   | 'more'
@@ -79,7 +84,6 @@ export function MobileAppShell() {
 
   // Urgent Popup Notification (Section 15 in PDF)
   const [showPopupNotification, setShowPopupNotification] = useState(false)
-  const [popupAcknowledged, setPopupAcknowledged] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -95,14 +99,47 @@ export function MobileAppShell() {
     }
   }, [])
 
-  // Handle Role Switching
+  // Same start-up as the /mobile app: the shared stores (sites, CBR, EOD, legal, finance) are scoped to this franchise.
+  const session = useMobileUser()
+  useEffect(() => {
+    syncFranchiseContext(session)
+  }, [session])
+  useEffect(() => {
+    if (!isAuthenticated) return clearAccessMe()
+    syncMySites().catch(() => undefined)
+    loadAccessMe(true)
+  }, [isAuthenticated])
+
+  // Signed out elsewhere (session ended, another device): back to the login screen
+  useEffect(() => {
+    if (session || !isAuthenticated) return
+    setIsAuthenticated(false)
+    setCurrentScreen('login')
+  }, [session, isAuthenticated])
+
+  // The phone's own Back button goes one screen back instead of closing the app
+  const pushed = useRef(0)
+  const goBack = useRef(() => {})
+  useEffect(() => {
+    const onPop = () => {
+      pushed.current = Math.max(0, pushed.current - 1)
+      goBack.current()
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // Handle Role Switching: the role comes from the login, so another role needs its own login
   const handleRoleChange = (roleKey: 'franchise' | 'team_leader' | 'admin') => {
-    setCurrentUser(DEMO_MOBILE_USERS[roleKey])
+    if (roleKey !== currentUser.role)
+      alert('You are signed in as a franchise partner. Log out and sign in with that login to change the role.')
   }
 
   // Navigation handler
   const navigateTo = (screen: ScreenId) => {
     setScreenHistory((prev) => [...prev, currentScreen])
+    window.history.pushState(window.history.state, '')
+    pushed.current += 1
     setCurrentScreen(screen)
 
     // Map screen to tab
@@ -114,7 +151,8 @@ export function MobileAppShell() {
   }
 
   // Back button handler
-  const handleBack = () => {
+  const handleBack = () => (pushed.current > 0 ? window.history.back() : showPrevious())
+  const showPrevious = () => {
     if (screenHistory.length > 0) {
       const prev = screenHistory[screenHistory.length - 1]
       setScreenHistory((prevHist) => prevHist.slice(0, -1))
@@ -129,6 +167,10 @@ export function MobileAppShell() {
       setCurrentTab('home')
     }
   }
+
+  useEffect(() => {
+    goBack.current = () => isAuthenticated && showPrevious()
+  })
 
   // Bottom Nav Tab Click
   const handleTabChange = (tab: MobileTab) => {
@@ -193,14 +235,16 @@ export function MobileAppShell() {
         return <MobileMoreScreen onNavigate={(s) => navigateTo(s as ScreenId)} searchQuery={headerSearch} />
       case 'sites':
         return <MobileSitesScreen />
-      case 'journey':
-        return <JourneyView onBack={() => navigateTo('more')} />
       case 'accounts':
         return <MobileAccountsScreen onBackToMore={() => navigateTo('more')} />
       case 'legal':
         return <MobileLegalScreen onBackToMore={() => navigateTo('more')} />
       case 'complaints':
         return <MobileComplaintsScreen />
+      case 'indent-confirmation':
+        return <MobileIndentConfirmationScreen onBackToMore={() => navigateTo('more')} />
+      case 'cash-balance':
+        return <MobileCashBalanceScreen onBackToMore={() => navigateTo('more')} />
       case 'cbr':
         return <MobileCbrScreen onBackToMore={() => navigateTo('more')} />
       case 'eod':
@@ -266,7 +310,9 @@ export function MobileAppShell() {
           )}
 
           {/* Screen Display Bezel */}
-          <div className="relative flex-1 w-full bg-slate-50 sm:rounded-[42px] overflow-hidden flex flex-col select-none">
+          <div
+            className={`relative flex-1 w-full bg-slate-50 sm:rounded-[42px] overflow-hidden flex flex-col select-none ${nativeApp ? 'pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : ''}`}
+          >
             {/* Dynamic Island Pill (iPhone style) */}
             {useDeviceFrame && (
               <div className="absolute top-2 left-1/2 -translate-x-1/2 z-50 h-5 w-24 rounded-full bg-black hidden sm:flex items-center justify-between px-2.5 pointer-events-none">
@@ -277,7 +323,7 @@ export function MobileAppShell() {
 
             {/* Mobile Header (App Bar) */}
             {isAuthenticated && currentScreen !== 'login' && (
-              <MobileHeader
+              <LiveHeader
                 user={currentUser}
                 title={screenTitles[currentScreen]}
                 showBack={showBack}
@@ -314,41 +360,58 @@ export function MobileAppShell() {
             />
 
             {/* Popup Notification Dialog (Section 15 of PDF) */}
-            {showPopupNotification && (
-              <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-                <div className="w-full max-w-xs rounded-3xl bg-white p-5 shadow-2xl animate-in zoom-in-95">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 mb-3">
-                    <Sparkles size={20} />
-                  </div>
-                  <h3 className="font-extrabold text-sm text-[#0B2A6B]">Important Franchise Circular</h3>
-                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                    Welcome to Dexter India Mobile ERP. Please note that CBR cash loading must be submitted daily before 8:00 PM for timely
-                    next-day fund disbursement.
-                  </p>
-
-                  <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={popupAcknowledged}
-                      onChange={(e) => setPopupAcknowledged(e.target.checked)}
-                      className="rounded text-blue-600"
-                    />
-                    <span>I acknowledge and confirm</span>
-                  </label>
-
-                  <button
-                    disabled={!popupAcknowledged}
-                    onClick={() => setShowPopupNotification(false)}
-                    className="mt-4 w-full h-10 rounded-xl bg-blue-600 text-white font-bold text-xs disabled:opacity-40"
-                  >
-                    Proceed to App
-                  </button>
-                </div>
-              </div>
-            )}
+            {showPopupNotification && isAuthenticated && <CircularPopup onClose={() => setShowPopupNotification(false)} />}
           </div>
         </div>
       </main>
+    </div>
+  )
+}
+
+/** Header with the real number of unread notifications (the feeds only load once someone is signed in). */
+function LiveHeader(props: ComponentProps<typeof MobileHeader>) {
+  const { unread } = useMobileAlerts()
+  return <MobileHeader {...props} unreadAlertsCount={unread} />
+}
+
+/** Pop-up after sign-in: the newest urgent circular still to acknowledge, otherwise the daily CBR reminder. */
+function CircularPopup({ onClose }: { onClose: () => void }) {
+  const { list, acks, acknowledge } = useFranchiseBroadcasts()
+  const [popupAcknowledged, setPopupAcknowledged] = useState(false)
+  const urgent = list.find((b) => b.ackRequired && (b.priority === 'Critical' || b.priority === 'Urgent') && !acks[b.id])
+  return (
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-xs rounded-3xl bg-white p-5 shadow-2xl animate-in zoom-in-95">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 mb-3">
+          <Sparkles size={20} />
+        </div>
+        <h3 className="font-extrabold text-sm text-[#0B2A6B]">{urgent?.title ?? 'Important Franchise Circular'}</h3>
+        <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+          {urgent?.message ??
+            'Welcome to Dexter India Mobile ERP. Please note that CBR cash loading must be submitted daily before 8:00 PM for timely next-day fund disbursement.'}
+        </p>
+
+        <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={popupAcknowledged}
+            onChange={(e) => setPopupAcknowledged(e.target.checked)}
+            className="rounded text-blue-600"
+          />
+          <span>I acknowledge and confirm</span>
+        </label>
+
+        <button
+          disabled={!popupAcknowledged}
+          onClick={() => {
+            if (urgent) void acknowledge(urgent.id)
+            onClose()
+          }}
+          className="mt-4 w-full h-10 rounded-xl bg-blue-600 text-white font-bold text-xs disabled:opacity-40"
+        >
+          Proceed to App
+        </button>
+      </div>
     </div>
   )
 }

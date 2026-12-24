@@ -17,7 +17,7 @@ import { isReportView, reportActions, reportAllows } from './reportView'
 import { useSyncExternalStore } from 'react'
 import { apiEnabled, get } from './api'
 import { getSession } from './auth'
-import { getShowing, onPhoneApp } from './panel'
+import { onPhoneApp } from './panel'
 
 export type AccessEngine = 'legacy' | 'shadow' | 'new'
 export type AccessOverride = {
@@ -152,12 +152,11 @@ export function loadAccessMe(force = false): Promise<AccessMeData | null> {
 }
 export const getAccessMe = () => me
 /**
- * Phone app of a team member, or with a member picked in "Showing": payouts, bank accounts, legal papers, PVC and
+ * Phone app of a team member: payouts, bank accounts, legal papers, PVC and
  * installations are closed there, so their data is not asked for.
  */
 export async function ownPapersClosed(): Promise<boolean> {
   if (!onPhoneApp()) return false
-  if (getShowing()) return true
   const org = (await loadAccessMe().catch(() => null))?.organisation
   return !!org && !org.superAdmin
 }

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Headphones, ArrowLeft, Phone, MessageSquare, Clock, User, AlertCircle, Cpu, Wifi, Zap, Building } from 'lucide-react'
+import { installForSite, useSiteInstallations } from '@/data/siteInstallation'
+import { useMyScope } from '@/mobile/data/mobileSession'
 
 interface MobileContactScreenProps {
   onBackToMore?: () => void
 }
 
-export interface EngineerItem {
+interface EngineerItem {
   category: 'ATM' | 'Network' | 'UPS'
   title: string
   subRole: string
@@ -13,83 +15,17 @@ export interface EngineerItem {
   mobile: string
 }
 
-const SITES_LIST = [
-  { id: 'S-1045', name: 'S-1045 – City Center', atmId: 'ATM7821', location: 'MG Road, Bewar, Mainpuri, UP' },
-  { id: 'S-1046', name: 'S-1046 – Station Road', atmId: 'ATM7822', location: 'Near Bewar Bus Stand, Mainpuri, UP' },
-  { id: 'S-1047', name: 'S-1047 – Highway Plaza', atmId: 'ATM7823', location: 'NH-91 Bypass, Mainpuri, UP' },
+// Level 1: Ground Field Engineers (ATM, Network, UPS); name & mobile number come from the site's mapped engineers
+const LEVEL_1_CARDS: Pick<EngineerItem, 'category' | 'title' | 'subRole'>[] = [
+  { category: 'ATM', title: 'ATM Engineer', subRole: 'Hardware, Cash Dispenser, Cassettes & Machine Terminal' },
+  { category: 'Network', title: 'Network Engineer', subRole: '4G LTE Router, VSAT Antenna, SIM Card & Line Connectivity' },
+  { category: 'UPS', title: 'UPS Engineer', subRole: 'UPS Inverter, Battery Bank Backup, Power Trip & Line Voltage' },
 ]
 
-// Level 1: Ground Field Engineers (ATM, Network, UPS with Name & Mobile Number)
-const LEVEL_1_DATA: Record<string, EngineerItem[]> = {
-  'S-1045': [
-    {
-      category: 'ATM',
-      title: 'ATM Engineer',
-      subRole: 'Hardware, Cash Dispenser, Cassettes & Machine Terminal',
-      name: 'Sanjay Sharma',
-      mobile: '+91 98765 43210',
-    },
-    {
-      category: 'Network',
-      title: 'Network Engineer',
-      subRole: '4G LTE Router, VSAT Antenna, SIM Card & Line Connectivity',
-      name: 'Deepak Verma',
-      mobile: '+91 98112 23344',
-    },
-    {
-      category: 'UPS',
-      title: 'UPS Engineer',
-      subRole: 'UPS Inverter, Battery Bank Backup, Power Trip & Line Voltage',
-      name: 'Rajesh Kumar',
-      mobile: '+91 97234 56789',
-    },
-  ],
-  'S-1046': [
-    {
-      category: 'ATM',
-      title: 'ATM Engineer',
-      subRole: 'Hardware, Cash Dispenser, Cassettes & Machine Terminal',
-      name: 'Amit Yadav',
-      mobile: '+91 98234 56781',
-    },
-    {
-      category: 'Network',
-      title: 'Network Engineer',
-      subRole: '4G LTE Router, VSAT Antenna, SIM Card & Line Connectivity',
-      name: 'Rohan Gupta',
-      mobile: '+91 98345 67892',
-    },
-    {
-      category: 'UPS',
-      title: 'UPS Engineer',
-      subRole: 'UPS Inverter, Battery Bank Backup, Power Trip & Line Voltage',
-      name: 'Manoj Tiwari',
-      mobile: '+91 98456 78903',
-    },
-  ],
-  'S-1047': [
-    {
-      category: 'ATM',
-      title: 'ATM Engineer',
-      subRole: 'Hardware, Cash Dispenser, Cassettes & Machine Terminal',
-      name: 'Pooja Singh',
-      mobile: '+91 98567 89014',
-    },
-    {
-      category: 'Network',
-      title: 'Network Engineer',
-      subRole: '4G LTE Router, VSAT Antenna, SIM Card & Line Connectivity',
-      name: 'Vikas Mehra',
-      mobile: '+91 98678 90125',
-    },
-    {
-      category: 'UPS',
-      title: 'UPS Engineer',
-      subRole: 'UPS Inverter, Battery Bank Backup, Power Trip & Line Voltage',
-      name: 'Sunil Mishra',
-      mobile: '+91 98789 01236',
-    },
-  ],
+/** "9876543210" → "+91 98765 43210"; anything else is shown as stored */
+const showMobile = (v = '') => {
+  const m = /^(?:\+?91|0)?(\d{5})(\d{5})$/.exec(v.replace(/[\s-]/g, ''))
+  return m ? `+91 ${m[1]} ${m[2]}` : v
 }
 
 // Level 2: Same structure (ATM, Network, UPS) but details blank till development
@@ -144,13 +80,35 @@ const LEVEL_3_DATA: EngineerItem[] = [
 
 export function MobileContactScreen({ onBackToMore }: MobileContactScreenProps) {
   const [selectedLevel, setSelectedLevel] = useState<number>(1)
-  const [selectedSite, setSelectedSite] = useState<string>('S-1045')
+  const { sites } = useMyScope()
+  const installations = useSiteInstallations()
+  const [pickedSite, setSelectedSite] = useState<string>('')
 
-  const selectedSiteData = SITES_LIST.find((s) => s.id === selectedSite) || SITES_LIST[0]
+  const site = sites.find((s) => s.siteId === pickedSite) ?? sites[0]
+  const selectedSite = site?.siteId ?? ''
+  const selectedSiteData = {
+    atmId: site?.atmId || '—',
+    location: site ? [...new Set([site.address || site.location, site.district, site.state].filter(Boolean))].join(', ') || '—' : '—',
+  }
+
+  // Engineers of the site: the installation record first, then the engineer mapped to the site
+  const installed = site ? installForSite(installations, site.siteId)?.engineers : undefined
+  const mapped = (category: EngineerItem['category']) => {
+    const type = (site?.engineer?.type ?? '').toUpperCase()
+    return type.includes(category === 'Network' ? 'NET' : category) ? site?.engineer : undefined
+  }
+  const named = {
+    ATM: { name: installed?.atmEngineerName, mobile: installed?.atmEngineerNumber },
+    Network: { name: installed?.networkEngineerName, mobile: installed?.networkEngineerNumber },
+    UPS: { name: installed?.upsEngineerName, mobile: installed?.upsEngineerNumber },
+  }
+  const levelOne: EngineerItem[] = LEVEL_1_CARDS.map((card) => {
+    const eng = named[card.category].name ? named[card.category] : mapped(card.category)
+    return { ...card, name: eng?.name ?? '', mobile: showMobile(eng?.mobile) }
+  })
 
   // Get current engineers according to selected level
-  const currentEngineers: EngineerItem[] =
-    selectedLevel === 1 ? LEVEL_1_DATA[selectedSite] || LEVEL_1_DATA['S-1045'] : selectedLevel === 2 ? LEVEL_2_DATA : LEVEL_3_DATA
+  const currentEngineers: EngineerItem[] = selectedLevel === 1 ? levelOne : selectedLevel === 2 ? LEVEL_2_DATA : LEVEL_3_DATA
 
   return (
     <div className="space-y-4 pb-6 pt-3 px-3 animate-in fade-in">
@@ -213,9 +171,10 @@ export function MobileContactScreen({ onBackToMore }: MobileContactScreenProps) 
           onChange={(e) => setSelectedSite(e.target.value)}
           className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50/70 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
-          {SITES_LIST.map((site) => (
-            <option key={site.id} value={site.id}>
-              {site.name} ({site.atmId})
+          {sites.length === 0 && <option value="">No records yet.</option>}
+          {sites.map((s) => (
+            <option key={s.siteId} value={s.siteId}>
+              {s.siteId} – {s.location} ({s.atmId || '—'})
             </option>
           ))}
         </select>

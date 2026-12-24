@@ -27,8 +27,8 @@ export function MobileLoginScreen({ onLoginSuccess }: MobileLoginScreenProps) {
   // Active demo persona
   const [selectedRole] = useState<'admin' | 'franchise' | 'team_leader'>('franchise')
 
-  // Form credentials (defaulting to admin@dexterindia.com as shown in the inspiration mockup)
-  const [identifier, setIdentifier] = useState('ranjeetpal@gmail.com')
+  // Form credentials (empty: the partner types their own login)
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   // API sign-in: the open OTP challenge (MFA / new device / OTP login) and the last error
   const [challenge, setChallenge] = useState<{ id: string; purpose: OtpPurpose; to: string } | null>(null)
@@ -737,10 +737,13 @@ export function MobileLoginScreen({ onLoginSuccess }: MobileLoginScreenProps) {
 
             <button
               type="button"
-              onClick={() => setShowSupportModal(false)}
+              onClick={() => {
+                setShowSupportModal(false)
+                alert('Please sign in first, then open the help desk from the menu.')
+              }}
               className="w-full h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
             >
-              Sign in to raise a ticket
+              Open In-App Help Ticket Desk
             </button>
           </div>
         </div>

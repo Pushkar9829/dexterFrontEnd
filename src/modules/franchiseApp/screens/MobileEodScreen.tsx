@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
   ArrowLeft,
@@ -14,147 +14,287 @@ import {
   Mic,
   MicOff,
 } from 'lucide-react'
-import { INITIAL_EOD_RECORDS, type EodRecord } from '../data/mobileMockData'
-import { CbrPopupModal } from '../components/CbrPopupModal'
+import { todayIso } from '@/lib/format'
+import { amountOf, cbrMaster, dailyForSite, dailyStore, reconcile } from '@/data/cbr'
+import { clMaster } from '@/data/cashLoadingRegisterStore'
+import {
+  CBR_DENOMS,
+  cbrSummaryOf,
+  createEodRequestAsync,
+  crmEodSites,
+  dispenserEodSites,
+  eodFundingOf,
+  eodLoader,
+  frUser,
+  isDispenserSite,
+  markDispenserEodAsync,
+  purposeOf,
+  purposeType,
+  useEod,
+  validateEodRequest,
+  type EodPurpose,
+  type EodRequestInput,
+  type EodStage,
+} from '@/data/eodStore'
+import { ACK_TEXT } from '@/data/workflow'
+import { fmtDate, useMyScope } from '@/mobile/data/mobileSession'
+import { useVoiceTyping } from '@/mobile/voice'
+import { CbrPopupModal, type CvrDetails } from '../components/CbrPopupModal'
 
 interface MobileEodScreenProps {
   onBackToMore?: () => void
 }
 
+/** Form purposes → purposes of the server. */
+const PURPOSES: Record<string, EodPurpose> = {
+  'Routine EOD': 'Routine EOD',
+  'Cash Audit': 'Cash Audit',
+  'Monthly EOD': 'Monthly Cash Audit EOD',
+}
+
+type EodStatus = 'Submitted' | 'In Progress' | 'Approved' | 'Returned' | 'Rejected' | 'Done'
+/** Server stages → the status shown in the history. */
+const STATUS_OF: Record<EodStage, EodStatus> = {
+  'Exception Review': 'Submitted',
+  'Pending Verification': 'Submitted',
+  'Returned for Correction': 'Returned',
+  'Docket Generated': 'In Progress',
+  'OTC Generated': 'In Progress',
+  'Vault Opened': 'In Progress',
+  'Cash Acknowledged': 'In Progress',
+  Approved: 'Approved',
+  Rejected: 'Rejected',
+}
+
+interface EodHistoryItem {
+  id: string
+  eodNo: string
+  docketNo: string
+  atmId: string
+  date: string
+  eodDate: string
+  purpose: string
+  siteType: string
+  status: EodStatus
+  remark: string
+}
+
+const MAX_SLIP_BYTES = 5 * 1024 * 1024
+
+/** Draft of the form on this phone, one per franchise (the slip file cannot be kept). */
+interface EodDraft {
+  atmId: string
+  purpose: string
+  eodDate: string
+  cbrSummary: string
+  remark: string
+  cvrDetails: CvrDetails | null
+}
+const draftKey = (frId: string) => `dexter.franchiseApp.eod.draft.${frId}`
+function readDraft(frId: string): EodDraft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(frId)) ?? 'null') as EodDraft | null
+    // a cash count belongs to its day
+    return d && d.eodDate !== todayIso() ? { ...d, cbrSummary: '', cvrDetails: null } : d
+  } catch {
+    return null
+  }
+}
+function clearDraft(frId: string) {
+  try {
+    localStorage.removeItem(draftKey(frId))
+  } catch {
+    // ignore
+  }
+}
+
 export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
   const [activeTab, setActiveTab] = useState<'form' | 'history'>('form')
-  const [eodRecords, setEodRecords] = useState<EodRecord[]>(INITIAL_EOD_RECORDS)
+  const { frId, franchise: myFranchise, sites } = useMyScope()
+  const { records, history } = useEod()
+  const { loaded, error: loadError } = eodLoader.use()
+  const cbrRecords = cbrMaster.store.use()
+  const clRecords = clMaster.store.use()
+  dailyStore.use() // draws again when the daily CBR figures arrive
+
+  // ATMs with an EOD: CRM machines send a request, NCR / Perto machines are marked done
+  const eodSites = useMemo(() => [...crmEodSites(sites), ...dispenserEodSites(sites)], [sites])
 
   // Form state matching 7.38.16 AM.jpeg
-  const [atmId, setAtmId] = useState('AXIS277823')
-  const [franchise] = useState('Naveen Singh')
-  const [machine] = useState('C2300')
-  const [modelNo] = useState('HYN0108947')
-  const [purpose, setPurpose] = useState('Routine EOD')
-  const [siteType, setSiteType] = useState('FTM')
-  const [eodDate] = useState('10-11-2025')
-  const [cbrSummary, setCbrSummary] = useState('Available & Adjusted')
-  const [counterSlipUploaded, setCounterSlipUploaded] = useState(false)
-  const [remark, setRemark] = useState('EOD completed successfully.')
-  const [isListening, setIsListening] = useState(false)
-  const recognitionRef = useRef<any>(null)
-
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop()
-        } catch {
-          // ignore
-        }
-      }
-    }
-  }, [])
-
-  const toggleVoiceTyping = () => {
-    if (isListening) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop()
-        } catch {
-          // ignore
-        }
-      }
-      setIsListening(false)
-      return
-    }
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-
-    if (!SpeechRecognition) {
-      const fallbackPhrases = [
-        'EOD reconciliation completed with no cash physical discrepancy.',
-        'Physical cash tallied with counter slip balance.',
-        'Routine EOD performed and verified on portal.',
-        'Admin counter slip matched with CBR report.',
-      ]
-      const randomPhrase = fallbackPhrases[Math.floor(Math.random() * fallbackPhrases.length)]
-      setRemark((prev) => (prev ? `${prev} ${randomPhrase}` : randomPhrase))
-      alert('Voice typing is not directly supported in this browser window. Simulated sample voice remark added!')
-      return
-    }
-
-    try {
-      const recognition = new SpeechRecognition()
-      recognitionRef.current = recognition
-      recognition.continuous = false
-      recognition.interimResults = false
-      recognition.lang = 'en-IN'
-
-      recognition.onstart = () => {
-        setIsListening(true)
-      }
-
-      recognition.onresult = (event: any) => {
-        const transcript = event.results?.[0]?.[0]?.transcript
-        if (transcript) {
-          setRemark((prev) => (prev ? `${prev} ${transcript}` : transcript))
-        }
-      }
-
-      recognition.onerror = (event: any) => {
-        console.error('Speech recognition error:', event.error)
-        setIsListening(false)
-        if (event.error === 'not-allowed') {
-          alert('Microphone access was denied. Please allow microphone permission in your browser settings.')
-        }
-      }
-
-      recognition.onend = () => {
-        setIsListening(false)
-      }
-
-      recognition.start()
-    } catch (err) {
-      console.error('Failed to start speech recognition:', err)
-      setIsListening(false)
-    }
-  }
+  const [draft] = useState(() => readDraft(frId))
+  const [pickedAtm, setPickedAtm] = useState(draft?.atmId ?? '')
+  const site = eodSites.find((s) => s.atmId === pickedAtm) ?? eodSites[0]
+  const atmId = site?.atmId ?? ''
+  const franchise = myFranchise?.name || '—'
+  const machine = site?.machineType || '—'
+  const modelNo = site?.modelNo || '—'
+  const [purpose, setPurpose] = useState(draft?.purpose ?? 'Routine EOD')
+  const siteType = site?.siteType ?? ''
+  const eodDate = todayIso()
+  const [cbrSummary, setCbrSummary] = useState(draft?.cbrSummary ?? '')
+  const [counterSlip, setCounterSlip] = useState<File | null>(null)
+  const counterSlipRef = useRef<HTMLInputElement>(null)
+  const [remark, setRemark] = useState(draft?.remark ?? '')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { listening: isListening, toggle: toggleVoiceTyping } = useVoiceTyping(
+    (text) => setRemark((prev) => (prev ? `${prev} ${text}` : text).slice(0, 500)),
+    (msg) => alert(msg),
+  )
 
   // CBR Modal state
   const [isCbrModalOpen, setIsCbrModalOpen] = useState(false)
-  const [cvrDetails, setCvrDetails] = useState<{ physicalTotal: number; difference: number } | null>(null)
+  const [cvrDetails, setCvrDetails] = useState<CvrDetails | null>(draft?.cvrDetails ?? null)
+
+  // System cash of the EOD date: the daily CBR row of that day (worked-out closing, else the switch counter)
+  const daily = site ? dailyForSite(site.siteId).find((d) => d.date === eodDate) : undefined
+  const expectedCash = !daily
+    ? null
+    : daily.groups.opening.some((n) => n != null)
+      ? reconcile(daily).expected
+      : daily.groups.switch.some((n) => n != null)
+        ? amountOf(daily.groups.switch)
+        : null
 
   // History filters
   const [historySearch, setHistorySearch] = useState('')
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'All' | 'Submitted' | 'In Progress' | 'Approved'>('All')
 
-  const handleEodSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const newEodNo = `DEXEOD-013${eodRecords.length}`
-    const newRecord: EodRecord = {
-      id: `EOD-${eodRecords.length + 1}`,
-      eodNo: newEodNo,
-      atmId: atmId,
-      eodDate: '10 Nov 2026, Just now',
-      purpose: purpose,
-      siteType: siteType,
-      status: 'Submitted',
-      counterSlip: counterSlipUploaded ? 'uploaded_slip.pdf' : 'slip.pdf',
-      cbrSummary: cvrDetails ? `Physical: ₹${cvrDetails.physicalTotal.toLocaleString()}` : cbrSummary,
-      physicalCashTotal: cvrDetails ? cvrDetails.physicalTotal : 400000,
-      systemCashTotal: 400000,
-      difference: cvrDetails ? cvrDetails.difference : 0,
-      remark: remark,
+  const eodRecords = useMemo<EodHistoryItem[]>(() => {
+    if (!loaded) return []
+    const requests = records
+      .filter((r) => r.frId === frId)
+      .map((r) => ({
+        id: r.id,
+        eodNo: r.id,
+        docketNo: r.docket?.no ?? '',
+        atmId: r.atmId,
+        date: r.eodDate,
+        eodDate: fmtDate(r.eodDate),
+        purpose: purposeOf(r),
+        siteType: r.siteType,
+        status: STATUS_OF[r.stage],
+        remark: (r.stage === 'Returned for Correction' || r.stage === 'Rejected' ? r.trail.returnReason : r.remark) || '—',
+      }))
+    const marks = history
+      .filter((h) => h.frId === frId && h.source === 'NCR / Perto EOD mark')
+      .map((h) => ({
+        id: h.id,
+        eodNo: h.id,
+        docketNo: '',
+        atmId: h.atmId,
+        date: h.date,
+        eodDate: fmtDate(h.date),
+        purpose: 'Routine EOD',
+        siteType: sites.find((s) => s.siteId === h.siteId)?.siteType ?? '—',
+        status: 'Done' as const,
+        remark: h.text,
+      }))
+    return [...requests, ...marks].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+  }, [loaded, records, history, frId, sites])
+
+  const handleAtmChange = (next: string) => {
+    setPickedAtm(next)
+    // the slip and the cash count belong to the machine
+    setCounterSlip(null)
+    setCvrDetails(null)
+    setCbrSummary('')
+  }
+
+  const handleSlipChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file && file.size > MAX_SLIP_BYTES) alert(`${file.name} is over the 5 MB limit.`)
+    else if (file) setCounterSlip(file)
+    e.target.value = ''
+  }
+
+  const handleViewSlip = () => {
+    if (!counterSlip) return alert('No counter slip is uploaded yet.')
+    const url = URL.createObjectURL(counterSlip)
+    window.open(url, '_blank', 'noopener')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  const handleSaveDraft = () => {
+    const d: EodDraft = { atmId, purpose, eodDate, cbrSummary, remark, cvrDetails }
+    try {
+      localStorage.setItem(draftKey(frId), JSON.stringify(d))
+      alert(counterSlip ? 'EOD Draft saved! Choose the counter slip again when you open it.' : 'EOD Draft saved!')
+    } catch {
+      alert('The draft could not be saved on this phone.')
     }
-    setEodRecords([newRecord, ...eodRecords])
+  }
+
+  const finish = (message: string) => {
+    clearDraft(frId)
+    handleAtmChange(atmId)
+    setRemark('')
     setActiveTab('history')
-    alert(`EOD Request ${newEodNo} submitted successfully!`)
+    alert(message)
+  }
+
+  const handleEodSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!site) return alert('No ATM with an EOD is mapped to your franchise.')
+    const serverPurpose = PURPOSES[purpose]
+
+    // NCR / Perto machines have no request: the server keeps an "EOD done" mark with the remark
+    if (isDispenserSite(site) && serverPurpose === 'Routine EOD') {
+      const extra = counterSlip || cvrDetails ? ' The counter slip and cash count are not kept for these machines.' : ''
+      if (!confirm(`Mark EOD done for ${atmId} (${site.machineType}) on ${fmtDate(eodDate)}?${extra}`)) return
+      setIsSubmitting(true)
+      const failure = await markDispenserEodAsync(site.siteId, eodDate, frUser(frId), remark)
+      setIsSubmitting(false)
+      return failure ? alert(failure) : finish(`EOD marked done for ${atmId}.`)
+    }
+
+    if (!counterSlip) return alert('Choose the counter slip.')
+    const funding = eodFundingOf(site)
+    const cashEntry = (funding === 'Full Funding' ? cbrRecords : clRecords).find(
+      (r) => r.atmId === atmId && r.date === eodDate && r.status !== 'Rejected',
+    )
+    const req: EodRequestInput = {
+      type: purposeType(serverPurpose),
+      purpose: serverPurpose,
+      siteId: site.siteId,
+      eodDate,
+      // not asked on this form
+      slipNo: '',
+      slipDate: '',
+      slipAmount: '',
+      declaredCash: cvrDetails ? String(cvrDetails.physicalTotal) : '',
+      file: { name: counterSlip.name, size: counterSlip.size },
+      ackLang: 'English',
+      ackChecked: true,
+      remark,
+      cbrSummary:
+        cvrDetails || cbrSummary
+          ? cbrSummaryOf(cvrDetails ? { physical: CBR_DENOMS.map((d) => (d === 2000 ? 0 : (cvrDetails.counts[d] ?? 0))) } : {}, cbrSummary)
+          : null,
+      cbrRecord: cashEntry
+        ? {
+            recordId: cashEntry.id,
+            ledger: funding === 'Full Funding' ? 'CBR' : 'Cash Loading',
+            date: cashEntry.date,
+            status: cashEntry.status,
+          }
+        : null,
+    }
+    const problems = Object.values(validateEodRequest(req, 'Mobile App'))
+    if (problems.length) return alert(problems.join('\n'))
+    // the server stores this acknowledgement with the request
+    if (!confirm(ACK_TEXT.English)) return
+    setIsSubmitting(true)
+    const { rec, error } = await createEodRequestAsync(req, 'Mobile App', counterSlip)
+    setIsSubmitting(false)
+    if (!rec) return alert(error ?? 'The EOD could not be submitted.')
+    finish(`EOD Request ${rec.id} submitted successfully!`)
   }
 
   const filteredHistory = eodRecords.filter((r) => {
-    const matchesSearch =
-      r.eodNo.toLowerCase().includes(historySearch.toLowerCase()) ||
-      r.atmId.toLowerCase().includes(historySearch.toLowerCase()) ||
-      r.purpose.toLowerCase().includes(historySearch.toLowerCase())
+    const q = historySearch.trim().toLowerCase()
+    const matchesSearch = [r.eodNo, r.docketNo, r.atmId, r.purpose].some((x) => x.toLowerCase().includes(q))
 
-    const matchesStatus =
-      historyStatusFilter === 'All' || r.status === historyStatusFilter || (historyStatusFilter === 'Approved' && r.status === 'Approved')
+    const matchesStatus = historyStatusFilter === 'All' || r.status === historyStatusFilter
     return matchesSearch && matchesStatus
   })
 
@@ -201,7 +341,7 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
 
       {/* TAB 1: EOD FORM */}
       {activeTab === 'form' && (
-        <form onSubmit={handleEodSubmit} className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm space-y-3.5">
+        <form onSubmit={(e) => void handleEodSubmit(e)} className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm space-y-3.5">
           <h3 className="text-xs font-black text-[#0B2A6B] border-b pb-2 flex items-center justify-between">
             <span>EOD Request Details</span>
             <span className="text-[10px] text-blue-600 font-bold">ATM Daily Closing</span>
@@ -213,12 +353,15 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
               <label className="text-[10px] font-bold text-slate-700 block mb-1">ATM ID *</label>
               <select
                 value={atmId}
-                onChange={(e) => setAtmId(e.target.value)}
+                onChange={(e) => handleAtmChange(e.target.value)}
                 className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-slate-800"
               >
-                <option value="AXIS277823">AXIS277823</option>
-                <option value="ICICI164520">ICICI164520</option>
-                <option value="AXIS278901">AXIS278901</option>
+                {!eodSites.length && <option value="">No ATM mapped</option>}
+                {eodSites.map((s) => (
+                  <option key={s.siteId} value={s.atmId}>
+                    {s.atmId}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -274,11 +417,17 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
               <label className="text-[10px] font-bold text-slate-700 block mb-1">Site Type *</label>
               <select
                 value={siteType}
-                onChange={(e) => setSiteType(e.target.value)}
+                onChange={() => undefined /* set by Site Master */}
                 className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-slate-800"
               >
-                <option value="FTM">FTM (Franchise Total Mgmt)</option>
-                <option value="FFM">FFM (Full Funding Model)</option>
+                {!siteType && <option value="">—</option>}
+                {siteType === 'SF' && <option value="SF">SF (Self Funding)</option>}
+                <option value="FTM" disabled={siteType !== 'FTM'}>
+                  FTM (Franchise Total Mgmt)
+                </option>
+                <option value="FFM" disabled={siteType !== 'FFM'}>
+                  FFM (Full Funding Model)
+                </option>
               </select>
             </div>
           </div>
@@ -287,12 +436,13 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
               <span className="text-[10px] font-bold text-slate-600 block mb-1">Counter Slip *</span>
+              <input type="file" ref={counterSlipRef} accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={handleSlipChange} />
               <button
                 type="button"
-                onClick={() => setCounterSlipUploaded(true)}
+                onClick={() => counterSlipRef.current?.click()}
                 className="w-full py-1 px-2 rounded-lg bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center gap-1 shadow-xs"
               >
-                <Upload size={12} /> {counterSlipUploaded ? 'Slip Uploaded' : 'Choose File'}
+                <Upload size={12} /> {counterSlip ? 'Slip Uploaded' : 'Choose File'}
               </button>
             </div>
 
@@ -300,7 +450,7 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
               <span className="text-[10px] font-bold text-slate-600 block mb-1">View Counter Slip</span>
               <button
                 type="button"
-                onClick={() => alert('Viewing uploaded counter slip')}
+                onClick={handleViewSlip}
                 className="w-full py-1 px-2 rounded-lg border border-blue-600 bg-blue-50 text-blue-700 text-[11px] font-bold flex items-center justify-center gap-1"
               >
                 <FileCheck size={12} /> Uploaded File
@@ -317,6 +467,7 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
                 onChange={(e) => setCbrSummary(e.target.value)}
                 className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold"
               >
+                <option value="">—</option>
                 <option value="Available & Adjusted">Available & Adjusted</option>
                 <option value="Discrepancy Logged">Discrepancy Logged</option>
               </select>
@@ -325,7 +476,7 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
             <div>
               <label className="text-[10px] font-bold text-slate-700 block mb-1">EOD Date</label>
               <div className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 flex items-center justify-between text-xs font-bold">
-                <span>{eodDate}</span>
+                <span>{eodDate.split('-').reverse().join('-')}</span>
                 <Calendar size={14} className="text-blue-600" />
               </div>
             </div>
@@ -355,7 +506,7 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
           {cvrDetails && (
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-900 flex items-center justify-between">
               <span>Verified Cash: ₹{cvrDetails.physicalTotal.toLocaleString()}</span>
-              <span className="font-bold">Diff: ₹{cvrDetails.difference}</span>
+              <span className="font-bold">Diff: {cvrDetails.difference == null ? '—' : `₹${cvrDetails.difference}`}</span>
             </div>
           )}
 
@@ -410,6 +561,8 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
               onClick={() => {
                 setRemark('')
                 setCvrDetails(null)
+                setCbrSummary('')
+                clearDraft(frId)
               }}
               className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 flex items-center gap-1"
             >
@@ -417,13 +570,14 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
             </button>
             <button
               type="button"
-              onClick={() => alert('EOD Draft saved!')}
+              onClick={handleSaveDraft}
               className="flex-1 h-10 rounded-xl border border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-1"
             >
               <Save size={14} /> Save
             </button>
             <button
               type="submit"
+              disabled={isSubmitting}
               className="flex-1 h-10 rounded-xl bg-gradient-to-r from-[#0C3E98] to-[#1453CA] text-white text-xs font-bold shadow-md hover:shadow-lg flex items-center justify-center gap-1"
             >
               <Send size={14} /> Submit
@@ -485,6 +639,11 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
 
           {/* EOD Cards List */}
           <div className="space-y-2.5">
+            {!filteredHistory.length && (
+              <p className="py-2 text-center text-[10px] text-slate-500">
+                {loaded ? 'No records yet.' : loadError ? 'Could not load the EOD records.' : 'Loading...'}
+              </p>
+            )}
             {filteredHistory.map((item) => {
               const statusColor =
                 item.status === 'Submitted'
@@ -529,11 +688,17 @@ export function MobileEodScreen({ onBackToMore }: MobileEodScreenProps) {
 
       {/* CBR Modal */}
       <CbrPopupModal
+        key={atmId}
         isOpen={isCbrModalOpen}
         onClose={() => setIsCbrModalOpen(false)}
         atmId={atmId}
         franchise={franchise}
-        onConfirm={(res) => setCvrDetails(res)}
+        expectedCash={expectedCash}
+        initialCounts={cvrDetails?.counts}
+        onConfirm={(res) => {
+          setCvrDetails(res)
+          setCbrSummary(res.difference == null ? '' : res.difference === 0 ? 'Available & Adjusted' : 'Discrepancy Logged')
+        }}
       />
     </div>
   )

@@ -12,7 +12,6 @@ import {
   ArrowLeftRight,
   UploadCloud,
   Search,
-  Route,
 } from 'lucide-react'
 import { CardCornerAccent } from '../components/CardCornerAccent'
 
@@ -23,13 +22,6 @@ interface MobileMoreScreenProps {
 
 export function MobileMoreScreen({ onNavigate, searchQuery = '' }: MobileMoreScreenProps) {
   const modules = [
-    {
-      id: 'journey',
-      title: 'Site Journey',
-      icon: Route,
-      color: 'text-[#0B56D0]',
-      screen: 'journey',
-    },
     {
       id: 'accounts',
       title: 'Accounts',

@@ -609,6 +609,7 @@ export type EodRequestInput = {
 export function validateEodRequest(i: EodRequestInput, channel: EodRecord['channel']): Record<string, string> {
   const e: Record<string, string> = {}
   // client UAT 16.12.2026: the CRM form has no counter-slip details, declared cash, category, reason or acknowledgement
+  // franchise app (Sumit's form, 24.12.2026): slip file, declared cash and acknowledgement only
   const app = channel === 'Mobile App'
   const purpose = i.purpose ?? defaultPurpose(i.type)
   const site = siteStore.get().sites.find((s) => s.siteId === i.siteId)
@@ -618,15 +619,11 @@ export function validateEodRequest(i: EodRequestInput, channel: EodRecord['chann
     e.siteId = `Funding model "${fundingOf(site.siteType)}" has no CBR / Cash Loading source — EOD not applicable`
   if (!i.eodDate) e.eodDate = 'EOD date is required'
   else if (i.eodDate > new Date().toISOString().slice(0, 10)) e.eodDate = 'EOD date cannot be in the future'
-  if (app && site && categoryRequired(site) && !i.category) e.category = 'EOD category is mandatory for CRM + Full Funding sites'
-  if (i.type === 'Cash Audit' && !i.auditReason) e.auditReason = 'Select why the cash audit is being done'
+  if (!app && i.type === 'Cash Audit' && !i.auditReason) e.auditReason = 'Select why the cash audit is being done'
   if (i.type === 'Cash Audit' && i.auditReason?.startsWith('Other') && !i.auditReasonOther?.trim())
     e.auditReasonOther = 'Describe the requirement / dispute'
   if (!i.file) e.file = 'Upload the counter slip'
   if (app) {
-    if (!i.slipNo.trim()) e.slipNo = 'Counter slip number is required'
-    if (!i.slipDate) e.slipDate = 'Counter slip date is required'
-    if (!(Number(i.slipAmount) > 0)) e.slipAmount = 'Enter the amount shown on the counter slip'
     if (!(Number(i.declaredCash) > 0)) e.declaredCash = 'Enter the declared cash'
     if (!i.ackChecked) e.ack = 'Accept the acknowledgement to submit'
   }
@@ -651,14 +648,14 @@ export function createEodRequest(i: EodRequestInput, channel: EodRecord['channel
   const prefix = i.type === 'Routine' ? 'EOD-RT-' : 'EOD-CA-'
   const n = st.records.filter((r) => r.id.startsWith(prefix)).reduce((m, r) => Math.max(m, Number(r.id.slice(prefix.length)) || 0), 0) + 1
   const id = `${prefix}${String(n).padStart(4, '0')}`
-  // the ₹40,000 rule needs a slip amount; a CRM request without one skips it (backend does the same)
+  // the ₹40,000 rule needs a slip amount; a request without one skips it (backend does the same)
   const rule =
-    Number(i.slipAmount) > 0 || channel === 'Mobile App'
+    Number(i.slipAmount) > 0
       ? { ...checkCounterSlip(Number(i.slipAmount)), skipped: false }
       : {
           passed: true,
           skipped: true,
-          message: 'Counter-slip ₹40,000 rule not applied: CRM-created request without a counter-slip amount.',
+          message: `Counter-slip ₹40,000 rule not applied: ${channel === 'Mobile App' ? 'the app' : 'CRM-created'} request has no counter-slip amount.`,
         }
   const ack: Ack | undefined =
     channel === 'Mobile App' || i.ackChecked

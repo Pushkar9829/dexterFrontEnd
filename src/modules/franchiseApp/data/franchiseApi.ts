@@ -72,6 +72,7 @@ type ApiInstall = {
   stages?: Stage[]
   completion?: { pct: number }
   history?: HistoryRow[]
+  photos?: { stage: string; deleted?: boolean; replacedById?: string }[]
   franchiseContact?: { name?: string; contactMobile?: string; contactEmail?: string }
 }
 
@@ -136,6 +137,8 @@ export type LiveSiteItem = SiteProjectItem & {
     locked: boolean
     activation: NonNullable<ApiInstall['activation']>
     atmId: string
+    /** The first-transaction slip (activation photo) is on the record. */
+    hasSlip: boolean
     readiness: ItemMeta
     equipment: ItemMeta
   }
@@ -190,6 +193,7 @@ function toSiteItem(s: ApiSite, r: ApiInstall | undefined, fr: ApiFranchise | nu
           locked: !!r.locked,
           activation: r.activation ?? {},
           atmId: r.atmId || s.atmId || '',
+          hasSlip: (r.photos ?? []).some((p) => p.stage === 'activation' && !p.deleted && !p.replacedById),
           readiness: { options: rd.options, reviews: rd.reviews },
           equipment: { options: eq.options, reviews: eq.reviews },
         }
@@ -345,7 +349,15 @@ export type LegalDoc = {
   instructions?: string
   feedback?: string
   versions?: { v?: number; version?: number; file?: string; fileName?: string; at?: string }[]
-  uploads?: { uploadId: string; version?: number; file?: string; uploadedAt?: string; decision?: string; reason?: string }[]
+  uploads?: {
+    uploadId: string
+    version?: number
+    file?: string
+    fileId?: string
+    uploadedAt?: string
+    decision?: string
+    reason?: string
+  }[]
   couriers?: { direction: string; courier: string; awb: string; dispatchedAt?: string; status: string; deliveredAt?: string }[]
   meta?: { title: string; short: string }
 }
@@ -390,11 +402,10 @@ export type FinRecord = {
 export const getMyFinance = (kind: 'security-deposits' | 'gst-invoices' | 'ac-change-requests') =>
   api<{ items: FinRecord[] }>(`/my/finance/${kind}`, { query: { limit: 100 } }).then((r) => r.items)
 
-// ── installation edits by the franchise (the CRM verifies them) ──
+// ── installation edits by the franchise (the CRM verifies them); the screen reloads once its last save is done ──
 const recordFor = (installId: string) => encodeURIComponent(installId)
 export async function saveEntry(installId: string, stage: 'readiness' | 'equipment' | 'documentation', key: string, status: string) {
   await api(`/my/installations/${recordFor(installId)}/entries/${stage}/${encodeURIComponent(key)}`, { method: 'PATCH', body: { status } })
-  await loadFranchiseData()
 }
 export async function saveActivation(
   installId: string,
@@ -408,7 +419,6 @@ export async function saveActivation(
   },
 ) {
   await api(`/my/installations/${recordFor(installId)}/activation`, { method: 'PATCH', body })
-  await loadFranchiseData()
 }
 /** Photo from the phone: GPS position when the browser gives one (source "GPS Camera"), otherwise "Gallery". */
 export async function uploadInstallPhoto(
@@ -430,5 +440,4 @@ export async function uploadInstallPhoto(
     method: 'POST',
     body: { stage, itemKey, name: f.name, fileId: f.fileId, source: gps ? 'GPS Camera' : 'Gallery', ...(gps ? { gps } : {}) },
   })
-  await loadFranchiseData()
 }

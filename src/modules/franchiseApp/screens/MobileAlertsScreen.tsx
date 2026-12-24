@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bell, ArrowLeft, CheckCircle2, Wrench, Coins, Clock, ChevronRight } from 'lucide-react'
-import { INITIAL_ALERTS, type AlertNotificationItem } from '../data/mobileMockData'
+import { useMobileAlerts, type MobileAlert } from '@/mobile/data/mobileFeeds'
+import { fmtDateTime } from '@/mobile/data/mobileSession'
 
 interface MobileAlertsScreenProps {
   onBackToHome?: () => void
@@ -8,11 +9,11 @@ interface MobileAlertsScreenProps {
 }
 
 export function MobileAlertsScreen({ onBackToHome, onNavigateToScreen }: MobileAlertsScreenProps) {
-  const [alerts, setAlerts] = useState<AlertNotificationItem[]>(INITIAL_ALERTS)
+  const { alerts, markRead } = useMobileAlerts()
   const [filter, setFilter] = useState<'All' | 'Unread' | 'Read'>('All')
 
-  const handleAlertClick = (alertItem: AlertNotificationItem) => {
-    setAlerts((prev) => prev.map((a) => (a.id === alertItem.id ? { ...a, read: true } : a)))
+  const handleAlertClick = (alertItem: MobileAlert) => {
+    if (!alertItem.read) markRead(alertItem)
     if (alertItem.targetRoute) {
       onNavigateToScreen(alertItem.targetRoute)
     }
@@ -106,7 +107,7 @@ export function MobileAlertsScreen({ onBackToHome, onNavigateToScreen }: MobileA
                     {!item.read && <span className="flex h-2 w-2 rounded-full bg-rose-500 animate-pulse" />}
                   </div>
                   <p className="text-[11px] font-medium text-slate-600 mt-0.5">{item.subtitle}</p>
-                  <span className="text-[10px] text-slate-400 mt-1 block">{item.time}</span>
+                  <span className="text-[10px] text-slate-400 mt-1 block">{fmtDateTime(item.at)}</span>
                 </div>
               </div>
 

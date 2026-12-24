@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import {
   AlertTriangle,
   QrCode,
@@ -22,15 +22,93 @@ import {
   Plus,
   Ticket,
 } from 'lucide-react'
-import { COMPLAINT_TYPES, INITIAL_COMPLAINTS, type MobileComplaint } from '../data/mobileMockData'
+import { complaintLoader } from '@/data/complaints'
+import { createComplaintAsync } from '@/data/complaintsApi'
+import { errMsg } from '@/data/opsApi'
+import { fmtDay, fmtDayTime, isoDay } from '@/lib/format'
+import { useMyComplaints } from '@/mobile/data/mobileFeeds'
+import { useMobileUser, useMyScope } from '@/mobile/data/mobileSession'
+import {
+  REMARK_MAX,
+  REMARK_MIN,
+  contactsFor,
+  flmOf,
+  flmRequiredFor,
+  getGeoFix,
+  problemOf,
+  statusOf,
+  useFrContact,
+  useProblemTypes,
+  type GeoFix,
+} from '@/mobile/screens/complaints/model'
+import { useVoiceTyping } from '@/mobile/voice'
+import { normaliseDate } from '@/modules/operations/recon/atmDirectory'
+
+interface ComplaintRow {
+  id: string
+  docketNo: string
+  atmId: string
+  siteId: string
+  problemType: string
+  status: 'Open' | 'In Progress' | 'Resolved' | 'On Hold'
+  raisedDay: string
+  raisedOn: string
+  resolvedOn?: string
+  engineerName: string
+  flm: string
+  remark: string
+}
+
+const ROW_STATUS: Record<ReturnType<typeof statusOf>, ComplaintRow['status']> = {
+  Open: 'Open',
+  'In Progress': 'In Progress',
+  'On Hold': 'On Hold',
+  'Awaiting closure': 'Resolved',
+  Closed: 'Resolved',
+}
+
+/** "ATM / 100 Denomination Cassette Issue" (server value) → the type name shown in the list. */
+const typeName = (key: string) => key.split(' / ')[1] || key
+
+/** GPS position of a photo / video, asked for when the file is chosen (null = not available yet). */
+const silentGeo = () => getGeoFix().catch(() => null)
+
+type QrDetector = { detect(source: ImageBitmap): Promise<{ rawValue: string }[]> }
+type QrDetectorClass = new (options?: { formats?: string[] }) => QrDetector
 
 export function MobileComplaintsScreen() {
   const [activeTab, setActiveTab] = useState<'new' | 'list'>('new')
-  const [complaints, setComplaints] = useState<MobileComplaint[]>(INITIAL_COMPLAINTS)
+  const user = useMobileUser()
+  const { sites } = useMyScope()
+  const frContact = useFrContact()
+  const atms = sites.filter((s) => s.atmId)
+  const types = useProblemTypes()
+  const load = complaintLoader.use()
+  const mine = useMyComplaints()
+  const complaints = useMemo<ComplaintRow[]>(
+    () =>
+      (load.loaded ? mine : [])
+        .map((c) => ({
+          id: c.id,
+          docketNo: c.docket && c.docket !== 'NA' ? c.docket : '—',
+          atmId: c.atmId,
+          siteId: sites.find((s) => s.atmId === c.atmId)?.siteId ?? '',
+          problemType: problemOf(c),
+          status: ROW_STATUS[statusOf(c)],
+          raisedDay: isoDay(c.receivedAt),
+          raisedOn: fmtDayTime(c.receivedAt),
+          resolvedOn: c.redressalDate || c.closedAt ? fmtDay(c.redressalDate ?? c.closedAt) : undefined,
+          engineerName: c.owner || '—',
+          flm: flmOf(c),
+          remark: c.details.replace(/\s*\(FLM: (Not )?Done\)\s*$/, '') || '—',
+        }))
+        .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true })),
+    [load.loaded, mine, sites],
+  )
 
   // Form State matching 10.53.15 PM.jpeg
-  const [selectedAtmId, setSelectedAtmId] = useState('ATM012345')
-  const [problemType, setProblemType] = useState('100 Denomination Cassette Issue')
+  const [selectedAtmId, setSelectedAtmId] = useState('')
+  const [problemType, setProblemType] = useState('')
   const [isProblemDropdownOpen, setIsProblemDropdownOpen] = useState(false)
   const [problemSearch, setProblemSearch] = useState('')
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -49,162 +127,120 @@ export function MobileComplaintsScreen() {
     }
   }, [isProblemDropdownOpen])
 
-  const filteredProblemTypes = COMPLAINT_TYPES.filter((type) => type.toLowerCase().includes(problemSearch.toLowerCase().trim()))
+  const filteredProblemTypes = types.list.filter((type) => type.toLowerCase().includes(problemSearch.toLowerCase().trim()))
   const [flmStatus, setFlmStatus] = useState<'Done' | 'Not Done'>('Done')
   const [remark, setRemark] = useState('')
-  const [isListening, setIsListening] = useState(false)
-  const recognitionRef = useRef<any>(null)
-
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop()
-        } catch {
-          // ignore
-        }
-      }
-    }
-  }, [])
-
-  const toggleVoiceTyping = () => {
-    if (isListening) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop()
-        } catch {
-          // ignore
-        }
-      }
-      setIsListening(false)
-      return
-    }
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-
-    if (!SpeechRecognition) {
-      const fallbackPhrases = [
-        'ATM Cash dispenser motor is jammed and giving error code 04.',
-        'ATM Screen display flickering and touch response is slow.',
-        '100 rupee cassette is not dispensing notes properly.',
-        'UPS battery backup not holding power during power cut.',
-      ]
-      const randomPhrase = fallbackPhrases[Math.floor(Math.random() * fallbackPhrases.length)]
-      setRemark((prev) => (prev ? `${prev} ${randomPhrase}` : randomPhrase))
-      alert('Voice typing is not directly supported in this browser window. Simulated sample voice remark added!')
-      return
-    }
-
-    try {
-      const recognition = new SpeechRecognition()
-      recognitionRef.current = recognition
-      recognition.continuous = false
-      recognition.interimResults = false
-      recognition.lang = 'en-IN'
-
-      recognition.onstart = () => {
-        setIsListening(true)
-      }
-
-      recognition.onresult = (event: any) => {
-        const transcript = event.results?.[0]?.[0]?.transcript
-        if (transcript) {
-          setRemark((prev) => (prev ? `${prev} ${transcript}` : transcript))
-        }
-      }
-
-      recognition.onerror = (event: any) => {
-        console.error('Speech recognition error:', event.error)
-        setIsListening(false)
-        if (event.error === 'not-allowed') {
-          alert('Microphone access was denied. Please allow microphone permission in your browser settings.')
-        }
-      }
-
-      recognition.onend = () => {
-        setIsListening(false)
-      }
-
-      recognition.start()
-    } catch (err) {
-      console.error('Failed to start speech recognition:', err)
-      setIsListening(false)
-    }
-  }
-  const [photosChosen, setPhotosChosen] = useState(false)
-  const [videosChosen, setVideosChosen] = useState(false)
-  const [selectedComplaintDetail, setSelectedComplaintDetail] = useState<MobileComplaint | null>(null)
+  const { listening: isListening, toggle: toggleVoiceTyping } = useVoiceTyping(
+    (t) => setRemark((prev) => (prev ? `${prev} ${t}` : t).slice(0, REMARK_MAX)),
+    (msg) => alert(msg),
+  )
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [video, setVideo] = useState<File | null>(null)
+  const photosChosen = !!photo
+  const videosChosen = !!video
+  const photoInput = useRef<HTMLInputElement>(null)
+  const videoInput = useRef<HTMLInputElement>(null)
+  const qrInput = useRef<HTMLInputElement>(null)
+  // The server wants the GPS location with each file: asked for as soon as the file is chosen, read on submit.
+  const photoGeo = useRef<Promise<GeoFix | null> | null>(null)
+  const videoGeo = useRef<Promise<GeoFix | null> | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [selectedComplaintDetail, setSelectedComplaintDetail] = useState<ComplaintRow | null>(null)
 
   // Filter state for My Complaints list
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'All' | 'Open' | 'In Progress' | 'Resolved'>('All')
+  const [extraFilter, setExtraFilter] = useState('')
 
   // Auto-fetch data based on ATM ID
-  const atmMasterDetails: Record<
-    string,
-    { frName: string; frMobile: string; frEmail: string; location: string; engineerName: string; engineerMobile: string }
-  > = {
-    ATM012345: {
-      frName: 'Ranjeet Pal',
-      frMobile: '8126817131',
-      frEmail: 'ranjeetpal@gmail.com',
-      location: 'Bewar, Mainpuri, UP',
-      engineerName: 'Sanjay Sharma',
-      engineerMobile: '9876543210',
-    },
-    ATM012346: {
-      frName: 'Ranjeet Pal',
-      frMobile: '8126817131',
-      frEmail: 'ranjeetpal@gmail.com',
-      location: 'Mainpuri City Center, UP',
-      engineerName: 'Rajeev Kumar',
-      engineerMobile: '9811223344',
-    },
-    MPZ14409: {
-      frName: 'Ranjeet Pal',
-      frMobile: '8126817131',
-      frEmail: 'ranjeetpal@gmail.com',
-      location: 'Civil Lines, Lucknow, UP',
-      engineerName: 'Amit Verma',
-      engineerMobile: '9723456789',
-    },
+  const atmId = selectedAtmId || atms[0]?.atmId || ''
+  const site = atms.find((s) => s.atmId === atmId)
+  const typeRow = types.rowFor(problemType)
+  const contacts = contactsFor(user, sites, atmId, problemType, typeRow, frContact)
+  const currentAtm = {
+    ...contacts,
+    location: site ? contacts.location : '—',
+    // only an engineer really mapped to the site
+    engineerName: site?.engineer?.name ? contacts.engineerName : '—',
+    engineerMobile: site?.engineer?.name ? contacts.engineerMobile || '—' : '—',
   }
 
-  const currentAtm = atmMasterDetails[selectedAtmId] || atmMasterDetails['ATM012345']
+  // QR sticker: a camera photo is read with the browser's own barcode reader
+  const qrReader = (window as unknown as { BarcodeDetector?: QrDetectorClass }).BarcodeDetector
+  const handleScan = () => {
+    if (!qrReader) return alert('QR scanning is not supported on this phone or browser. Please select the ATM ID from the list.')
+    qrInput.current?.click()
+  }
+  const readQr = async (file: File) => {
+    if (!qrReader) return
+    try {
+      const codes = await new qrReader().detect(await createImageBitmap(file))
+      if (!codes.length) return alert('No QR or barcode found in the picture. Please try again or select the ATM ID from the list.')
+      const text = codes.map((c) => c.rawValue.toLowerCase()).join(' ')
+      const hit = atms.find((s) => text.includes(s.atmId.toLowerCase())) ?? atms.find((s) => text.includes(s.siteId.toLowerCase()))
+      if (hit) setSelectedAtmId(hit.atmId)
+      else alert(`The scanned code (${codes[0].rawValue}) does not match any of your ATMs.`)
+    } catch (err) {
+      alert(`Could not read the code: ${errMsg(err)}`)
+    }
+  }
 
-  const handleRegisterComplaint = (e: React.FormEvent) => {
+  const handleRegisterComplaint = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!remark.trim()) {
-      alert('Please enter a remark describing the issue.')
+    if (saving) return
+    if (!site) return alert('No ATM is mapped to your franchise yet. Please contact the helpdesk.')
+    if (!problemType) return alert('Please select the problem type.')
+    if (remark.trim().length < REMARK_MIN) {
+      alert(`Please enter a remark describing the issue (at least ${REMARK_MIN} characters).`)
       return
     }
+    if (!photo) return alert('Please upload a photo of the problem.')
 
-    const newComplaintNumber = `CMP000${4568 + complaints.length}`
-    const newDocketNumber = `DK000${2342 + complaints.length}`
-
-    const newEntry: MobileComplaint = {
-      id: newComplaintNumber,
-      docketNo: newDocketNumber,
-      atmId: selectedAtmId,
-      siteId: '2014124545',
-      problemType: problemType,
-      status: 'Open',
-      raisedOn: 'Just now',
-      engineerName: currentAtm.engineerName,
-      engineerPhone: currentAtm.engineerMobile,
-      flm: flmStatus,
-      remark: remark,
-      photosCount: photosChosen ? 1 : 0,
-      videosCount: videosChosen ? 1 : 0,
+    setSaving(true)
+    try {
+      // no position when the file was chosen: ask once more; without GPS the complaint is not submitted
+      const pGeo = (await photoGeo.current) ?? (await getGeoFix())
+      const vGeo = video ? ((await videoGeo.current) ?? (await getGeoFix())) : null
+      const [category, subcategory] = problemType.split(' / ')
+      const c = await createComplaintAsync({
+        atmId: site.atmId,
+        category,
+        subcategory: subcategory || category,
+        details: remark.trim(),
+        reportingAuthority: 'Franchise (by App)',
+        files: video ? [photo, video] : [photo],
+        // Complaint Type Master: FLM is stored only for the types that need it
+        ...(flmRequiredFor(typeRow) ? { flm: flmStatus } : {}),
+        geo: [{ kind: 'photo', ...pGeo }, ...(vGeo ? [{ kind: 'video' as const, ...vGeo }] : [])],
+      })
+      setRemark('')
+      setProblemType('')
+      setPhoto(null)
+      setVideo(null)
+      photoGeo.current = null
+      videoGeo.current = null
+      setActiveTab('list')
+      alert(`Complaint ${c.id} registered!${c.docket && c.docket !== 'NA' ? ` Docket ${c.docket} assigned.` : ''}`)
+    } catch (err) {
+      alert(errMsg(err))
+    } finally {
+      setSaving(false)
     }
-
-    setComplaints([newEntry, ...complaints])
-    setRemark('')
-    setPhotosChosen(false)
-    setVideosChosen(false)
-    setActiveTab('list')
-    alert(`Complaint ${newComplaintNumber} registered! Docket ${newDocketNumber} assigned.`)
   }
+
+  // Filter button: one or two dates, a problem type or a site ID
+  const handleFilter = () => {
+    const next = prompt(
+      'Filter by date (dd-mm-yyyy), date range (dd-mm-yyyy to dd-mm-yyyy), problem type or Site ID. Leave empty to show all.',
+      extraFilter,
+    )
+    if (next !== null) setExtraFilter(next.trim())
+  }
+  const filterDays = (extraFilter.match(/\d{1,2}[-./]\d{1,2}[-./]\d{4}/g) ?? []).map(normaliseDate).sort()
+  const matchesExtra = (c: ComplaintRow) =>
+    filterDays.length
+      ? c.raisedDay >= filterDays[0] && c.raisedDay <= filterDays[filterDays.length - 1]
+      : `${c.problemType} ${c.siteId}`.toLowerCase().includes(extraFilter.toLowerCase())
 
   const filteredComplaints = complaints.filter((c) => {
     const matchesSearch =
@@ -214,7 +250,7 @@ export function MobileComplaintsScreen() {
       c.problemType.toLowerCase().includes(searchQuery.toLowerCase())
 
     const matchesStatus = statusFilter === 'All' || c.status === statusFilter
-    return matchesSearch && matchesStatus
+    return matchesSearch && matchesStatus && matchesExtra(c)
   })
 
   return (
@@ -268,22 +304,37 @@ export function MobileComplaintsScreen() {
             </label>
             <div className="flex gap-2">
               <select
-                value={selectedAtmId}
+                value={atmId}
                 onChange={(e) => setSelectedAtmId(e.target.value)}
                 className="flex-1 h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="ATM012345">ATM012345 - Bewar, Mainpuri</option>
-                <option value="ATM012346">ATM012346 - Mainpuri City</option>
-                <option value="MPZ14409">MPZ14409 - Civil Lines</option>
+                {atms.length === 0 && <option value="">No ATM mapped yet</option>}
+                {atms.map((s) => (
+                  <option key={s.siteId} value={s.atmId}>
+                    {s.atmId} - {s.location}
+                  </option>
+                ))}
               </select>
               <button
                 type="button"
-                onClick={() => alert('Camera QR/Barcode Scanner Opened')}
+                onClick={handleScan}
                 className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
                 aria-label="Scan QR"
               >
                 <QrCode size={18} />
               </button>
+              <input
+                ref={qrInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) void readQr(file)
+                }}
+              />
             </div>
           </div>
 
@@ -331,7 +382,7 @@ export function MobileComplaintsScreen() {
                 isProblemDropdownOpen ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-xs' : 'border-slate-300'
               }`}
             >
-              <span className="truncate pr-2">{problemType || 'Select Problem Type'}</span>
+              <span className="truncate pr-2">{typeName(problemType) || 'Select Problem Type'}</span>
               <ChevronDown
                 size={16}
                 className={`text-slate-400 shrink-0 transition-transform duration-200 ${
@@ -366,7 +417,7 @@ export function MobileComplaintsScreen() {
                   </div>
                   <div className="flex items-center justify-between px-1 pt-1.5 text-[10px] text-slate-500 font-semibold">
                     <span>Matches: {filteredProblemTypes.length}</span>
-                    <span>{COMPLAINT_TYPES.length} total types</span>
+                    <span>{types.list.length} total types</span>
                   </div>
                 </div>
 
@@ -390,7 +441,7 @@ export function MobileComplaintsScreen() {
                               : 'text-slate-700 hover:bg-slate-50 active:bg-blue-50/50 font-semibold'
                           }`}
                         >
-                          <span className="truncate">{type}</span>
+                          <span className="truncate">{typeName(type)}</span>
                           {isSelected && <Check size={14} className="text-blue-600 shrink-0" />}
                         </button>
                       )
@@ -511,13 +562,27 @@ export function MobileComplaintsScreen() {
               </div>
               <button
                 type="button"
-                onClick={() => setPhotosChosen(!photosChosen)}
+                onClick={() => (photo ? setPhoto(null) : photoInput.current?.click())}
                 className={`flex h-8 w-8 items-center justify-center rounded-lg ${
                   photosChosen ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'
                 }`}
               >
                 <Camera size={16} />
               </button>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  setPhoto(file)
+                  photoGeo.current = silentGeo()
+                }}
+              />
             </div>
 
             <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-2.5 flex items-center justify-between">
@@ -527,13 +592,27 @@ export function MobileComplaintsScreen() {
               </div>
               <button
                 type="button"
-                onClick={() => setVideosChosen(!videosChosen)}
+                onClick={() => (video ? setVideo(null) : videoInput.current?.click())}
                 className={`flex h-8 w-8 items-center justify-center rounded-lg ${
                   videosChosen ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'
                 }`}
               >
                 <Video size={16} />
               </button>
+              <input
+                ref={videoInput}
+                type="file"
+                accept="video/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  setVideo(file)
+                  videoGeo.current = silentGeo()
+                }}
+              />
             </div>
           </div>
 
@@ -552,6 +631,7 @@ export function MobileComplaintsScreen() {
           {/* Submit Button */}
           <button
             type="submit"
+            disabled={saving}
             className="w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0C3E98] to-[#1457CF] text-white font-extrabold text-sm shadow-md hover:shadow-lg active:scale-[0.98] transition-all"
           >
             <Send size={16} />
@@ -596,7 +676,7 @@ export function MobileComplaintsScreen() {
               />
             </div>
             <button
-              onClick={() => alert('Filter options: By Date Range, Problem Type or Site ID')}
+              onClick={handleFilter}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             >
               <Filter size={15} />
@@ -621,6 +701,11 @@ export function MobileComplaintsScreen() {
 
           {/* Complaint Cards List */}
           <div className="space-y-2.5">
+            {filteredComplaints.length === 0 && (
+              <p className="py-3 text-center text-[11px] text-slate-400">
+                {load.loading ? 'Loading...' : (load.error ?? (complaints.length ? 'No matching records.' : 'No records yet.'))}
+              </p>
+            )}
             {filteredComplaints.map((item) => {
               const statusColor =
                 item.status === 'Open'
@@ -655,7 +740,7 @@ export function MobileComplaintsScreen() {
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400">Problem: </span>
-                      <span className="font-bold text-slate-800 truncate block">{item.problemType}</span>
+                      <span className="font-bold text-slate-800 truncate block">{typeName(item.problemType)}</span>
                     </div>
                   </div>
 
@@ -695,7 +780,7 @@ export function MobileComplaintsScreen() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Problem Type</span>
-                <span className="font-bold text-slate-800">{selectedComplaintDetail.problemType}</span>
+                <span className="font-bold text-slate-800">{typeName(selectedComplaintDetail.problemType)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">ATM ID</span>

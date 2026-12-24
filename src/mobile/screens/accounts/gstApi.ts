@@ -12,7 +12,15 @@ export type MyGstInvoice = {
   rejectReason?: string
   data: Record<string, any>
   original: { fileId: string; name: string; version: number } | null
-  signed: { fileId: string; name: string; at: string; billingSerial?: string } | null
+  signed: {
+    fileId: string
+    name: string
+    at: string
+    billingSerial?: string
+    gstr2b?: { fileId: string; name: string }
+    supporting?: { fileId: string; name: string }[]
+    remarks?: string
+  } | null
   emailStatus: string
   irn?: string
   source: string
@@ -52,10 +60,16 @@ export async function openFile(fileId: string) {
 }
 
 /** Upload the signed + stamped PDF and attach it to the ERP invoice (→ Finance verification queue). */
-export async function submitSigned(recordId: string, file: File, billingSerial?: string) {
+export async function submitSigned(
+  recordId: string,
+  file: File,
+  billingSerial?: string,
+  extras?: { gstr2bFileId?: string; supportingFileIds?: string[]; remarks?: string },
+) {
   const up = await uploadFile(file, { purpose: 'gst-invoice-signed', entity: 'FinanceRecord', ref: recordId })
   return post<MyGstInvoice>(`/my/gst/invoices/${encodeURIComponent(recordId)}/signed`, {
     fileId: up.fileId,
     ...(billingSerial?.trim() ? { invoiceNumber: billingSerial.trim() } : {}),
+    ...extras,
   })
 }

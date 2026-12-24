@@ -1,3 +1,4 @@
+import { nativeApp } from '@/mobile/data/nativeApp'
 import { useState, useRef, useEffect } from 'react'
 import {
   Bell,
@@ -150,8 +151,10 @@ export function MobileHeader({
         </svg>
 
         {/* Status Bar Indicators */}
-        <div className="relative z-10 flex h-7 items-center justify-between px-6 pt-1 text-[12px] font-semibold tracking-tight text-white/95 select-none">
-          <span>9:41</span>
+        <div
+          className={`relative z-10 ${nativeApp ? 'hidden' : 'flex'} h-7 items-center justify-between px-6 pt-1 text-[12px] font-semibold tracking-tight text-white/95 select-none`}
+        >
+          <span>{new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: false })}</span>
           <div className="flex items-center gap-1.5">
             {/* Cellular Signal bars */}
             <div className="flex items-end gap-[1.5px] h-2.5">

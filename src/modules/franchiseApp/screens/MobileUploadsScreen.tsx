@@ -1,63 +1,85 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { UploadCloud, ArrowLeft, Camera, FileText, Wrench, Building, LayoutGrid, Check, ChevronDown } from 'lucide-react'
+import { submitFranchiseUpload } from '@/data/franchiseUploads'
+import { errMsg } from '@/data/opsApi'
+import { useMasterOptions } from '@/lib/masters'
+import { fmtDateTime, useMyScope } from '@/mobile/data/mobileSession'
+import { fileProblem } from '@/mobile/screens/legal/files'
+import { bucketOf, useUploadRecords } from '@/mobile/screens/uploads/useUploadRecords'
 
 interface MobileUploadsScreenProps {
   onBackToMore?: () => void
 }
 
+const CATEGORIES = [
+  { id: 'Monthly Site Photographs', label: 'Monthly Site Photographs', icon: Camera },
+  { id: 'Additional Documents', label: 'Additional Documents', icon: FileText },
+  { id: 'Operations Documents', label: 'Operations Documents', icon: Wrench },
+  { id: 'ATM Readiness', label: 'ATM Readiness', icon: Building },
+  { id: 'Other Uploads', label: 'Other Uploads', icon: LayoutGrid },
+]
+const titleFor = (category: string) => `${category} – ${new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`
+
 export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) {
   const [tab, setTab] = useState<'upload' | 'records'>('upload')
   const [selectedCategory, setSelectedCategory] = useState('Monthly Site Photographs')
-  const [siteId, setSiteId] = useState('ST-MH-PUN-00124')
-  const [atmId, setAtmId] = useState('ATM-100234')
-  const [docTitle, setDocTitle] = useState('Monthly Site Photographs – Oct 2026')
+  // Site and ATM are one pick: both lists show this franchise's own sites
+  const { sites } = useMyScope()
+  const [pickedSite, setPickedSite] = useState('')
+  const site = sites.find((s) => s.siteId === pickedSite) ?? sites[0]
+  const [docTitle, setDocTitle] = useState(() => titleFor('Monthly Site Photographs'))
   const [remarks, setRemarks] = useState('')
-  const [selectedFile, setSelectedFile] = useState<string | null>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [records, setRecords] = useState([
-    {
-      id: 'UPL-10029',
-      category: 'Monthly Site Photographs',
-      siteId: 'ST-MH-PUN-00124',
-      atmId: 'ATM-100234',
-      fileName: 'site_front_view_oct26.jpg',
-      date: '12 Nov 2026, 04:30 PM',
-      status: 'Approved',
-    },
-    {
-      id: 'UPL-10028',
-      category: 'ATM Readiness',
-      siteId: '2014124545',
-      atmId: 'ATM012345',
-      fileName: 'electrical_db_box.png',
-      date: '10 Nov 2026, 11:15 AM',
-      status: 'Pending Verification',
-    },
-  ])
+  const { records, loading, error } = useUploadRecords()
 
-  const categories = [
-    { id: 'Monthly Site Photographs', label: 'Monthly Site Photographs', icon: Camera },
-    { id: 'Additional Documents', label: 'Additional Documents', icon: FileText },
-    { id: 'Operations Documents', label: 'Operations Documents', icon: Wrench },
-    { id: 'ATM Readiness', label: 'ATM Readiness', icon: Building },
-    { id: 'Other Uploads', label: 'Other Uploads', icon: LayoutGrid },
-  ]
+  // The list is kept by the admin (Masters); these are its standard values with their icons
+  const categories = useMasterOptions('mobileUploadCategories', {
+    fallback: CATEGORIES.map((c) => ({ value: c.id, label: c.label })),
+  }).options.map((o) => ({ id: o.value, label: o.label, icon: CATEGORIES.find((c) => c.id === o.value)?.icon ?? LayoutGrid }))
+  const category = categories.some((c) => c.id === selectedCategory) ? selectedCategory : (categories[0]?.id ?? selectedCategory)
 
-  const handleUploadSubmit = (e: React.FormEvent) => {
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const problem = fileProblem(file)
+    if (problem) alert(problem)
+    else setSelectedFile(file)
+  }
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const newRecord = {
-      id: `UPL-${Math.floor(10000 + Math.random() * 90000)}`,
-      category: selectedCategory,
-      siteId,
-      atmId,
-      fileName: selectedFile || 'uploaded_document.pdf',
-      date: 'Just now',
-      status: 'Pending Verification',
+    if (saving) return
+    if (!site) {
+      alert('No site is mapped to your franchise yet.')
+      return
     }
-    setRecords([newRecord, ...records])
-    setSelectedFile(null)
-    setTab('records')
-    alert('File uploaded successfully! Sent to CRM Team for verification.')
+    if (!selectedFile) {
+      alert('Please select a photo or document to upload.')
+      return
+    }
+    setSaving(true)
+    try {
+      await submitFranchiseUpload({
+        kind: 'Upload',
+        siteId: site.siteId,
+        category,
+        title: docTitle.trim(),
+        remarks: remarks.trim(),
+        file: selectedFile,
+      })
+      setSelectedFile(null)
+      setRemarks('')
+      setTab('records')
+      alert('File uploaded successfully! Sent to CRM Team for verification.')
+    } catch (err) {
+      alert(errMsg(err))
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -118,18 +140,18 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
             <div className="relative">
               <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-600">
                 {(() => {
-                  const ActiveIcon = categories.find((c) => c.id === selectedCategory)?.icon || FileText
+                  const ActiveIcon = categories.find((c) => c.id === category)?.icon || FileText
                   return <ActiveIcon size={16} />
                 })()}
               </div>
 
               <select
                 id="upload-category"
-                value={selectedCategory}
+                value={category}
                 onChange={(e) => {
                   const newCat = e.target.value
                   setSelectedCategory(newCat)
-                  setDocTitle(`${newCat} – Oct 2026`)
+                  setDocTitle(titleFor(categories.find((c) => c.id === newCat)?.label ?? newCat))
                 }}
                 className="w-full h-11 rounded-xl border border-slate-300 bg-slate-50/70 pl-9 pr-9 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white focus:ring-1 focus:ring-blue-500 shadow-xs appearance-none transition-all cursor-pointer"
               >
@@ -154,24 +176,31 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
               <div>
                 <label className="text-[10px] font-bold text-slate-700 block mb-1">Site ID *</label>
                 <select
-                  value={siteId}
-                  onChange={(e) => setSiteId(e.target.value)}
+                  value={site?.siteId ?? ''}
+                  onChange={(e) => setPickedSite(e.target.value)}
                   className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold"
                 >
-                  <option value="ST-MH-PUN-00124">ST-MH-PUN-00124</option>
-                  <option value="2014124545">2014124545 (Bewar)</option>
+                  {sites.map((s) => (
+                    <option key={s.siteId} value={s.siteId}>
+                      {s.siteId}
+                      {s.location ? ` (${s.location})` : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div>
                 <label className="text-[10px] font-bold text-slate-700 block mb-1">ATM ID *</label>
                 <select
-                  value={atmId}
-                  onChange={(e) => setAtmId(e.target.value)}
+                  value={site?.siteId ?? ''}
+                  onChange={(e) => setPickedSite(e.target.value)}
                   className="w-full h-9 rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold"
                 >
-                  <option value="ATM-100234">ATM-100234</option>
-                  <option value="ATM012345">ATM012345</option>
+                  {sites.map((s) => (
+                    <option key={s.siteId} value={s.siteId}>
+                      {s.atmId || '—'}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -180,6 +209,7 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
               <label className="text-[10px] font-bold text-slate-700 block mb-1">Document Title *</label>
               <input
                 type="text"
+                maxLength={200}
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
                 className="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 font-semibold text-slate-800"
@@ -191,6 +221,7 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
               <label className="text-[10px] font-bold text-slate-700 block mb-1">Remarks (Optional)</label>
               <input
                 type="text"
+                maxLength={1000}
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Add remarks (e.g. Front view, Back panel, etc.)"
@@ -199,8 +230,9 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
             </div>
 
             {/* Tap to Upload Box */}
+            <input type="file" ref={fileInputRef} accept="application/pdf,image/jpeg,image/png" className="hidden" onChange={handleFile} />
             <div
-              onClick={() => setSelectedFile('site_photo_oct_2026.jpg')}
+              onClick={() => fileInputRef.current?.click()}
               className="rounded-2xl border-2 border-dashed border-blue-400 bg-blue-50/40 p-5 text-center cursor-pointer hover:bg-blue-50 transition-colors"
             >
               <UploadCloud size={30} className="mx-auto text-blue-600 mb-1" />
@@ -208,7 +240,7 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
               <p className="text-[10px] text-slate-500 mt-0.5">Photos / Documents (JPG, PNG, PDF) | Max size: 10 MB per file</p>
               {selectedFile && (
                 <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                  <Check size={13} /> {selectedFile}
+                  <Check size={13} /> {selectedFile.name}
                 </div>
               )}
             </div>
@@ -224,6 +256,7 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
           {/* Submit */}
           <button
             type="submit"
+            disabled={saving}
             className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#0C3E98] to-[#1453CA] text-white font-extrabold text-xs shadow-md hover:shadow-lg flex items-center justify-center gap-2"
           >
             <UploadCloud size={16} /> Upload Now
@@ -231,8 +264,9 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
         </form>
       ) : (
         <div className="space-y-2.5">
+          {!records.length && <p className="px-1 text-[10px] text-slate-400">{error || (loading ? 'Loading…' : 'No records yet.')}</p>}
           {records.map((r) => (
-            <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+            <div key={`${r.source}-${r.id}`} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-black text-[#0B2A6B]">{r.fileName}</h4>
@@ -242,14 +276,18 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
                 </div>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    r.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    bucketOf(r.status) === 'approved'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : bucketOf(r.status) === 'rejected'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-amber-100 text-amber-700'
                   }`}
                 >
                   {r.status}
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between text-[10.5px] text-slate-400 border-t pt-1.5">
-                <span>Uploaded: {r.date}</span>
+                <span>Uploaded: {fmtDateTime(r.at)}</span>
                 <span className="font-mono text-blue-600 font-bold">{r.id}</span>
               </div>
             </div>

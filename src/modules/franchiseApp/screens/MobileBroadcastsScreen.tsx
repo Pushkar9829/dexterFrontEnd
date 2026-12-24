@@ -1,17 +1,45 @@
 import { useState } from 'react'
 import { Megaphone, ArrowLeft, Pin, CheckCircle, FileText, Check } from 'lucide-react'
-import { INITIAL_BROADCASTS, type BroadcastItem } from '../data/mobileMockData'
+import type { BroadcastItem } from '../data/mobileMockData'
+import { useFranchiseBroadcasts } from '@/mobile/data/mobileFeeds'
+
+/** Dexter's circular types under the notice board's five headings. */
+const categoryOf = (type: string): BroadcastItem['category'] =>
+  /holiday/i.test(type)
+    ? 'Holidays'
+    : /greeting|festival/i.test(type)
+      ? 'Greetings'
+      : /compliance/i.test(type)
+        ? 'Compliance'
+        : /policy/i.test(type)
+          ? 'Policies'
+          : 'Circulars'
 
 interface MobileBroadcastsScreenProps {
   onBackToMore?: () => void
 }
 
 export function MobileBroadcastsScreen({ onBackToMore }: MobileBroadcastsScreenProps) {
-  const [broadcasts, setBroadcasts] = useState<BroadcastItem[]>(INITIAL_BROADCASTS)
+  const { list, acks, acknowledge } = useFranchiseBroadcasts()
+  const [busy, setBusy] = useState('')
+  const broadcasts: BroadcastItem[] = list.map((b) => ({
+    id: b.id,
+    title: b.title,
+    subtitle: b.message || b.subject,
+    category: categoryOf(b.type),
+    categoryLabel: b.type,
+    date: b.date,
+    department: b.createdBy,
+    pinned: b.priority === 'Critical' || b.priority === 'Urgent',
+    acknowledged: !!acks[b.id],
+  }))
   const [filterCategory, setFilterCategory] = useState<string>('All')
 
-  const handleAcknowledge = (id: string) => {
-    setBroadcasts((prev) => prev.map((b) => (b.id === id ? { ...b, acknowledged: true } : b)))
+  const handleAcknowledge = async (id: string) => {
+    setBusy(id)
+    const ok = await acknowledge(id)
+    setBusy('')
+    if (!ok) alert('Could not acknowledge. Please try again.')
   }
 
   const acknowledgedCount = broadcasts.filter((b) => b.acknowledged).length
@@ -59,6 +87,7 @@ export function MobileBroadcastsScreen({ onBackToMore }: MobileBroadcastsScreenP
 
       {/* Broadcasts List */}
       <div className="space-y-2.5">
+        {filtered.length === 0 && <p className="py-6 text-center text-[11px] text-slate-500">No broadcasts here yet.</p>}
         {filtered.map((item) => (
           <div
             key={item.id}
@@ -95,7 +124,8 @@ export function MobileBroadcastsScreen({ onBackToMore }: MobileBroadcastsScreenP
               ) : (
                 <button
                   type="button"
-                  onClick={() => handleAcknowledge(item.id)}
+                  disabled={busy === item.id}
+                  onClick={() => void handleAcknowledge(item.id)}
                   className="rounded-lg bg-blue-600 px-2.5 py-1 text-white font-bold text-[10px] shadow-xs hover:bg-blue-700 flex items-center gap-1"
                 >
                   <Check size={11} /> Acknowledge

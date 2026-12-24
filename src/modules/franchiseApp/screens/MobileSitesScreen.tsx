@@ -1,7 +1,16 @@
 import { useRef, useState } from 'react'
-import { Building2, CheckCircle2, Clock, ChevronRight, ArrowLeft, Camera, Calendar, Phone, Mail, MapPin, Check, Route } from 'lucide-react'
-import { saveActivation, saveEntry, submitInstallation, uploadInstallPhoto, useFranchiseApp, type LiveSiteItem } from '../data/franchiseApi'
-import { JourneyView } from '../components/LiveViews'
+import { Building2, CheckCircle2, Clock, ChevronRight, ArrowLeft, Camera, Calendar, Phone, Mail, MapPin, Check } from 'lucide-react'
+import {
+  loadFranchiseData,
+  saveActivation,
+  saveEntry,
+  submitInstallation,
+  uploadInstallPhoto,
+  useFranchiseApp,
+  type LiveSiteItem,
+} from '../data/franchiseApi'
+import { toIsoDate } from '../data/dates'
+import { todayIso } from '@/lib/format'
 
 /** Share of items that are no longer Pending (stage header). */
 const pctDone = (d: Record<string, string>) => {
@@ -11,11 +20,13 @@ const pctDone = (d: Record<string, string>) => {
 /** Keeps a status from the API selectable when it is not one of the design's fixed options. */
 const extra = (val: string, opts: string[]) => (val && !opts.includes(val) ? <option value={val}>{val}</option> : null)
 
+/** Green once done, amber while something is pending (as on the Affidavit row). */
+const docTone = (v?: string) => `font-extrabold ${/pending|not/i.test(v ?? '') ? 'text-amber-600' : 'text-emerald-600'}`
+
 export function MobileSitesScreen() {
   // API: GET /my/sites + /my/installations (franchiseApi.ts)
   const { sites, user, loading, error } = useFranchiseApp()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [journeySite, setJourneySite] = useState<string | null>(null)
   const [activeStep, setActiveStep] = useState<number>(1)
   const [busy, setBusy] = useState('')
   const [remark, setRemark] = useState('')
@@ -32,26 +43,83 @@ export function MobileSitesScreen() {
   /** Same rule as the backend (projects/service isEditable): open unless approved + locked or waiting for Admin approval. */
   const editable =
     !!installId && !selectedSite?.raw?.locked && !['Pending Admin Approval', 'Approved'].includes(selectedSite?.raw?.status ?? '')
-  const act = selectedSite?.raw?.activation ?? {}
-  const isoDay = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '')
-
-  const run = async (tag: string, fn: () => Promise<unknown>, ok?: string) => {
-    if (!installId) return alert('The installation for this site has not been started by the project team yet.')
-    setBusy(tag)
-    try {
-      await fn()
-      if (ok) alert(ok)
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Could not save')
-    } finally {
-      setBusy('')
-    }
+  /** Says why the record cannot be changed (not started / approved / with Admin); true when it can. */
+  const canEdit = () => {
+    if (editable) return true
+    alert(
+      !installId
+        ? 'Installation not started yet. It opens once your signed LOI is verified by Dexter Legal.'
+        : selectedSite?.raw?.locked
+          ? 'This installation is approved and locked. It can only be viewed.'
+          : 'This installation is with Admin for approval. It can only be viewed.',
+    )
+    return false
   }
-  const onEntry = (stage: 'readiness' | 'equipment', key: string, status: string) =>
-    run(`${stage}:${key}`, () => saveEntry(installId!, stage, key, status))
+
+  // saves run one after another: a change made while the last one is still saving waits for it, it is never dropped
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const waiting = useRef(0)
+  /** Chosen values still being saved, shown at once (`installId:key` → status). */
+  const [picked, setPicked] = useState<Record<string, string>>({})
+  const run = (tag: string, fn: () => Promise<unknown>, ok?: string) => {
+    if (!canEdit()) return Promise.resolve()
+    waiting.current++
+    const job = queue.current.then(async () => {
+      setBusy(tag)
+      try {
+        await fn()
+        if (ok) alert(ok)
+      } catch (e) {
+        alert(e instanceof Error ? e.message : 'Could not save')
+      } finally {
+        if (--waiting.current === 0) {
+          await loadFranchiseData()
+          if (waiting.current === 0) setPicked({})
+        }
+        setBusy('')
+      }
+    })
+    queue.current = job
+    return job
+  }
+  const onEntry = (stage: 'readiness' | 'equipment', key: string, status: string) => {
+    if (editable) setPicked((p) => ({ ...p, [`${installId}:${key}`]: status }))
+    return run(`${stage}:${key}`, () => saveEntry(installId!, stage, key, status))
+  }
   const onActivation = (body: Parameters<typeof saveActivation>[1]) => run('activation', () => saveActivation(installId!, body))
+  /** Tech Live / Cash Live: "Done" needs the ATM ID on the record, and today's date when none is entered. */
+  const onLive = (k: 'techLive' | 'cashLive', done: boolean) => {
+    if (!canEdit()) return
+    if (!done) {
+      setPicked((p) => ({ ...p, [`${installId}:${k}`]: 'Pending' }))
+      return void onActivation({ [k]: 'Pending' })
+    }
+    let atmId = selectedSite?.raw?.atmId ?? ''
+    if (!atmId) {
+      atmId = (window.prompt('Enter the ATM ID given by the bank / WLA for this site') ?? '').trim().toUpperCase()
+      if (!atmId) return
+    }
+    const dk = `${k}Date` as const
+    setPicked((p) => ({ ...p, [`${installId}:${k}`]: 'Done' }))
+    void onActivation({
+      [k]: 'Live',
+      ...(selectedSite?.raw?.atmId ? {} : { atmId }),
+      ...(selectedSite?.raw?.activation[dk] ? {} : { [dk]: todayIso() }),
+    })
+  }
+  const onDate = (k: 'techLiveDate' | 'cashLiveDate' | 'projectionDate', el: HTMLInputElement, saved = '') => {
+    const typed = el.value.trim()
+    if (typed === saved) return
+    const iso = toIsoDate(typed)
+    if (!iso || !canEdit()) {
+      if (!iso) alert('Enter the date as DD MMM YYYY, for example 04 Oct 2026.')
+      el.value = saved
+      return
+    }
+    void onActivation({ [k]: iso })
+  }
   const pickPhoto = (stage: 'readiness' | 'equipment' | 'activation', key: string) => {
-    if (!installId) return alert('The installation for this site has not been started by the project team yet.')
+    if (!canEdit()) return
     photoTarget.current = { stage, key }
     photoRef.current?.click()
   }
@@ -69,27 +137,32 @@ export function MobileSitesScreen() {
 
   // Submit = the franchise sends its installation record to the CRM (POST /my/installations/:id/submit)
   const handleUpdateStatus = async () => {
-    if (!selectedSite?.installId) {
-      alert('The installation for this site has not been started by the project team yet.')
-      return
+    if (!selectedSite?.installId || busy === 'submit' || !canEdit()) return
+    if (selectedSite.raw?.activation.cashLive === 'Live' && !selectedSite.raw.hasSlip) {
+      if (confirm('The first-transaction slip photo is still needed for approval. Add it now?')) return pickPhoto('activation', 'first-txn')
     }
+    await queue.current // changes still being saved go first
+    setBusy('submit')
     const res = await submitInstallation(selectedSite.installId, remark)
+    setBusy('')
     alert(res.ok ? 'Installation submitted to the CRM team for verification.' : res.error)
     if (res.ok) setSelectedSite(null)
   }
 
-  /** Status picker: the item's own statuses from the checklist setup, saved on change; shows the CRM's correction remark. */
-  const ItemSelect = ({ stage, k, val, fallback }: { stage: 'readiness' | 'equipment'; k: string; val: string; fallback: string[] }) => {
+  /** Status picker: the item's own statuses from the checklist setup, saved on change; a CRM correction shows its remark. */
+  const itemSelect = (stage: 'readiness' | 'equipment', k: string, val: string, fallback: string[]) => {
     const meta = selectedSite?.raw?.[stage]
     const opts = meta?.options[k]?.length ? meta.options[k] : fallback
     const rv = meta?.reviews[k]
     return (
-      <div className="space-y-0.5">
+      <>
         <select
-          value={val}
-          disabled={!editable || !!rv?.linked || busy === `${stage}:${k}`}
-          onChange={(e) => void onEntry(stage, k, e.target.value)}
-          className={`rounded-lg border p-1 text-[11px] font-bold text-slate-800 disabled:bg-slate-100 ${rv?.review === 'Correction Requested' ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-white'}`}
+          value={picked[`${selectedSite?.installId}:${k}`] ?? val}
+          onChange={(e) => {
+            if (rv?.linked) return alert(`This status comes from ${rv.linked}. It updates by itself.`)
+            void onEntry(stage, k, e.target.value)
+          }}
+          className="rounded-lg border border-slate-300 bg-white p-1 text-[11px] font-bold text-slate-800"
         >
           {extra(val, opts)}
           {opts.map((o) => (
@@ -101,13 +174,9 @@ export function MobileSitesScreen() {
         {rv?.review === 'Correction Requested' && (
           <span className="block text-[9.5px] font-semibold text-red-600">Correction: {rv.remark || 'please update'}</span>
         )}
-        {rv?.review === 'Verified' && <span className="block text-[9.5px] font-semibold text-emerald-600">Verified by CRM</span>}
-        {rv?.linked && <span className="block text-[9.5px] text-slate-500">From {rv.linked}</span>}
-      </div>
+      </>
     )
   }
-
-  if (journeySite) return <JourneyView siteId={journeySite} onBack={() => setJourneySite(null)} />
 
   // View 1: My Sites List (Matching WhatsApp Image 2026-11-10 at 9.16.31 AM.jpeg)
   if (!selectedSite) {
@@ -271,19 +340,6 @@ export function MobileSitesScreen() {
                   <span>View & Edit 6-Step Installation Details</span>
                   <ChevronRight size={15} />
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setJourneySite(site.siteId)
-                  }}
-                  className="mt-2 w-full flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs font-bold text-[#0B2A6B]"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Route size={14} /> Site Journey (LOI → Handover)
-                  </span>
-                  <ChevronRight size={15} />
-                </button>
               </div>
             )
           })}
@@ -303,16 +359,6 @@ export function MobileSitesScreen() {
         className="hidden"
         onChange={(e) => onPhoto(e.target.files?.[0])}
       />
-      {!editable && installId && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-semibold text-amber-800">
-          {selectedSite.raw?.locked ? 'Installation approved and locked — view only.' : 'With Admin for approval — view only.'}
-        </div>
-      )}
-      {!installId && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-semibold text-amber-800">
-          Installation not started yet — it opens once your signed LOI is verified by Dexter Legal.
-        </div>
-      )}
       {/* Top Bar with Back Button */}
       <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#0C3E98] to-[#1453CA] p-3 text-white">
         <div className="flex items-center gap-2.5">
@@ -446,7 +492,9 @@ export function MobileSitesScreen() {
               <span className="h-5 w-5 rounded-md bg-blue-600 text-white text-[11px] flex items-center justify-center">2</span>
               2. Initial Readiness Checklist
             </span>
-            <span className="text-[10px] text-emerald-600 font-bold">75% Ready</span>
+            <span className="text-[10px] text-emerald-600 font-bold">
+              {pctDone(selectedSite.readinessDetails as Record<string, string>)}% Ready
+            </span>
           </h3>
 
           <div className="overflow-x-auto">
@@ -466,15 +514,12 @@ export function MobileSitesScreen() {
                     <td className="py-2 px-2 font-bold text-slate-700 capitalize">
                       {selectedSite.readinessLabels?.[key] ?? key.replace(/([A-Z])/g, ' $1')}
                     </td>
-                    <td className="py-2 px-2">
-                      <ItemSelect stage="readiness" k={key} val={val} fallback={['Complete', 'Done', 'Pending']} />
-                    </td>
+                    <td className="py-2 px-2">{itemSelect('readiness', key, val, ['Complete', 'Done', 'Pending'])}</td>
                     <td className="py-2 px-1 text-center">
                       <button
                         onClick={() => pickPhoto('readiness', key)}
-                        disabled={!editable || busy === `photo:${key}`}
                         aria-label={`Upload photo for ${key}`}
-                        className="p-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 mx-auto disabled:opacity-40"
+                        className="p-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 mx-auto"
                       >
                         <Camera size={14} />
                       </button>
@@ -518,19 +563,13 @@ export function MobileSitesScreen() {
                       {selectedSite.equipmentLabels?.[key] ?? key.replace(/([A-Z])/g, ' $1')}
                     </td>
                     <td className="py-2 px-2">
-                      <ItemSelect
-                        stage="equipment"
-                        k={key}
-                        val={val}
-                        fallback={['Delivered', 'Installation Done', 'Installation Pending', 'Done', 'Pending']}
-                      />
+                      {itemSelect('equipment', key, val, ['Delivered', 'Installation Done', 'Installation Pending', 'Done', 'Pending'])}
                     </td>
                     <td className="py-2 px-1 text-center">
                       <button
                         onClick={() => pickPhoto('equipment', key)}
-                        disabled={!editable || busy === `photo:${key}`}
                         aria-label={`Upload hardware photo for ${key}`}
-                        className="p-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 mx-auto disabled:opacity-40"
+                        className="p-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 mx-auto"
                       >
                         <Camera size={14} />
                       </button>
@@ -553,77 +592,73 @@ export function MobileSitesScreen() {
 
           <div className="space-y-3">
             <div>
-              <label className="text-[11px] font-bold text-slate-700 block mb-1">ATM ID * (needed before Tech / Cash Live)</label>
-              <input
-                key={`atm-${selectedSite.raw?.atmId ?? ''}`}
-                type="text"
-                defaultValue={selectedSite.raw?.atmId || selectedSite.atmId || ''}
-                disabled={!editable || !!selectedSite.atmId}
-                onBlur={(e) => {
-                  const v = e.target.value.trim().toUpperCase()
-                  if (v && v !== (selectedSite.raw?.atmId || '')) void onActivation({ atmId: v })
-                }}
-                className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 uppercase disabled:bg-slate-100"
-                placeholder="Given by the bank / WLA on generation"
-              />
+              <label className="text-[11px] font-bold text-slate-700 block mb-1">Tech Live *</label>
+              <select
+                value={picked[`${installId}:techLive`] ?? selectedSite.activationDetails.techLive}
+                onChange={(e) => onLive('techLive', e.target.value === 'Done')}
+                className="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="Done">Done</option>
+                <option value="Pending">Pending</option>
+              </select>
             </div>
-            {(
-              [
-                ['Tech Live', 'techLive', 'techLiveDate'],
-                ['Cash Live', 'cashLive', 'cashLiveDate'],
-              ] as const
-            ).map(([label, k, dk]) => (
-              <div key={k} className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">{label} *</label>
-                  <select
-                    key={`${k}-${act[k] ?? ''}`}
-                    defaultValue={act[k] === 'Live' ? 'Done' : 'Pending'}
-                    disabled={!editable || busy === 'activation'}
-                    onChange={(e) =>
-                      void onActivation({
-                        [k]: e.target.value === 'Done' ? 'Live' : 'Pending',
-                        ...(e.target.value === 'Done' && !act[dk] ? { [dk]: new Date().toISOString().slice(0, 10) } : {}),
-                      })
-                    }
-                    className="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 disabled:bg-slate-100"
-                  >
-                    <option value="Done">Done</option>
-                    <option value="Pending">Pending</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">{label} Date *</label>
-                  <input
-                    key={`${dk}-${act[dk] ?? ''}`}
-                    type="date"
-                    defaultValue={isoDay(act[dk])}
-                    disabled={!editable || busy === 'activation'}
-                    onChange={(e) => e.target.value && void onActivation({ [dk]: e.target.value })}
-                    className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-2 text-xs font-bold text-slate-800 disabled:bg-slate-100"
-                  />
-                </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-slate-700 block mb-1">Tech Live Date *</label>
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  key={selectedSite.activationDetails.techLiveDate}
+                  defaultValue={selectedSite.activationDetails.techLiveDate}
+                  onBlur={(e) => onDate('techLiveDate', e.target, selectedSite.activationDetails.techLiveDate)}
+                  className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-3 pr-9 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  placeholder="DD MMM YYYY"
+                />
+                <Calendar size={15} className="absolute right-3 text-blue-600 pointer-events-none" />
               </div>
-            ))}
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-slate-700 block mb-1">Cash Live *</label>
+              <select
+                value={picked[`${installId}:cashLive`] ?? selectedSite.activationDetails.cashLive}
+                onChange={(e) => onLive('cashLive', e.target.value === 'Done')}
+                className="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="Done">Done</option>
+                <option value="Pending">Pending</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-slate-700 block mb-1">Cash Live Date *</label>
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  key={selectedSite.activationDetails.cashLiveDate}
+                  defaultValue={selectedSite.activationDetails.cashLiveDate}
+                  onBlur={(e) => onDate('cashLiveDate', e.target, selectedSite.activationDetails.cashLiveDate)}
+                  className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-3 pr-9 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  placeholder="DD MMM YYYY"
+                />
+                <Calendar size={15} className="absolute right-3 text-blue-600 pointer-events-none" />
+              </div>
+            </div>
+
             <div>
               <label className="text-[11px] font-bold text-slate-700 block mb-1">Projection Completion Date *</label>
-              <input
-                key={`proj-${act.projectionDate ?? ''}`}
-                type="date"
-                defaultValue={isoDay(act.projectionDate)}
-                disabled={!editable || busy === 'activation'}
-                onChange={(e) => e.target.value && void onActivation({ projectionDate: e.target.value })}
-                className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-2 text-xs font-bold text-slate-800 disabled:bg-slate-100"
-              />
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  key={selectedSite.activationDetails.projectionCompletionDate}
+                  defaultValue={selectedSite.activationDetails.projectionCompletionDate}
+                  onBlur={(e) => onDate('projectionDate', e.target, selectedSite.activationDetails.projectionCompletionDate)}
+                  className="w-full h-9 rounded-xl border border-slate-300 bg-slate-50 px-3 pr-9 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  placeholder="DD MMM YYYY"
+                />
+                <Calendar size={15} className="absolute right-3 text-blue-600 pointer-events-none" />
+              </div>
             </div>
-            <button
-              type="button"
-              disabled={!editable || busy === 'photo:first-txn'}
-              onClick={() => pickPhoto('activation', 'first-txn')}
-              className="w-full h-9 rounded-xl border border-blue-200 bg-blue-50 text-xs font-bold text-blue-700 flex items-center justify-center gap-1.5 disabled:opacity-40"
-            >
-              <Camera size={14} /> Upload first-transaction slip
-            </button>
           </div>
         </div>
       )}
@@ -639,11 +674,11 @@ export function MobileSitesScreen() {
           <div className="space-y-2.5 text-xs">
             <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="font-bold text-slate-700">Agreement Status *</span>
-              <span className="font-extrabold text-emerald-600">{selectedSite.docsStatus.agreement}</span>
+              <span className={docTone(selectedSite.docsStatus.agreement)}>{selectedSite.docsStatus.agreement}</span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="font-bold text-slate-700">LOI Status *</span>
-              <span className="font-extrabold text-emerald-600">{selectedSite.docsStatus.loiStatus || 'Issued & Accepted'}</span>
+              <span className={docTone(selectedSite.docsStatus.loiStatus)}>{selectedSite.docsStatus.loiStatus || 'Issued & Accepted'}</span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="font-bold text-slate-700">Affidavit Status *</span>
@@ -655,7 +690,7 @@ export function MobileSitesScreen() {
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="font-bold text-slate-700">Apna App Registration *</span>
-              <span className="font-extrabold text-emerald-600">{selectedSite.docsStatus.apnaApp}</span>
+              <span className={docTone(selectedSite.docsStatus.apnaApp)}>{selectedSite.docsStatus.apnaApp}</span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="font-bold text-slate-700">WLA Account Status *</span>
@@ -667,18 +702,8 @@ export function MobileSitesScreen() {
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
               <span className="font-bold text-slate-700">GST Mapping Status</span>
-              <span className="font-extrabold text-emerald-600">{selectedSite.docsStatus.gst}</span>
+              <span className={docTone(selectedSite.docsStatus.gst)}>{selectedSite.docsStatus.gst}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setJourneySite(selectedSite.siteId)}
-              className="w-full flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs font-bold text-[#0B2A6B]"
-            >
-              <span className="flex items-center gap-1.5">
-                <Route size={14} /> LOI, accounts, SD / CLF, Apna App & handover
-              </span>
-              <ChevronRight size={15} />
-            </button>
           </div>
         </div>
       )}
@@ -700,27 +725,16 @@ export function MobileSitesScreen() {
           </div>
 
           <div>
-            <label className="text-[11px] font-bold text-slate-700 block mb-1">Remark to the Dexter team</label>
+            <label className="text-[11px] font-bold text-slate-700 block mb-1">Remark (Team Only) *</label>
             <textarea
               rows={3}
               value={remark}
               maxLength={500}
-              disabled={!editable}
               onChange={(e) => setRemark(e.target.value)}
               className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 bg-slate-50/70"
             />
             <span className="text-[10px] text-slate-400 text-right block mt-0.5">{remark.length} / 500</span>
           </div>
-          <button
-            type="button"
-            onClick={() => setJourneySite(selectedSite.siteId)}
-            className="w-full flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs font-bold text-[#0B2A6B]"
-          >
-            <span className="flex items-center gap-1.5">
-              <Route size={14} /> After approval: Apna App → Handover to Operations
-            </span>
-            <ChevronRight size={15} />
-          </button>
         </div>
       )}
 
@@ -747,8 +761,7 @@ export function MobileSitesScreen() {
           <button
             type="button"
             onClick={() => void handleUpdateStatus()}
-            disabled={!editable}
-            className="flex-1 h-11 rounded-2xl disabled:opacity-40 bg-emerald-600 text-xs font-bold text-white shadow-md hover:bg-emerald-700 active:scale-95 flex items-center justify-center gap-1.5"
+            className="flex-1 h-11 rounded-2xl bg-emerald-600 text-xs font-bold text-white shadow-md hover:bg-emerald-700 active:scale-95 flex items-center justify-center gap-1.5"
           >
             <Check size={16} /> Submit
           </button>
