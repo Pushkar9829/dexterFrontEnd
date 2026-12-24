@@ -603,6 +603,14 @@ function FirstLogin({
   )
 }
 
+/** A new role starts with what everyone needs: the own tasks, notifications and results. The super admin can take it out. */
+const NEW_ROLE: Record<string, string[]> = {
+  'comm.dashboard': ['View'],
+  'comm.notifications': ['View'],
+  'comm.tasks': ['View', 'Edit', 'Close'],
+  'mis.kpi-kra': ['View'],
+}
+
 function RoleDialog({
   data,
   role,
@@ -623,7 +631,13 @@ function RoleDialog({
   const [grants, setGrants] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(
       data.boxes
-        .map((b) => [b.key, (role?.grants[b.key] ?? []).filter((a) => b.actions.includes(a))] as [string, string[]])
+        .map(
+          (b) =>
+            [b.key, (role ? (role.grants[b.key] ?? []) : (NEW_ROLE[b.key] ?? [])).filter((a) => b.actions.includes(a))] as [
+              string,
+              string[],
+            ],
+        )
         .filter(([, a]) => a.length),
     ),
   )

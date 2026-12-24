@@ -494,7 +494,13 @@ function TaskList({ tabs, net }: { tabs: React.ReactNode; net: boolean }) {
               <EmptyState
                 icon="listChecks"
                 title={allN ? 'No tasks match the filters' : 'No workflow tasks yet'}
-                description={allN ? undefined : 'Tasks are created when a module fires an event (use "Simulate module event" to try it).'}
+                description={
+                  allN
+                    ? undefined
+                    : net
+                      ? 'A record that Dexter returns for correction becomes a task here.'
+                      : 'Tasks are created when a module fires an event (use "Simulate module event" to try it).'
+                }
                 action={
                   filtered ? (
                     <Button variant="secondary" size="sm" onClick={reset}>
